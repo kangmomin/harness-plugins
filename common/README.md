@@ -46,6 +46,7 @@
 | 스킬 | 호출 | 설명 |
 |------|------|------|
 | **start-workflow** | `/common:start-workflow` | 개발 워크플로우의 **단일 진입점**. 요청을 분석해 백엔드/프론트엔드/풀스택을 판정하고, 단일 도메인이면 해당 하네스로 위임하고 풀스택이면 계약 기반 병렬 오케스트레이션을 직접 실행. `--reflect`(성찰, 기본 off)·`--tier quick|light|standard`(검증 티어 선언 — 진입 gate가 값 검증)는 단일 도메인에 그대로 전달(풀스택은 `--tier`를 무시하고 항상 standard), 풀스택은 `--reflect`를 직접 소비해 Phase 10 회고 1회 + 종료 시 md Workflow Report 아카이브. `--codex none|mix|max`는 Codex 사용 모드(profile `codexMode` 저장) — 단일 도메인은 통과, 풀스택은 직접 소비해 be·fe profile에 기록. `--codex-models`(슬롯별 위임 모델, profile `codexModels`)도 동일 |
+| **lite-workflow** | `/common:lite-workflow` | 작은 변경·새 시제품용 가벼운 경로. 수용 기준(`AC`/`EC`) → 구현+테스트 → 리뷰 1회 → 로컬 커밋. 상태 파일·Plan 루프·PR gate·티어가 없다. **직접 입력할 때만 동작한다** (`disable-model-invocation`). 중단 조건(스키마·인증·결제·공유 계약·Breaking change·외부 연동)이면 묻거나 `BLOCKED:LITE_FORBIDDEN` 으로 끝낸다 |
 
 **도메인 플래그**: `--be`(백엔드) · `--fe`(프론트엔드) · `--fs`(풀스택) · `--mm`(백엔드 + minmos 오버레이) · `--hd`(프론트엔드 + hyeondongs 오버레이)
 **공통 설정**: `.claude/harness.config.json`(타 모델 리뷰 on/off·리뷰 엔진 codex/gemini/claude·단계 토글)을 be/fe/풀스택이 함께 읽는다. 편집은 `harness-settings` mod의 `/harness-settings`. 계약: `skills/start-workflow/references/review-config.md`.
@@ -195,5 +196,6 @@ work-log mod 도 같은 블록을 넣는다. 이름이 같으면 한 번만 들�
     ├── sync-base.md                # /common:sync-base 오버라이드 (swaggerVersionFiles 선언)
     ├── resolve-assumption.md       # /common:resolve-assumption 오버라이드
     ├── ready-for-impl.md           # /common:ready-for-impl 오버라이드 (specDir 선언)
+    ├── lite-workflow.md            # /common:lite-workflow 오버라이드
     └── start-workflow.md           # /common:start-workflow 오버라이드
 ```
