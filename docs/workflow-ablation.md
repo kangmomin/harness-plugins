@@ -95,3 +95,15 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 
 - 조건, 실행 수, 세션 로그 경로, `phase_cost.py --json` 출력, 채점표를 work-log 의 `data/` 에 둔다.
 - 결과로 Phase 를 줄이거나 지우면 `docs/skill-evals.md` 4절의 폐기 절차를 따른다.
+
+## 8. 티어 판정 기록: `scripts/tier_review.py`
+
+검증 티어 판정이 맞았는지 실행이 끝난 뒤에 본다. Workflow Report 의 `티어 판정 기록` 줄(원인, 적용된 완화, Plan 리뷰 회차, 승격, 구현 뒤 수정 건수)을 모은다.
+
+```bash
+python3 -I -B scripts/tier_review.py --report-dir <REPORT_DIR> [--report-dir …] [--json]
+```
+
+- 표 2(원인)와 표 3(완화)에서 승격·회귀가 난 행은 그 조건을 올릴 후보다. 표 3은 완화한 규칙이 위험한 변경을 놓쳤는지 본다.
+- "Plan 1회차 APPROVE"와 "구현 뒤 수정 0건"은 낮출 후보를 찾는 신호일 뿐이다. 0건은 낮출 근거가 아니다 (검사가 잘 돌면 0건이다).
+- 중단·BLOCKED 실행은 보고서가 없어서 빠진다. 줄이 없는 옛 보고서는 규칙 1로 세고 원인은 금지 조건만 읽는다.
