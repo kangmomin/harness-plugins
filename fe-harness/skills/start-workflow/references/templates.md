@@ -48,11 +48,11 @@ Write tool로 `{STATE_FILE}`을 생성한다:
 [N]/10 — Phase 3.1 동결 (`CODEX_MODELS` `tiered` 입력)
 
 ## Verification Tier
-- 선언: {quick|light|standard ({CLI|대화|착수 질문}) | 없음 | 무시됨(FS)}
+- 선언: {quick|light|standard ({CLI|대화}) | 없음 | 무시됨(FS)}
 - C0 (3.1): {quick|light|standard} — 판정 #{n}, A [a]/10, B [b]/10
 - 승인 기준 R0 (3.4): 판정 #{n} / A·B 요소값 / 소스 {N}개 ({목록}) / 금지 조건 {해당 없음|{항목}} / 계약 {변경 없음|{요약}} / TDD {적용|SKIP:{사유}} / deferred_e2e {없음|{ID}} / 선언 유지 사유 {없음|{원인}}
 - 유효 티어: {quick|light|standard}
-- Plan 깊이: {quick|light|standard} — P#{n}{, 선언 상한} / 3.2 {3에이전트|1에이전트|SKIPPED:PLAN_PANEL|SKIPPED:PLAN_QUICK} / PLAN_MAX {5|2|0} {/ 변경: {3.1 값} → {최종} ({3.4 재판정|선언 변경|①})}
+- Plan 깊이: {quick|light|standard} — P#{n}{, 선언 상한}{, 제외: {요소}←{금지 항목}} / 3.2 {3에이전트|1에이전트|SKIPPED:PLAN_PANEL|SKIPPED:PLAN_QUICK} / PLAN_MAX {5|2|0} {/ 변경: {3.1 값} → {최종} ({3.4 재판정|선언 변경|①})}
 - 수용 예외: {없음 | {금지 항목} · {정규화 경로} · {행위·대상} · Plan v{N}, …}
 - 근거: {요소별 밴드 요약 + risk_facts.py 출력 요약}
 - 시작 커밋: {START_SHA}
