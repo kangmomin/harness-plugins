@@ -80,7 +80,16 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 | 끈 조건의 점수가 뚜렷하게 낮음 | 유지 |
 | 3회로 판단할 수 없음 | 표본을 늘리거나 "판단 불가"로 적는다. 통과로 바꾸지 않는다 |
 
-## 6. 기록
+## 6. lite-workflow 를 조건으로 넣기
+
+`/common:lite-workflow` 는 `start-workflow` 와 다른 경로다. Phase 가 없으므로 2절의 표 2는 전부 `pre` 로 나온다. 총 토큰과 표 1(리뷰 에이전트 1행), 표 3을 본다.
+
+- 프롬프트를 `/common:lite-workflow` 와 공백으로 시작한다. 조사나 문장 부호를 붙이면 스킬이 로드되지 않고 플러그인 없는 조건과 같아진다.
+- 규칙 파일이나 다른 스킬에서는 이 스킬을 부를 수 없다 (`disable-model-invocation: true`).
+- 실행마다 lite 본문이 로드됐는지 확인한다: 표 3의 `common/skills/lite-workflow/SKILL.md` `body` 행.
+- 비대화형에서 과제가 중단 조건(인증 등)에 해당하면 `BLOCKED:LITE_FORBIDDEN` 으로 끝난다. 그 과제는 lite 조건에서 뺀다.
+
+## 7. 기록
 
 - 조건, 실행 수, 세션 로그 경로, `phase_cost.py --json` 출력, 채점표를 work-log 의 `data/` 에 둔다.
 - 결과로 Phase 를 줄이거나 지우면 `docs/skill-evals.md` 4절의 폐기 절차를 따른다.

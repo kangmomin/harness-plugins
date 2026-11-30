@@ -72,7 +72,7 @@ claude --plugin-dir ./common plugin details common
 
 ## 6. 현재 범위와 후속 후보
 
-- 사례가 있는 스킬: `common`(트리거 10, 행동 2), `be-harness`(트리거 4, 행동 1). 나머지는 사례가 없다. `spec.md` 는 행동 사례가 있는 3개 스킬에만 있다.
+- 사례가 있는 스킬: `common`(트리거 10, 행동 3), `be-harness`(트리거 4, 행동 1). 나머지는 사례가 없다. `spec.md` 는 행동 사례가 있는 4개 스킬에만 있다.
 - git 저장소·프로필·MCP 가 필요한 스킬(commit 실제 실행, convention-check, start-workflow)은 scaffold 가 필요해서 아직 행동 사례가 없다.
 - `start-workflow` 의 Phase 별 비용과 가치는 `docs/workflow-ablation.md` 의 절차로 잰다 (세션 로그 집계 + Phase on/off).
 - 후속 후보: `sync-base` 의 base 결정·버전 계산·충돌 분류를 helper 스크립트로 옮기기, 탐색 전용 에이전트의 모델 낮추기, 에이전트 `description` 예산.

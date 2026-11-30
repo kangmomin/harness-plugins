@@ -202,5 +202,5 @@ python3 -B -m unittest tests.test_mods
 
 스킬의 `description` 이나 본문을 줄일 때의 근거(명세, eval 사례, 마찰 기록)와 폐기 절차는 [skill-evals.md](skill-evals.md) 가 정본이다.
 
-- 스킬을 새로 만들면 `{plugin}/evals/{skill}/` 에 `trigger` 사례를 함께 만든다. 행동 사례를 만들 때 `spec.md` 를 쓴다.
+- 스킬을 새로 만들면 `{plugin}/evals/{skill}/` 에 `trigger` 사례를 함께 만든다. 행동 사례를 만들 때 `spec.md` 를 쓴다. `disable-model-invocation: true` 인 스킬은 모델이 부르지 않으므로 `trigger` 사례 대신 `spec.md` 에 호출 방법을 적는다.
 - 스킬이 틀린 지시를 하는 것을 발견하면 SKILL.md 를 고친다. 로컬 기록은 `common/hooks/papercut.py` 가 맡는다.
