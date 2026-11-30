@@ -8,6 +8,16 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-11-30 교차 EC 규칙
+
+BE 1.14.2 / FE 1.13.2 / common 0.24.1. 기존 상태 제약과 새 동작이 만나는 경우를 Spec 에 적게 했다.
+
+- 규칙: 기존 대상에 새 동작을 더하면 새 동작마다 교차 EC 1행을 적는다. 그 대상의 기존 상태 제약(취소 불가·잠김·만료·권한 없음 등) 중 새 동작과 만나는 것마다 진입점과 실행 결과를 적는다. 요청 원문이 부분 적용을 정하면 진입점을 남긴다.
+- 위치: `execution-policy.md` "검증과 종료" (be 정본, fe·common 사본). `start-workflow`·`request`·`ready-for-impl`·풀스택 Phase 1 이 모두 이 문서를 읽는다. 풀스택은 `contract-templates.md` 에 `F-nn` 행 반영 문장 1개를 더했다.
+- 근거: 2026-11 실측의 체크리스트 항목 W-07. 화면이 취소할 수 없는 예약의 취소 버튼을 숨겨서 새 동작(시리즈 취소)의 진입점이 없어졌다. 계약·테스트·리뷰를 거친 실행 4개에서 같은 실패가 났다.
+- 새 Phase·에이전트·검사는 없다. EC 수가 늘어 티어가 오르지 않게 "새 동작마다 1행"으로 정했다.
+- 남은 한계: 이 규칙이 실제로 실패를 줄이는지는 재지 않았다. 측정 절차는 `docs/workflow-ablation.md`.
+
 ## 2026-11-25 스킬 description 예산·페이퍼컷·eval 파일럿
 
 BE 1.14.1 / FE 1.13.1 / common 0.24.0 / minmos 2.8.1 / hyeondongs 3.1.1 / work-log 0.7.1 스킬을 늘리는 대신 줄이고 평가하는 장치를 넣었다 (Uber 의 스킬 평가 글을 참고했다). 정본 문서는 [docs/skill-evals.md](docs/skill-evals.md).
