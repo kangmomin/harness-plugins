@@ -50,7 +50,7 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 
 | 후보 (BE) | 끄는 방법 | 비용을 보는 곳 |
 |---|---|---|
-| Phase 4.2 다관점 Plan 보강 | `.claude/be-harness/skills/start-workflow.md` 의 `## Skip 지시` | 표 1 — `{mode}:pre` 칸의 보강 에이전트 행 |
+| Phase 4.2 다관점 Plan 보강 | `.claude/be-harness/skills/start-workflow.md` 의 `## Skip 지시`. 리뷰어가 Claude 패널(`REVIEW` 의 `plan` 이 `claude`)이고 Plan 깊이가 standard 이면 기본값이 생략(`SKIPPED:PLAN_PANEL`)이다. 이때 켜려면 같은 파일에 4.2 리뷰 규칙을 1줄 적는다 | 표 1 — `{mode}:pre` 칸의 보강 에이전트 행 |
 | Phase 4.3 Plan Verification Loop | 같은 파일의 `## Skip 지시` | 표 1 — `{mode}:pre` 칸의 리뷰 에이전트 행 |
 | Phase 8.2 Simplify | `.claude/harness.config.json` 의 `steps.simplifyLoop: false` | 8.3 과 같은 에이전트다. 스캐너 행을 켠 실행의 같은 행과 비교한다 |
 | Phase 8.8 Spec 정합 Read-back | 같은 파일의 `## Skip 지시` | 표 1 — Read-back 에이전트 행 |

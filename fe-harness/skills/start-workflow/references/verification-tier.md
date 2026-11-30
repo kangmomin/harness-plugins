@@ -116,13 +116,13 @@ Plan 보강(3.2)·검증 루프(3.3)의 깊이다. §2의 같은 사실로 판�
 
 - **P2의 Q-e**: API 응답 필드를 화면에 표시하는 추가도 기존 요소·동작이 그대로면 충족으로 본다(P 판정에만 적용 — T의 Q-e·quick 의무는 그대로).
 - **P = min(T, P_calc)** — 선언은 Plan 깊이의 상한이다. P1~P3는 판정표 #1·quick·light 조건의 부분 조건이므로 P_calc ≤ C이고, 미선언이면 P = P_calc다.
-- 깊이: standard = 3.2 3에이전트 × 2배치 · `{PLAN_MAX}` 5 / light = 1에이전트 3관점 · 2 / quick = 3.2·3.3 `SKIPPED:PLAN_QUICK` · 0.
+- 깊이: standard = 3.2 3에이전트(리뷰어가 패널이면 `SKIPPED:PLAN_PANEL` — 실행 조건은 SKILL.md 3.2) · `{PLAN_MAX}` 5 / light = 1에이전트 3관점 · 2 / quick = 3.2·3.3 `SKIPPED:PLAN_QUICK` · 0.
 - **반복 묶음 상한**: 아래를 **모두** 충족하면 3.1·3.4 모두 `P_calc := min(P_calc, light)`로 둔다(3.4는 상한을 적용한 P_calc′로 아래 식을 쓴다). 확인할 수 없으면 부적격이고, 3.4에서 적격을 잃으면 상한 없이 다시 계산한다(상향). P1·승격 ①·⑤가 상한보다 우선하고 T는 바뀌지 않는다.
   ① Spec 작업 계약에 `묶음: {n/N} · 선행 묶음: {선행 Workflow Report 경로}`(n ≥ 2) ② 선행 보고서 부록 B(상태 파일 전문, 헤딩 1단계 강등)의 `### Spec`이 같은 Spec 원문 경로(작업 계약 `기준`)이고 `Plan Verification Summary`가 PROCEED ③ **구조 대응표**: 이번 Plan의 파일·컴포넌트·상태·API 항목이 모두 선행 Plan(부록 B `### Plan`)의 같은 역할 항목에 대응(대응 없는 새 구조가 1개라도 있으면 부적격) ④ P1 없음 ⑤ 새 `UNKNOWN` 없음, A·B 요소 밴드가 선행 R0 이하.
   기록: `Plan 깊이` 줄에 `반복 묶음 상한({경로})`, 대응표는 Plan에 첨부한다.
 - 예: 선택 prop 추가(EC 7개, 화면 흐름은 E2E로 확인) → T standard(엣지 케이스 '높음'), P quick(P2) — Plan 리뷰 없이 진행하고 테스트는 standard로 한다.
-- **3.4 재판정**: P′ = max(P, min(T′, P_calc′)) (상향만). P가 quick에서 올랐으면 건너뛴 3.2·3.3을 새 P로 실행한 뒤 3.4로 돌아온다. 이미 실행해 수렴했으면 재사용하고 `미재실행: 3.2`를 기록한다. T만 오르면 3.2·3.3을 다시 실행하지 않는다.
-- **기록**: `SKIPPED:PLAN_QUICK`은 3.4 확정 뒤 Phase 4 상태 파일 생성 때 기록한다(3.4 재판정으로 실행될 수 있으므로). `## Verification Tier`의 `Plan 깊이` 줄에 P·판정 행·3.2 실행·`{PLAN_MAX}`·변경 이력을 적는다.
+- **3.4 재판정**: P′ = max(P, min(T′, P_calc′)) (상향만). P가 quick에서 올랐으면 건너뛴 3.2·3.3을 새 P로 실행한 뒤 3.4로 돌아온다(3.2는 SKILL.md의 실행 조건을 새 P로 다시 적용한다). 이미 실행해 수렴했으면 재사용하고 `미재실행: 3.2`를 기록한다. T만 오르면 3.2·3.3을 다시 실행하지 않는다.
+- **기록**: `SKIPPED:PLAN_QUICK`·`SKIPPED:PLAN_PANEL`은 3.4 확정 뒤 Phase 4 상태 파일 생성 때 기록한다(3.4 재판정으로 실행될 수 있으므로). `## Verification Tier`의 `Plan 깊이` 줄에 P·판정 행·3.2 실행·`{PLAN_MAX}`·변경 이력을 적는다.
 
 ## 3. 선언과 계산의 충돌 (3.1 직후 · 3.4 재판정)
 
@@ -141,7 +141,7 @@ Plan 보강(3.2)·검증 루프(3.3)의 깊이다. §2의 같은 사실로 판�
 | 단계 | standard | light | quick |
 |------|----------|-------|-------|
 | 1 Spec | request 또는 직접 | 동일 | 선언 quick: request 생략 — 직접 Spec 분기 계약 + quick 의무 EC |
-| 3.2 Plan 보강 — **P 기준**(§2.1) | 3에이전트 × 2배치 | **1에이전트 3관점**(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로) | `SKIPPED:PLAN_QUICK` |
+| 3.2 Plan 보강 — **P 기준**(§2.1) | 3에이전트 (실행 조건은 SKILL.md 3.2) | **1에이전트 3관점**(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로) | `SKIPPED:PLAN_QUICK` |
 | 3.3 `{PLAN_MAX}` — **P 기준** | 5 | **2** (소진 시 승격 ①) | 0 — `SKIPPED:PLAN_QUICK` |
 | 4 baseline | unit + E2E | 동일 | unit만 — E2E baseline `SKIPPED:TIER_QUICK` |
 | 5.1 Red | 실행 | 실행 | `SKIPPED:TIER_QUICK` |
