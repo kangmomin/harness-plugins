@@ -350,6 +350,7 @@ Claude Code marketplace 정의는 `.claude-plugin/marketplace.json` 에 있다.
 
 - `docs/skill-authoring.md`: 스킬 작성 표준 (모든 플러그인 SKILL.md의 기준)
 - `docs/skill-evals.md`: 스킬 명세·eval 사례·페이퍼컷 기록·폐기 절차
+- `docs/workflow-ablation.md`: `start-workflow` Phase 별 비용 집계(`scripts/phase_cost.py`)와 on/off 측정 절차
 - `docs/overlay.md`: 오버레이 규약 (앵커 기반 Phase 삽입, 두 적용 경로, 승격 기준)
 - `docs/codeact-review.md`: CodeAct(Code Mode) 적용 검토와 mod 영향
 - `common/README.md`: 진입점 + 공용 스킬
