@@ -6,7 +6,7 @@
 > `## Flags`의 `CODEX: max`면 읽기 전용 단계(8.2+8.3 스캐너 · 8.4)는 Codex `judge` 슬롯, 8.8 Read-back 복원은 `explore` 슬롯, 수정 단계(8.5 · 8.7)는 `write` 슬롯으로 위임하고 러너(8.6)에는 §8 포인터 1줄을 추가한다 — 매핑·호출 계약: `references/codex-mode.md`.
 > `subagent_type: Plan` 에이전트(8.8 Read-back)는 호스트가 타입을 거부하면 `general-purpose`로 바꾸고, 사망 재시도도 `general-purpose`로 실행한다 (`references/codex-mode.md` §6).
 
-# Phase 8: 품질 루프 상세 (병렬 스캔 → 통합 수정 → 순차 실행 → Read-back)
+# Phase 8: 품질 루프 상세 (스캔 → 통합 수정 → 순차 실행 → Read-back)
 
 일반 위임에는 [작업 계약과 실행 원칙](execution-policy.md)의 인계 항목·정책 경로를 포함한다. Phase 8.8에는 기존 소스 전용 입력만 준다. 필수 검증 완료 후 추가 반복은 새 근거·미검증 가설·수정 영향이 있을 때만 수행하고, 미해결 실패·티어 승격·수정 후 재검증은 기존 종료 규칙대로 처리한다.
 
@@ -16,9 +16,16 @@
 Phase 8.1~8.7은 **루프 안**에서 최대 `{QL_MAX}`회(standard 3 / light 2 / quick 2) 반복되고, Phase 8.8은 **루프가 종료된 뒤 1회만** 실행된다.
 Phase 8 재진입(승격 ⑦)과 finalization 재검증의 결과 이벤트는 루프 회차와 무관하게 kind별 기존 최대 iteration + 1로 기록한다 (`result-contract.md` — 같은 키 중복 거부, 최신 = 최대 iteration).
 
-## Batch A: 병렬 스캔 (Phase 8.1 ~ 8.4)
+## Batch A: 스캔 (Phase 8.1 → 8.2+8.3 · 8.4)
 
-[review-evidence.md](review-evidence.md)의 회차별 scope artifact를 준비한 뒤 세 실행 단위(8.1 Bash 직접 / 8.2·8.3 통합 스캐너 / 8.4 scope-reviewer)를 **하나의 메시지에서 동시에 호출**한다. standard/light에서는 (`STEPS` `ocr=off`면 수집 없이 OCR 입력 생략) MUST: [ocr-review.md](ocr-review.md)를 읽고 `--ocr`로 같은 artifact에 보조 입력을 수집하여 8.2·8.3에만 전달한다. quick은 OCR 수집·스캐너를 추가하지 않는다. 모든 서브 에이전트는 **이슈 목록만 반환하며 파일을 수정하지 않는다**.
+[review-evidence.md](review-evidence.md)의 회차별 scope artifact를 준비한 뒤 아래 순서로 실행한다.
+
+1. 8.1을 먼저 실행한다 (Bash 직접, 회귀 대조까지).
+2. 그 뒤 8.2·8.3 통합 스캐너와 8.4 scope-reviewer를 **하나의 메시지에서 동시에 호출**한다.
+3. 8.1이 실패해도 2를 호출한다. 8.1이 끝나지 못하면(타임아웃·중단) 검사 근거의 완주 칸에 N과 사유를 적고 호출하며, 보완 때는 8.1을 새 로그 경로로 다시 실행한 결과를 전달한다.
+4. 승격 ③으로 티어가 바뀌어도 이 iteration의 8.2·8.3 호출 여부는 iteration을 시작한 티어를 따른다.
+
+standard/light에서는 (`STEPS` `ocr=off`면 수집 없이 OCR 입력 생략) MUST: [ocr-review.md](ocr-review.md)를 읽고 `--ocr`로 같은 artifact에 보조 입력을 수집하여 8.2·8.3에만 전달한다. quick은 OCR 수집·스캐너를 추가하지 않는다. 모든 서브 에이전트는 **이슈 목록만 반환하며 파일을 수정하지 않는다**.
 파일 수정은 Phase 8.5(통합 수정)에서 일괄 처리하여 에이전트 간 파일 편집 경합을 제거한다.
 
 > 만약 에이전트가 파일을 수정했다면 해당 변경을 **무시**하고 이슈 목록만 채택한다 (통합 수정 시 기준 상태에서 다시 편집).
@@ -96,13 +103,13 @@ Agent tool:
 
 **light (8.2 = `SKIPPED:TIER_LIGHT`)**: 위 프롬프트에서 "## 스캔 1 — Simplify (Phase 8.2)" 블록을 제거하고 스캔 2(convention)만 실행한다. 보고 형식은 "convention 위반: M건". `Phase Results`에 8.2 행을 `SKIPPED:TIER_LIGHT`로 기록한다.
 
-**quick (8.2·8.3 = `SKIPPED:TIER_QUICK`)**: 통합 스캐너를 호출하지 않는다. Batch A는 8.1과 8.4 두 단위만 동시에 실행하고, `Phase Results`에 8.2·8.3 행을 `SKIPPED:TIER_QUICK`으로 기록한다.
+**quick (8.2·8.3 = `SKIPPED:TIER_QUICK`)**: 통합 스캐너를 호출하지 않는다. Batch A는 8.1 뒤에 8.4를 실행하고, `Phase Results`에 8.2·8.3 행을 `SKIPPED:TIER_QUICK`으로 기록한다.
 
 결과 수신 후 **오케스트레이터가** 8.2/8.3 상태를 각각 갱신한다 — `Phase Assignments`는 기존 Phase 8 통합 행을 유지하고, 개별 상태·건수는 `Phase Results` 표에 8.2/8.3 행으로 기록한다.
 
 ### Phase 8.4: Scope Review
 
-[review-evidence.md](review-evidence.md)를 먼저 읽고 실제 scope.json·두 diff·검사 로그를 전달한다. Batch A 전 writer 종료 후 수집하며, 병렬 8.1 대기는 PARTIAL로 보존하고 합류 뒤 같은 독립 리뷰어가 보완한다. 근거 미완료는 PASS나 부모 대체 검토로 닫지 않는다.
+[review-evidence.md](review-evidence.md)를 먼저 읽고 실제 scope.json·두 diff·검사 로그를 전달한다. Batch A 전 writer 종료 후 수집하며, 8.4는 8.1 뒤에 호출한다. 그래도 근거가 빠지면 PARTIAL로 보존하고 같은 독립 리뷰어가 보완한다. 근거 미완료는 PASS나 부모 대체 검토로 닫지 않는다.
 
 ```
 Agent tool:
@@ -115,7 +122,7 @@ Agent tool:
     START_SHA: {START_SHA}, 수집 HEAD: {SCOPE_HEAD}, scope content_sha256: {SCOPE_HASH}.
     scope artifact: {SCOPE_FILE}, artifact SHA-256: {SCOPE_FILE_SHA256}.
     변경 목록과 두 diff: {SCOPE_PATHS}, {PATCH_FILE}, {INDEX_PATCH_FILE}.
-    검사 근거: {명령·exit·완주·회차별 로그·tested_tree | pending_8.1 | 정당한 SKIPPED 사유}.
+    검사 근거: {명령·exit·완주·회차별 로그·tested_tree | 정당한 SKIPPED 사유}.
     review ID/시도: {REVIEW_ATTEMPT}, QL 회차: {iteration}, 첫/보완: {REVIEW_STAGE}.
     이전 finding ID와 처분: {REVIEW_FINDINGS}.
     누락 자료와 evidence_complete를 코드 판정과 별도로 반환하세요.
