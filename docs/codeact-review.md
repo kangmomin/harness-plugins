@@ -14,6 +14,7 @@
 | 항목 | Code Mode 에서 | 판정 |
 |------|----------------|------|
 | common 진행 표시 (`session.append` 감시) | 모델의 `Bash` tool_use 행과 그 tool_result 행으로 `workflow_run.py create/resume` 를 감지한다. 스크립트 안에서 부른 Bash 는 대화 행에 `Bash` tool_use 로 남지 않는다 (`REPL` 행 하나만 남는다) | **한계**: 스크립트 안에서 실행을 만들면 band 가 뜨지 않는다. 상태 파일·워크플로우 동작에는 영향 없음 |
+| common 진행 표시의 Phase (main 의 `Agent` 호출에서 읽음) | 스크립트 안에서 부른 `Agent` 도 대화 행에 tool_use 로 남지 않는다 | **한계**: 그 호출은 Phase 표시를 바꾸지 않는다. 상태 파일 값과 다음 호출의 값은 그대로 읽는다 |
 | 상태 파일 갱신 감지 | tool_result 행이 올 때마다 상태 파일을 다시 읽는다. `REPL` 결과 행도 tool_result 이므로 갱신된다 | 영향 없음 |
 | `tool.call` hook | 쓰지 않는다. `tool.call` hook 이 매칭되면 그 도구의 백그라운드 전환·실시간 출력·Code Mode 의 "중지된 결과 대기"가 꺼진다. 그래서 진행 표시는 저장되는 행만 읽는다 | 영향 없음 |
 | `tool.list` | Code Mode 의 자체 도구(`REPL` 등)는 `next(e)` 에서 빠지고 제거할 수 없다 | 사용 안 함 |

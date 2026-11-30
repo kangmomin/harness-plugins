@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { isFinished, label, papercutBlock, parseRun, parseState, resultText, runCalls } from './register'
+import { dispatchPhase, isFinished, label, papercutBlock, parseRun, parseState, resultText, runCalls } from './register'
 
 const STATE = 'C:/tmp/harness-workflow-x/workflow-state.md'
 const RUN_JSON = JSON.stringify({ CWD: '/repo', MODE: 'be', RUN_ID: 'abc', STATE_FILE: STATE })
@@ -40,10 +40,15 @@ const PANE = {
 const slash = (path: string) => path.split('\\').join('/')
 
 // 엔진 대신: 메모리 파일, UI 호출은 무시.
-function engine(on: On, files: Map<string, string>) {
-  on('fs.exists', (_, e) => ({ value: files.has(slash(e.path)) }))
-  on('fs.read', (_, e) => ({ value: files.get(slash(e.path)) ?? '' }))
-  on('ui.status', () => ({ value: undefined }))
+function engine(on: On, files: Map<string, string>, statuses: string[] = []) {
+  // Why: POSIX 엔진은 `C:/…` 를 cwd 아래의 상대 경로로 푼다. 끝이 같은 키를 찾는다.
+  const stored = (path: string) => [...files.keys()].find(key => slash(path).endsWith(key))
+  on('fs.exists', (_, e) => ({ value: stored(e.path) !== undefined }))
+  on('fs.read', (_, e) => ({ value: files.get(stored(e.path) ?? '') ?? '' }))
+  on('ui.status', (_, e) => {
+    statuses.push(JSON.stringify(e))
+    return { value: undefined }
+  })
 }
 
 // 엔진이 대화에 저장하는 두 행(모델의 Bash 호출, 그 결과)을 올린다. common 의 session.append hook 이 읽는다.
@@ -56,6 +61,14 @@ async function bash($: Engine, id: string, command: string, output: string, isEr
   await $.session.append({
     ...loop, door: 'tool-result', uuid: `${id}-result`, origin: { kind: 'tool', tool: 'Bash' },
     message: { type: 'user', role: 'user', content: [{ type: 'tool_result', tool_use_id: id, is_error: isError, content: [{ type: 'text', text: output }] }] },
+  })
+}
+
+// Why: Agent 호출 행에는 결과 행이 따라오지 않는다 (백그라운드 에이전트). 호출 행만 올린다.
+async function agent($: Engine, id: string, description: string, prompt = '', agentId?: string) {
+  await $.session.append({
+    ...(agentId ? { agentId } : {}), door: 'response', uuid: `${id}-use`, origin: { kind: 'model', model: 'test' },
+    message: { type: 'assistant', role: 'assistant', content: [{ type: 'tool_use', id, name: 'Agent', input: { description, prompt } }] },
   })
 }
 
@@ -146,6 +159,64 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(await bandText($, surface)).toBe(undefined)
   })
 }
+
+test('dispatchPhase reads the prompt line first, then a numbered Phase in the description', () => {
+  const use = (name: string, input: Record<string, unknown>) => [{ type: 'tool_use', id: 'u', name, input }]
+  expect(dispatchPhase(use('Agent', { description: '구현', prompt: '상태 파일: x\n현재 Phase: Phase 6.2\n남은 Phase: Phase 7' }))).toBe('Phase 6.2 - 구현')
+  expect(dispatchPhase(use('Task', { description: 'Phase 8.2+8.3 quality scan.', prompt: 'x' }))).toBe('Phase 8.2+8.3 - quality scan')
+  expect(dispatchPhase(use('Agent', { description: 'Phase V3 검증' }))).toBe('Phase V3 - 검증')
+  expect(dispatchPhase(use('mcp__codex__codex', { prompt: '현재 Phase: 8.4.' }))).toBe('Phase 8.4')
+  expect(dispatchPhase(use('Agent', { description: 'Phase tracking notes', prompt: 'Plan review' }))).toBe(null)
+  expect(dispatchPhase(use('Bash', { description: 'Phase 9', command: 'ls' }))).toBe(null)
+})
+
+test('band follows the Agent dispatch while the state file keeps its first Current Phase', async ($, on) => {
+  const files = new Map<string, string>()
+  const statuses: string[] = []
+  engine(on, files, statuses)
+
+  await agent($, 'a0', 'Phase 3 before any run')
+  expect(await bandText($, 'terminal')).toBe(undefined)
+
+  await bash($, 't1', COMMAND, `${RUN_JSON}\n`)
+  await agent($, 'a1', 'Plan review: edge cases')
+  expect(await bandText($, 'terminal')).toBe('▶ BE · 준비 중')
+
+  files.set(STATE, stateText('Phase 6.1 - 테스트 우선 (agent: general-purpose)', ['DONE', 'IN_PROGRESS']))
+  await bash($, 't2', 'git status', '')
+  expect(await bandText($, 'terminal')).toBe('▶ BE · Phase 6.1 - 테스트 우선')
+
+  await agent($, 'a2', 'Phase 8.4 scope review')
+  expect(await bandText($, 'terminal')).toBe('▶ BE · Phase 8.4 - scope review')
+  expect(statuses[statuses.length - 1]).toContain('P8.4')
+  await agent($, 'a3', 'Phase 9 from a subagent', '', 'agent-1')
+  await bash($, 't3', 'git log', '')
+  await bash($, 't4', 'ls', '')
+  expect(await bandText($, 'terminal')).toBe('▶ BE · Phase 8.4 - scope review')
+
+  files.set(STATE, stateText('Phase 6.1 - 테스트 우선 (agent: general-purpose)', ['DONE', 'IN_PROGRESS', 'PENDING']))
+  await bash($, 't5', 'ls', '')
+  expect(await bandText($, 'terminal')).toBe('▶ BE · Phase 8.4 - scope review')
+
+  files.set(STATE, stateText('Phase 10 - PR', ['DONE', 'IN_PROGRESS']))
+  await bash($, 't6', 'ls', '')
+  expect(await bandText($, 'terminal')).toBe('▶ BE · Phase 10 - PR')
+
+  files.delete(STATE)
+  await bash($, 't7', 'ls', '')
+  expect(await bandText($, 'terminal')).toBe(undefined)
+})
+
+test('an Agent dispatch before the state file exists shows its Phase, then the new file wins', async ($, on) => {
+  const files = new Map<string, string>()
+  engine(on, files)
+  await bash($, 't1', COMMAND, `${RUN_JSON}\n`)
+  await agent($, 'a1', 'Phase 4 plan panel')
+  expect(await bandText($, 'terminal')).toBe('▶ BE · Phase 4 - plan panel')
+  files.set(STATE, stateText('Phase 5 - 브랜치', ['DONE', 'IN_PROGRESS']))
+  await bash($, 't2', 'ls', '')
+  expect(await bandText($, 'terminal')).toBe('▶ BE · Phase 5 - 브랜치')
+})
 
 test('a workflow_run.py call that errored starts no run', async ($, on) => {
   engine(on, new Map())

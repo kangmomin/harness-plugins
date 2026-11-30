@@ -65,6 +65,29 @@ export function runCalls(content: readonly Block[]): Record<string, string> {
   return found
 }
 
+// Why: main 이 다음 Phase 를 넘길 때 쓰는 도구다. `Agent`·`Task` 는 metrics.tsx 와 같고, Codex 위임은 프롬프트만 있다.
+const DISPATCH_TOOLS = ['Agent', 'Task', 'mcp__codex__codex']
+// Why: scripts/phase_cost.py 의 AGENT_PHASE 와 같은 규칙이다. 스킬이 에이전트 프롬프트에 이 줄을 넣는다.
+const PROMPT_PHASE = /현재 Phase:\s*(?:Phase\s+)?([\w.]+)/
+// Why: 숫자나 `A3`·`V3` 꼴만 받는다. "Phase tracking" 같은 일반 설명이 진행 표시를 바꾸지 않게 한다.
+const DESCRIPTION_PHASE = /\bPhase\s+(\d[\w.+]*|[AV]\d+)/
+
+// Why: 상태 파일의 Current Phase 는 생성 때만 쓰인다. main 이 넘긴 호출에서 현재 Phase 를 읽는다.
+export function dispatchPhase(content: readonly Block[]): string | null {
+  let found: string | null = null
+  for (const block of content) {
+    if (block.type !== 'tool_use' || !DISPATCH_TOOLS.includes(String(block.name))) continue
+    const input = (block.input ?? {}) as { prompt?: unknown; description?: unknown }
+    const description = typeof input.description === 'string' ? input.description : ''
+    const prompt = typeof input.prompt === 'string' ? input.prompt : ''
+    const phase = (PROMPT_PHASE.exec(prompt) ?? DESCRIPTION_PHASE.exec(description))?.[1]?.replace(/\.+$/, '')
+    if (!phase) continue
+    const rest = description.replace(DESCRIPTION_PHASE, ' ').replace(/\s+/g, ' ').replace(/^[\s:\-]+|[\s.]+$/g, '')
+    found = rest ? `Phase ${phase} - ${rest}` : `Phase ${phase}`
+  }
+  return found
+}
+
 export function resultText(block: Block): string {
   const content = block.content
   if (typeof content === 'string') return content
@@ -123,15 +146,36 @@ async function refresh($: EngineInterface): Promise<void> {
     return
   }
   // 같은 내용이면 쓰지 않는다. 쓰면 band·pane 이 다시 그려진다.
-  if (previous?.seen && JSON.stringify({ current: previous.current, rows: previous.rows }) === JSON.stringify(parsed)) return
-  await update($, progress, () => ({ ...parsed, seen: true }))
-  const short = parsed.current.match(/Phase\s+([\w.]+)/)?.[1]
-  $.ui.status(`wf: ${active.mode.toUpperCase() || 'WF'}${short ? ` P${short}` : ''}`)
+  if (previous?.seen && previous.fileCurrent === parsed.current && JSON.stringify(previous.rows) === JSON.stringify(parsed.rows)) return
+  // Why: 파일의 Current Phase 는 값이 바뀌었을 때만 dispatch 에서 읽은 값을 덮는다. 모델이 파일을 갱신하면 파일이 이긴다.
+  await update($, progress, shown => ({
+    current: shown && shown.fileCurrent === parsed.current ? shown.current : parsed.current,
+    rows: parsed.rows,
+    seen: true,
+    fileCurrent: parsed.current,
+  }))
+  showStatus($, active.mode, (await read($, progress))?.current ?? '')
+}
+
+function showStatus($: EngineInterface, mode: string, current: string): void {
+  const short = current.match(/Phase\s+([\w.+]+)/)?.[1]
+  $.ui.status(`wf: ${mode.toUpperCase() || 'WF'}${short ? ` P${short}` : ''}`)
+}
+
+async function dispatched($: EngineInterface, current: string): Promise<void> {
+  const active = await read($, run)
+  if (!active) return
+  // Why: 상태 파일은 Plan 승인 뒤에 생긴다. 그 전의 dispatch 는 파일을 읽지 않은 표시(seen: false)로 둔다.
+  await update($, progress, shown => (shown ? { ...shown, current } : { current, rows: [], seen: false, fileCurrent: '' }))
+  showStatus($, active.mode, current)
 }
 
 async function observe($: EngineInterface, content: readonly Block[]): Promise<void> {
   const calls = runCalls(content)
   if (Object.keys(calls).length > 0) await update($, pending, current => ({ ...current, ...calls }))
+  // Why: Agent 호출 행에는 tool_result 가 없다. 아래 검사보다 먼저 읽는다.
+  const phase = dispatchPhase(content)
+  if (phase) await dispatched($, phase)
   const results = content.filter(block => block.type === 'tool_result')
   if (results.length === 0) return
   const waiting = await read($, pending)
