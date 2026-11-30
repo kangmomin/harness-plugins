@@ -8,6 +8,16 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-11-30 에이전트 model·effort 전달과 Phase 추적 (#41, #45, #46)
+
+BE 1.15.1 / FE 1.14.1 / common 0.25.2. `start-workflow` 의 등급표가 실제로 적용되게 하고, 진행 표시의 Phase 를 Agent 호출에서 읽는다.
+
+- Model / Effort 선택 규칙(BE·FE·풀스택): 배정한 `model`·`effort` 를 Agent 도구의 인자로 전달한다. `model` 인자는 생략하지 않는다. 등급표의 값은 그대로다.
+- `scripts/phase_cost.py` 표 1에 `배정`·`실행` 칸을 더했다. 배정은 Agent 호출의 인자, 실행은 에이전트 로그의 값이다. main 의 실행 값은 "합계와 한계"에 나온다.
+- common 진행 표시: main 의 `Agent`·`Task`·`mcp__codex__codex` 호출에서 현재 Phase 를 읽는다. 상태 파일의 `Current Phase` 가 바뀌면 파일 값이 이긴다. band·status line·사용량 기록의 Phase 가 함께 맞게 된다 (#45).
+- 근거: 실제 BE 실행 3개의 Agent 호출 63개 중 `effort` 인자를 넣은 것은 0개, `model` 을 넣지 않은 것은 10개였다. opus 는 모두 medium 으로, sonnet 은 요청 274개 중 187개가 high 로 실행됐다. 상태 파일의 `Current Phase` 는 만들 때 1번만 쓰였다.
+- 남은 한계: 모델이 바뀐 문장대로 `effort` 인자를 넣는지와 비용·품질 변화는 재지 않았다. effort 가 적용되면 opus 에이전트는 medium 에서 high·xhigh 로 올라 비용이 늘 수 있다. main 이 직접 실행하는 Phase 와 Phase 표시가 없는 호출은 추적되지 않는다. 측정 결과로 배정을 바꾸는 일(#41)과 Gate·상태 기록을 hook 으로 옮기는 일(#46)은 하지 않았다.
+
 ## 2026-11-30 Plan 리뷰 비용 줄이기
 
 BE 1.15.0 / FE 1.14.0 / common 0.25.1 / minmos 2.8.2. `start-workflow` 의 Plan 리뷰 에이전트 수와 시작 컨텍스트를 줄였다.

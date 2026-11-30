@@ -99,6 +99,7 @@
 | Complex | 다중 API, shared artifact, 상태/DB/권한 영향 | opus | high |
 | Critical | 대규모 계약 변경, 보안/데이터 마이그레이션, 릴리즈 위험 | opus | xhigh |
 
+배정한 `model`과 `effort`는 Agent 도구의 `model`·`effort` 인자로 전달한다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다).
 FE/BE 구현 에이전트는 각 도메인의 작업량으로 등급을 따로 산정한다.
 통합 계약 리뷰와 contract drift 판정은 기본 `Complex` 이상.
 등급표는 Claude 경로에만 적용한다 — `codexMode: max`의 실행 주체·모델(Codex 슬롯 — 기본 OpenAI luna·sol)과 리뷰어 effort는 `codex-mode.md`가 정의한다 (첫 리뷰어/위임 dispatch 직전 1회 Read).
@@ -246,7 +247,7 @@ TDD 활성 시 **테스트 파일 수정 금지**와 `[TestConflict]` 보고 규
 
 `fullstack-overlays.md`의 convention/E2E/품질 리뷰/doc-sync hook을 각 BE 단계에 적용한다. minmos 선택 시 문서 동기화는 apiDocsPath 조건 없이 Apidog hook으로 치환한다. 리뷰어 수정 제안은 domain owner가 반영하고 오케스트레이터가 결과/tree를 갱신한다.
 
-Phase 7 시작 전 `{STATE_FILE}`의 상태를 갱신한다. 각 도메인 루프의 서브 에이전트는 도메인별 실패 심각도에 맞는 model/effort를 명시한다.
+Phase 7 시작 전 `{STATE_FILE}`의 상태를 갱신한다. 각 도메인 루프의 서브 에이전트는 도메인별 실패 심각도에 맞는 model/effort를 Agent 도구 인자로 전달한다.
 
 - **백엔드 루프**: ① build + `{lintCommand}` + `{testCommand}` (BE `quality-loop.md` Phase 8.1 — lint 실패는 범위 안 파일만 수정) ② `/be-harness:simplify-loop` ③ `/be-harness:convention-check` ④ `/be-harness:e2e-test-loop` ⑤ API 계약 변경 + `apiDocsPath` 존재 시 문서 동기화
 - **프론트엔드 루프**: ① build + type-check ② `/fe-harness:simplify-loop` ③ `/fe-harness:convention-check` ④ `/fe-harness:test-loop` ⑤ lint — FE `agent-prompts.md` Phase 7.6 절차 (Bash 직접 실행, 실패 시에만 수정 위임)

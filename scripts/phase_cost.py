@@ -5,7 +5,8 @@
   같은 폴더의 `<session-id>/subagents/agent-*.jsonl` 과 `agent-*.meta.json` 을 함께 읽는다.
 종료:   집계를 출력하면 exit 0. 파일을 읽지 못하면 exit 2.
 출력:   세션마다 표 3개와 한계.
-  표 1 에이전트 — 에이전트마다 1행 (dispatch 시점의 main 칸, agentType, description, Phase 표시, 요청 수, 토큰).
+  표 1 에이전트 — 에이전트마다 1행 (dispatch 시점의 main 칸, agentType, description, Phase 표시, 배정·실행 model/effort, 요청 수, 토큰).
+    배정 = Agent 도구 호출에 넣은 `model`·`effort` 인자. 실행 = 에이전트 로그의 assistant 행에 기록된 값. 없는 쪽은 `-`.
   표 2 main 칸 — main 요청을 `{mode}:{phase}` 칸으로 나눈다. Phase 표시 전은 `pre`.
   표 3 도구 사용 — 종류별 호출 수와 결과 크기(bytes). `skills/` 문서는 문서별·방법별(read, bash, body)로 센다.
 한계:   main 의 Phase 귀속은 근사값이다. USD 는 계산하지 않는다.
@@ -78,6 +79,10 @@ def clean(phase):
     return phase.rstrip(".")
 
 
+def pair_text(model, effort):
+    return "/".join(value.replace("|", "/") if isinstance(value, str) and value else "-" for value in (model, effort))
+
+
 def state_phase(text):
     heading = STATE_HEADING.search(text)
     if heading:
@@ -133,6 +138,7 @@ class Usage:
     def __init__(self):
         self.requests = {}
         self.bucket_of = {}
+        self.ran = {}
 
     def see(self, row, bucket):
         usage = (row.get("message") or {}).get("usage")
@@ -140,6 +146,10 @@ class Usage:
         if not isinstance(usage, dict) or key is None:
             return
         self.bucket_of.setdefault(key, bucket)
+        model = row["message"].get("model")
+        # Why: `<synthetic>` 행은 모델 요청이 아니다 (호스트가 만든 오류·중단 응답).
+        if isinstance(model, str) and model and model != "<synthetic>":
+            self.ran.setdefault(key, (model[len("claude-"):] if model.startswith("claude-") else model, row.get("effort")))
         current = self.requests.setdefault(key, zero())
         for name, field in FIELDS:
             value = usage.get(field)
@@ -160,11 +170,19 @@ class Usage:
             add(total, tokens)
         return total
 
+    def ran_text(self):
+        counts = {}
+        for pair in self.ran.values():
+            counts[pair] = counts.get(pair, 0) + 1
+        ordered = sorted(counts, key=lambda pair: (-counts[pair], pair_text(*pair)))
+        return "+".join(pair_text(*pair) for pair in ordered) or "-"
+
 
 class Tools:
     def __init__(self):
         self.pending = {}
         self.table = {}
+        self.asked = {}
 
     def entry(self, side, kind, doc, method):
         return self.table.setdefault((side, kind, doc, method), {"calls": 0, "bytes": 0})
@@ -175,6 +193,9 @@ class Tools:
         self.entry(side, kind, doc, method)["calls"] += 1
         if isinstance(block.get("id"), str):
             self.pending[block["id"]] = (side, kind, doc, method)
+            if block.get("name") in AGENT_TOOLS:
+                # Why: meta.json 의 model 은 인자를 안 넣어도 상속한 모델 ID 로 채워진다. 배정 값은 도구 인자에서만 읽는다.
+                self.asked[block["id"]] = pair_text((block.get("input") or {}).get("model"), (block.get("input") or {}).get("effort"))
 
     def result(self, block):
         key = self.pending.pop(str(block.get("tool_use_id", "")), None)
@@ -273,11 +294,13 @@ def analyze(path):
         usage, phase, uses = scan_agent(log, tools)
         agent = {"id": os.path.basename(log)[len("agent-"):-len(".jsonl")], "toolUseId": meta.get("toolUseId"),
                  "agentType": meta.get("agentType") or "-", "description": meta.get("description") or "-",
-                 "phase": phase, "requests": len(usage.requests), "tokens": usage.total()}
+                 "phase": phase, "assigned": "-/-", "ran": usage.ran_text(),
+                 "requests": len(usage.requests), "tokens": usage.total()}
         agents.append(agent)
         for use in uses:
             owner[use] = agent
     for agent in agents:
+        agent["assigned"] = tools.asked.get(agent["toolUseId"], "-/-")
         # Why: depth 2 에이전트의 호출은 main 로그에 없다. 부모 에이전트의 칸과 Phase 를 쓴다.
         seen, parent = set(), agent
         while parent["toolUseId"] not in dispatched and parent["toolUseId"] in owner and id(parent) not in seen:
@@ -306,7 +329,7 @@ def analyze(path):
         "main": [{"bucket": bucket, **entry} for bucket, entry in main_buckets.items()],
         "tools": [{"side": side, "kind": kind, "doc": doc, "method": method, **entry}
                   for (side, kind, doc, method), entry in sorted(tools.table.items())],
-        "total": {"main": main.total(), "sub": sub_total, "all": total},
+        "total": {"main": main.total(), "sub": sub_total, "all": total}, "mainRan": main.ran_text(),
         "outsideWorkflowShare": round(outside / grand, 4) if grand else 0.0,
         "unattributedShare": round(lost / grand, 4) if grand else 0.0,
         "costStateDiff": None, "costStateCoverage": None,
@@ -334,12 +357,12 @@ def render(result):
     heads = " | ".join(name for name, _ in FIELDS)
     out = ["## %s" % result["session"], "",
            "### 표 1. 에이전트", "",
-           "| # | main 칸 | agentType | description | Phase | 요청 | %s | 비율 |" % heads,
-           "|---|---|---|---|---|---|" + "---|" * (len(FIELDS) + 1)]
+           "| # | main 칸 | agentType | description | Phase | 배정 | 실행 | 요청 | %s | 비율 |" % heads,
+           "|---|---|---|---|---|---|---|---|" + "---|" * (len(FIELDS) + 1)]
     for agent in result["agents"]:
-        out.append("| %s | %s | %s | %s | %s | %d | %s | %s |" % (
+        out.append("| %s | %s | %s | %s | %s | %s | %s | %d | %s | %s |" % (
             agent["order"] or "-", agent["bucket"], agent["agentType"], agent["description"].replace("|", "/"),
-            agent["phase"], agent["requests"], numbers(agent["tokens"]), share(agent["tokens"])))
+            agent["phase"], agent["assigned"], agent["ran"], agent["requests"], numbers(agent["tokens"]), share(agent["tokens"])))
     out += ["", "### 표 2. main 칸 (근사값)", "",
             "| 칸 | 요청 | %s | 비율 |" % heads, "|---|---|" + "---|" * (len(FIELDS) + 1)]
     for entry in result["main"]:
@@ -352,6 +375,7 @@ def render(result):
             "- main: %s" % numbers(result["total"]["main"]),
             "- sub: %s" % numbers(result["total"]["sub"]),
             "- 열 순서: %s" % heads,
+            "- main 실행 model/effort: %s" % result["mainRan"],
             "- 워크플로우 밖 비율(`pre`): %.1f%%" % (100.0 * result["outsideWorkflowShare"]),
             "- Phase 로 나누지 못한 비율(main `{mode}:pre`, 에이전트 `-`): %.1f%%" % (100.0 * result["unattributedShare"])]
     if result["costStateDiff"] is not None:
