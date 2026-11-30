@@ -8,6 +8,17 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-11-30 Plan 리뷰 비용 줄이기
+
+BE 1.15.0 / FE 1.14.0 / common 0.25.1 / minmos 2.8.2. `start-workflow` 의 Plan 리뷰 에이전트 수와 시작 컨텍스트를 줄였다.
+
+- Plan 보강(BE 4.2 / FE 3.2): Plan 깊이가 standard 이고 리뷰어가 Claude 패널(`REVIEW` 의 `plan` 이 `claude`)이면 건너뛴다 (`SKIPPED:PLAN_PANEL`). 그 외의 standard 는 6개(3개 × 2배치) 대신 3개로 실행한다. light 와 quick 은 그대로다.
+- 건너뛴 실행은 검증 루프 패널의 3관점에 보강의 관점을 더한다. 정합성·보안(FE: 상태 정합성·접근성) 슬롯은 `Complex` 등급 이상이다.
+- Plan 리뷰 에이전트는 내장 `Plan` 타입으로 실행한다 (`codex-mode.md` §6). 호스트가 이 타입을 거부하면 `general-purpose` 로 바꾼다. 풀스택의 Plan 검증 루프 패널에도 적용된다.
+- 프로젝트 오버라이드가 검증 루프를 끄거나 보강에 리뷰 규칙을 더했으면 건너뛰지 않는다.
+- 근거: 실제 BE 실행 3개(standard, 리뷰어 = Claude 패널)에서 보강은 비용의 13.1%, 검증 루프 패널은 10.4%였다. 첫 요청의 컨텍스트는 `general-purpose` 약 112k 토큰, `Plan` 타입 약 28k 토큰이었다. 집계는 `scripts/phase_cost.py`.
+- 남은 한계: 비용이 실제로 줄었는지와 리뷰 품질이 바뀌었는지는 재지 않았다. 보강을 빼면 검증 루프의 반복이 늘 수 있다. FE·Codex·Gemini 경로는 표본이 없다.
+
 ## 2026-11-30 lite-workflow (직접 호출 전용)
 
 common 0.25.0. 작은 변경과 새 시제품용 가벼운 경로를 추가했다.
