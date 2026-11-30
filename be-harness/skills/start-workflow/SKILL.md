@@ -287,7 +287,7 @@ for iteration in 1..{PLAN_MAX}:
 |----------|------|
 | 리뷰어 `APPROVE` | **PROCEED** → Phase 4.4 |
 | 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
-| Claude 패널 실패 (정족수 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
+| Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
 | `{PLAN_MAX}`회 도달, 미APPROVE | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 5로 계속) |
 
 `{PLAN_MAX}`회 도달 시 선택지: "Plan 검증 루프가 {PLAN_MAX}회에 도달했습니다. 미해결 이슈: {요약} — 1. 현재 Plan으로 진행(잔존 이슈를 상태 파일에 기록하고 Phase 4.4로) 2. 루프 계속(5회 추가 반복) 3. 중단(워크플로우 종료)"

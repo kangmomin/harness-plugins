@@ -70,15 +70,15 @@ E2E 테스트가 **검증해야 할 핵심 시나리오**를 사용자에게 직
 | quota/rate-limit (`quota_exhausted` — 베이스 §7 판정 순서 ③) | quota 차단 | **Claude 다관점 패널로 리뷰어 대체** + 상태 파일에 `SKIPPED:CODEX_QUOTA_BLOCKED` 기록 (Phase가 아닌 Codex 호출 항목에 대한 기록 — 검증 루프 자체는 계속 실행된다) |
 | 기타 일시 오류 (타임아웃, 5xx) | `tool_error` | 1회 재시도 → 재실패 시 **이 호출만** 패널로 대체 (latch 없음, 진단 `codex_fallback(plan_review:tool_error)`) |
 
-**Claude 다관점 패널 (대체 리뷰어)**: 인원·관점·타입은 베이스 `codexMode` 계약 §6을 따른다 (패널 회차 = Logic / Architecture / Edge Cases 3관점 병렬, 재확인 회차 = 1개).
+**Claude 다관점 패널 (대체 리뷰어)**: Logic / Architecture / Edge Cases 3관점 에이전트 병렬 실행 (타입은 베이스 `codexMode` 계약 §6).
 
 | 패널 판정 | 처리 |
 |----------|------|
-| 종합 APPROVE (베이스 §6) | Codex APPROVE와 동일 — 수렴 |
+| 3인 전원 APPROVE | Codex APPROVE와 동일 — 수렴 |
 | REJECT 1개 이상 | 지적 반영 후 다음 iteration |
 | CONCERN | 베이스의 CONCERN 처리 규칙 준용 |
 
-패널 대체 시에도 **루프 카운터는 승계**한다 (리셋 없음, 최대 반복 상한 동일). 슬롯 사망·무효 verdict·정족수(미달 시 `CODEX-UNAVAILABLE`) 처리는 베이스 `codexMode` 계약 §6을 따른다.
+패널 대체 시에도 **루프 카운터는 승계**한다 (리셋 없음, 최대 반복 상한 동일). 슬롯 사망·무효 verdict·정족수(유효 verdict 3개, 미달 시 `CODEX-UNAVAILABLE`) 처리는 베이스 `codexMode` 계약 §6을 따른다.
 
 **고지 문구**: "Codex quota 차단 감지 — Claude 다관점 패널로 대체해 계속 진행합니다 (`SKIPPED:CODEX_QUOTA_BLOCKED` 기록)."
 

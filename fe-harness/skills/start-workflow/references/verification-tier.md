@@ -207,7 +207,7 @@ TDD SKIP이면 5.2는 구현만 하고 이 절은 적용하지 않는다.
 | ② | 5.2 완료 직후, Phase 6 전 | 재판정 C′ > T (집계 규칙: 아래) | 새 티어로 Phase 6·7 |
 | ③ | 7.4 회귀 대조 | test-loop **관측 누적**의 `regression` ≥ 1, 또는 판정 불가(러너 완주 N / `unparsed` 잔존을 오케스트레이터도 분류 못 함) | standard, `{QL_MAX}` = 3 복원. 다음 iteration은 standard 단계 전부(7.2 · 7.3 · 7.6 · 7.4 full). 관측된 regression은 수정됐으면 `modified == true`, 남았으면 FAIL이라 다음 iteration이 보장되며, 복원 상한에서도 미PASS면 `BLOCKED:TEST_NOT_GREEN`. 루프 후 7.7·Phase 8(component + a11y) 실행 |
 | ④ | 4 baseline 수집 | R0에 없던 TDD SKIP, 또는 수집 실패(`regression 판정 불가` 선택) | standard. 자율 실행 전이므로 Phase 4의 남은 baseline(E2E 포함)과 5.1(TDD 활성 시)을 새 티어대로 실행한다 |
-| ⑤ | 3.3 (P light) | `CODEX-UNAVAILABLE` = Claude 패널 실패 (정족수 미달 — `references/codex-mode.md` §6) | T standard 기록 후 기존 규칙대로. Codex 호출 실패의 패널 폴백(§7)은 리뷰 수행으로 간주(승격 아님) |
+| ⑤ | 3.3 (P light) | `CODEX-UNAVAILABLE` = Claude 패널 실패 (유효 verdict 3개 미달 — `references/codex-mode.md` §6) | T standard 기록 후 기존 규칙대로. Codex 호출 실패의 패널 폴백(§7)은 리뷰 수행으로 간주(승격 아님) |
 | ⑥ | 7.4 test-loop (light) | 최종 상태 `UNRESOLVED`에 E2E 실패 잔존 (`full(smoke 미적용: …)`은 관련 spec 부재일 뿐이므로 기록만) | standard + 현재 iteration 종료 후 standard iteration 최소 1회 추가 (탈출 평가는 그 뒤부터) |
 | ⑦ | 각 iteration 종료 시 + Phase 9 진입 직전 + finalization 반영 직전 — T < standard인 동안 | 재판정 C′ > T | 새 티어 + 새 티어 iteration 최소 1회 추가. Phase 9 직전이면 Phase 7을 **새 티어 루프로 재진입** (새 루프, 상한 = 새 티어 `{QL_MAX}`, 종료 조건 동일, 미PASS → `BLOCKED:TEST_NOT_GREEN`)하고 이어서 7.7·Phase 8을 새 티어대로 실행한 뒤 돌아온다. 이력 `⑦: Phase 7 재진입`, 재진입 루프 종료 시 `검증 트리: {git rev-parse HEAD} (dirty: Y/N)` 기록 |
 

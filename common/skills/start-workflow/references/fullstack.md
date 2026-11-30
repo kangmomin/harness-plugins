@@ -189,7 +189,7 @@ for iteration in 1..5:
 |----------|------|
 | 리뷰어 `APPROVE` | **PROCEED** → 통신 계약·Plan 승인(아래) → ExitPlanMode로 Plan 확정 |
 | 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
-| Claude 패널 실패 (정족수 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유 기록 후 진행. Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
+| Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유 기록 후 진행. Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
 | 5회 도달, 미APPROVE | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 |
 
 5회 도달 시 선택지:

@@ -213,8 +213,7 @@ for iteration in 1..{PLAN_MAX}:
      1. REJECT → 반영 → 다음 iteration
      2. 기각 불가 High ≥ 1 (APPROVE여도) → 반영 → 다음 iteration (High는 사유 기각으로 집계에서 빼지 않는다)
      3. High 0 ∧ Medium 0 (사유를 기록해 기각한 Medium·Low 제외) → PROCEED. Low는 반영하거나 기록만 한다
-     4. Claude 패널만 (codex-mode.md §6): 패널 회차는 유효 verdict 3개 ∧ REJECT 0 ∧ APPROVE ≥ 2 ∧ High 0 ∧ Medium ≤ 1,
-        재확인 회차는 유효 verdict 1개 ∧ REJECT 0 ∧ High 0 ∧ Medium ≤ 1 → 그 Medium 반영 후
+     4. Claude 패널만: 유효 verdict 3개 ∧ REJECT 0 ∧ APPROVE ≥ 2 ∧ High 0 ∧ Medium ≤ 1 → 그 Medium 반영 후
         재리뷰 없이 PROCEED (Log에 "반영분 확인 = 구현 단계 단위 테스트")
      5. 그 외 → 반영 또는 사유 기록 후 기각 → 다음 iteration
   ③ Iteration Diff Log를 상태 파일 `Plan Verification Log`에 append:
@@ -225,7 +224,7 @@ for iteration in 1..{PLAN_MAX}:
 |----------|------|
 | ② 3·4 충족 | **PROCEED** → Phase 3.4 |
 | 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
-| Claude 패널 실패 (정족수 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
+| Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
 | `{PLAN_MAX}`회 도달, 미수렴 | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 5로 계속) |
 
 `{PLAN_MAX}`회 도달 시 선택지:

@@ -209,7 +209,7 @@ TDD SKIP이면 6.2는 구현만 하고 이 절은 적용하지 않는다.
 | ② | Phase 6.2 완료 직후, Phase 7 진입 전 | 재판정 C′ > T (집계 규칙: 아래) | 새 티어로 Phase 7·8 |
 | ③ | Phase 8.1 또는 8.7 회귀 대조 | `regression` ≥ 1, 또는 회귀 판정 불가(러너 완주 N / `UNPARSED` 잔존을 오케스트레이터도 분류 못 함) | standard, `{QL_MAX}` = 3 복원. 승격 이후 **시작되는** 단계부터 standard — 8.1 승격은 같은 iteration의 8.6부터, 8.7 승격은 다음 iteration부터 full E2E. 회귀·판정 불가 = 테스트 판정 FAIL이므로 다음 iteration이 보장되며, 복원된 상한에서도 미PASS면 기존대로 `BLOCKED:TEST_NOT_GREEN`. 루프 후 8.8 Read-back 실행 |
 | ④ | Phase 5 baseline 수집 | R0에 없던 TDD SKIP, 또는 수집 실패(`수집 실패 — regression 판정 불가` 선택) | standard. Phase 6 전이므로 TDD 활성이면 6.1을 실행한다 |
-| ⑤ | Phase 4.3 (P light) | `CODEX-UNAVAILABLE` = Claude 패널 실패 (정족수 미달 — `references/codex-mode.md` §6) | T standard 기록 후 기존 규칙대로 진행. Codex 호출 실패의 패널 폴백(§7)은 리뷰 수행으로 간주(승격 아님) |
+| ⑤ | Phase 4.3 (P light) | `CODEX-UNAVAILABLE` = Claude 패널 실패 (유효 verdict 3개 미달 — `references/codex-mode.md` §6) | T standard 기록 후 기존 규칙대로 진행. Codex 호출 실패의 패널 폴백(§7)은 리뷰 수행으로 간주(승격 아님) |
 | ⑥ | Phase 8.6 E2E (light) | (a) `BLOCKED:MAX_ITERATIONS` · `BLOCKED:NO_PROGRESS` 종료 (b) e2e-test가 `실행 수준: full(smoke 미적용: …)` 보고 (실행 가능 smoke 케이스 0건 · EC 표 없음 = 검증 근거 부족) | standard (`{QL_MAX}` = 3) + **현재 iteration 종료 후 standard iteration을 최소 1회 추가** (탈출 조건 평가는 그 뒤부터) |
 | ⑦ | 각 품질 루프 iteration 종료 시 + Phase 10 진입 직전 + finalization 반영 직전 (특화 하네스 Codex 리뷰 수정 반영 후 포함) — T < standard인 동안 | 재판정 C′ > T | 새 티어 + 새 티어 iteration 최소 1회 추가. Phase 10 직전이면 Phase 8을 **새 티어 루프로 재진입** (새 루프, 상한 = 새 티어 `{QL_MAX}`, 종료 조건 동일, 미PASS → `BLOCKED:TEST_NOT_GREEN`), 이력 `⑦: Phase 8 재진입`. 재진입 루프 종료 시 `검증 트리: {git rev-parse HEAD} (dirty: Y/N)` 기록. 특화 하네스 Codex 리뷰가 있는 경우: 재진입 루프에서 파일이 1회라도 수정됐으면 그 트리에 대해 리뷰를 1회 재실행(잔여 횟수 내), 수정 없음 → 기존 APPROVE 유효 |
 
