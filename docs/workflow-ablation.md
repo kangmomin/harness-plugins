@@ -19,7 +19,7 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 
 | 표 | 내용 | 볼 때 |
 |---|---|---|
-| 표 1 에이전트 | 에이전트마다 1행: dispatch 시점의 main 칸, `agentType`, `description`, Phase 표시, 요청 수, 토큰 | 4.2·4.3·8.8 처럼 에이전트로 도는 단계의 비용 |
+| 표 1 에이전트 | 에이전트마다 1행: dispatch 시점의 main 칸, `agentType`, `description`, Phase 표시, 배정·실행 model/effort, 요청 수, 토큰 | 4.2·4.3·8.8 처럼 에이전트로 도는 단계의 비용 |
 | 표 2 main 칸 | main 요청을 `{mode}:{phase}` 칸으로 나눈 값 | 오케스트레이터가 단계마다 쓰는 비용 (근사값) |
 | 표 3 도구 사용 | 종류별 호출 수와 결과 크기. `skills/` 문서는 문서별·방법별(`read`, `bash`, `body`) | reference 를 읽는 비용, 상태 파일·결과 기록 비용 |
 
@@ -28,6 +28,8 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 - `pre` = 워크플로우 밖. `{mode}:pre` = 상태 파일이 생기기 전(BE Phase 1~4). 이 구간의 main 은 Phase 로 나눌 수 없다. 에이전트는 표 1의 `description` 으로 구분한다.
 - 한 세션에서 워크플로우를 여러 번 실행하면 `be`, `be#2` 로 나뉜다.
 - Phase 표시가 `-` 인 에이전트는 프롬프트에 `현재 Phase:` 줄이 없다. main 칸과 `agentType`, `description` 으로 구분한다.
+- `배정` = Agent 도구 호출에 넣은 `model`/`effort` 인자. `-` 는 인자를 넣지 않았다는 뜻이다 (세션 모델과 설정의 effort 를 상속한다). `실행` = 에이전트 로그에 기록된 값. 값이 여럿이면 요청 수가 많은 순서로 `+` 로 잇는다.
+- `<synthetic>` 행(호스트가 만든 응답)은 `요청` 수에는 들어가고 `실행` 에는 들어가지 않는다. main 의 실행 값은 "합계와 한계"에 1줄로 나온다.
 - 로그에 없는 것: Claude 밖 모델(Codex 등)의 토큰, assistant 행이 없는 요청(compaction 등). 출력의 "로그가 덮는 비율" 로 크기를 확인한다.
 - USD 는 계산하지 않는다. 토큰 4종(input, output, cacheRead, cacheWrite)을 그대로 비교한다.
 

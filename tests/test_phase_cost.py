@@ -142,6 +142,42 @@ class PhaseCostTests(unittest.TestCase):
         self.assertEqual(analyzed['total']['sub'], {'input': 17, 'output': 17, 'cacheRead': 50, 'cacheWrite': 0})
         self.assertIn('리뷰 / 범위', phase_cost.render(analyzed))
 
+    def test_agents_show_assigned_arguments_and_logged_model_effort(self):
+        def ran(row, model, effort=None):
+            row['message']['model'] = model
+            if effort:
+                row['effort'] = effort
+            return row
+
+        def asked(use_id, **arguments):
+            return (use_id, 'Agent', {'subagent_type': 'general-purpose', 'prompt': 'x', **arguments})
+
+        analyzed = phase_cost.analyze(self.session(
+            [ran(assistant(usage(1, 1), [asked('t1', model='sonnet', effort='low'), asked('t2', model='opus'), asked('t3')],
+                           message_id='a'), 'claude-opus-5-5', 'medium')],
+            agents=[
+                ('a1', {'toolUseId': 't1', 'model': 'sonnet', 'effort': 'low'}, [
+                    ran(assistant(usage(1, 1), message_id='x1'), 'claude-sonnet-5-5', 'low'),
+                    ran(assistant(usage(1, 1), message_id='x1'), 'claude-sonnet-5-5', 'low'),
+                    ran(assistant(usage(1, 1), message_id='x2'), 'claude-sonnet-5-5', 'low'),
+                    ran(assistant(usage(1, 1), message_id='x3'), 'claude-haiku-5-5', 'low'),
+                    ran(assistant(usage(1, 1), message_id='x4'), '<synthetic>')]),
+                ('a2', {'toolUseId': 't2', 'model': 'opus'}, [ran(assistant(usage(1, 1), message_id='y1'), 'claude-opus-5-5')]),
+                # Why: 인자를 안 넣어도 meta.json 의 model 은 상속한 ID 로 채워진다. 배정으로 읽지 않는다.
+                ('a3', {'toolUseId': 't3', 'model': 'claude-opus-5-5'}, [assistant(usage(1, 1), message_id='z1')]),
+                ('a4', None, []),
+            ]))
+        rows = {row['id']: (row['assigned'], row['ran'], row['requests']) for row in analyzed['agents']}
+        self.assertEqual(rows['a1'], ('sonnet/low', 'sonnet-5-5/low+haiku-5-5/low', 4))
+        self.assertEqual(rows['a2'], ('opus/-', 'opus-5-5/-', 1))
+        self.assertEqual(rows['a3'], ('-/-', '-', 1))
+        self.assertEqual(rows['a4'], ('-/-', '-', 0))
+        self.assertEqual(analyzed['mainRan'], 'opus-5-5/medium')
+        rendered = phase_cost.render(analyzed)
+        self.assertIn('| Phase | 배정 | 실행 | 요청 |', rendered)
+        self.assertIn('| sonnet/low | sonnet-5-5/low+haiku-5-5/low | 4 |', rendered)
+        self.assertIn('- main 실행 model/effort: opus-5-5/medium', rendered)
+
     def test_tool_table_counts_skill_documents_by_method(self):
         tdd = PLUGIN + '/references/tdd.md'
         body = 'Base directory for this skill: %s\n\n# Start Workflow' % PLUGIN
