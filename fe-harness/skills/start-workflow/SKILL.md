@@ -39,11 +39,11 @@ user-invocable: true
 | `--hard` | `-h` | 브랜치 생성/검증을 건너뛰고 현재 브랜치에서 바로 push. PR 생략. |
 | `--no-tdd` | | Phase 5.1(테스트 우선)을 건너뛰고 곧바로 구현한다. 회귀 baseline도 수집하지 않는다. 미선언이면 검증 티어 standard (선언 시 `references/verification-tier.md` §3). |
 | `--reflect` | | Phase 10(성찰)을 실행한다. 미지정 시 Phase 10은 `SKIPPED:REFLECT_NOT_REQUESTED` (주기 실행 권장 — 워크플로우 5~10회마다 1회). |
-| `--tier {quick\|light\|standard}` | | 검증 티어(작업 난이도)를 선언한다 (3.4 승인 전까지 변경 가능). 자연어 `작업 난이도: 하\|중\|상`·착수 질문 응답도 같은 선언이며, 선언은 Plan 깊이의 상한이 된다. 값 검증은 진입 검사가 하고, 산정 티어와의 충돌·승격은 `references/verification-tier.md` §1·§2.1·§3·§5를 따른다. |
+| `--tier {quick\|light\|standard}` | | 검증 티어(작업 난이도)를 선언한다 (3.4 승인 전까지 변경 가능). 자연어 `작업 난이도: 하\|중\|상`도 같은 선언이며, 선언은 Plan 깊이의 상한이 된다. 값 검증은 진입 검사가 하고, 산정 티어와의 충돌·승격은 `references/verification-tier.md` §1·§2.1·§3·§5를 따른다. |
 | `--codex {none\|mix\|max}` | | Codex 사용 모드를 지정하고 profile `codexMode`에 저장한다. 미지정 시 profile → 질문(권장 `mix`). 정의·호출 계약·실패 정책: `references/codex-mode.md` |
 | `--codex-models {슬롯}={provider}/{model}[@{effort}] \| default[,…]` | | Codex 위임 모델 슬롯(`review`·`explore`·`judge`·`write`)을 지정하고 profile `codexModels`에 저장한다 (`--codex none`이면 N/A). 문법·병합·검증: `references/codex-mode.md` §2.1 |
 
-`$HARD_MODE`와 `$PUBLISH_POLICY`는 진입 gate의 `hard`/`publish_policy` 값을 사용한다, `--no-tdd`가 있으면 `$TDD = false` (기본값 `true`), `--reflect`가 있으면 `$REFLECT = true` (기본값 = 공통 설정 `STEPS` reflect, 없으면 `false`), `--tier` 값, 티어 이름을 지목한 지시, `작업 난이도: 하|중|상` 또는 착수 질문 응답이 있으면 `$TIER_DECLARED` = 그 값 (기본값 `none` — 해석: `references/verification-tier.md` §1·§1.1).
+`$HARD_MODE`와 `$PUBLISH_POLICY`는 진입 gate의 `hard`/`publish_policy` 값을 사용한다, `--no-tdd`가 있으면 `$TDD = false` (기본값 `true`), `--reflect`가 있으면 `$REFLECT = true` (기본값 = 공통 설정 `STEPS` reflect, 없으면 `false`), `--tier` 값, 티어 이름을 지목한 지시, `작업 난이도: 하|중|상`이 있으면 `$TIER_DECLARED` = 그 값 (기본값 `none` — 해석: `references/verification-tier.md` §1).
 
 | Phase | 일반 모드 | --hard 모드 |
 |-------|----------|------------|
@@ -117,7 +117,7 @@ Agent 생성 시 작업 복잡도·난이도·작업량에 맞춰 `model`과 `ef
 
 먼저 `references/run-lifecycle.md`를 Read하고 경로 생성 또는 명시적 재개 검증을 완료한다. 이후 Phase 1(`EnterPlanMode`) 직전에 1회 수행한다 (`references/codex-mode.md` §2):
 - 재개(run-lifecycle 검증 성공)면 `## Flags`의 `CODEX`가 기준 — `--codex`는 무시 + 고지.
-- 신규면 `--codex` > profile `codexMode` > (대화형) 3지선다 질문 / (비대화형) `mix` ephemeral. 질문 전에 난이도 착수 질문(`references/verification-tier.md` §1.1)의 필요 여부도 판정해, 둘 다 필요하면 한 AskUserQuestion으로 묻고 착수 질문만 필요하면 이 시점에 단독으로 묻는다. 명시 입력만 writable `.claude/fe-harness.local.md`에 기록한다 (레거시 `.hyeondong-config.json`만 있으면 ephemeral + `/fe-harness:init` 안내). 값은 exact `none|mix|max`로 검증한다. 확정 직후 `--codex-models`도 동형으로 resolve한다 (§2.1 — 재개면 `CODEX_MODELS` 기준·플래그 무시, `none`이면 `N/A`, 명시 입력만 profile `codexModels`에 기록, 슬롯 단위 병합 `플래그 > profile > 기본값`; 결과는 `$CODEX_MODELS`).
+- 신규면 `--codex` > profile `codexMode` > (대화형) 3지선다 질문 / (비대화형) `mix` ephemeral. 난이도는 묻지 않는다 — 선언이 없으면 Plan 초안 뒤에 자동 판정한다. 명시 입력만 writable `.claude/fe-harness.local.md`에 기록한다 (레거시 `.hyeondong-config.json`만 있으면 ephemeral + `/fe-harness:init` 안내). 값은 exact `none|mix|max`로 검증한다. 확정 직후 `--codex-models`도 동형으로 resolve한다 (§2.1 — 재개면 `CODEX_MODELS` 기준·플래그 무시, `none`이면 `N/A`, 명시 입력만 profile `codexModels`에 기록, 슬롯 단위 병합 `플래그 > profile > 기본값`; 결과는 `$CODEX_MODELS`).
 - `none`이 아니면 도구 목록에 `mcp__codex__codex` 존재를 확인한다 — 없으면 `$CODEX_RUNTIME = fallback(global:mcp_missing)` + 고지(profile 불변). `max`이고 세션 모델이 opus/fable 계열이 아니면 1줄 고지한다.
 - 이어서 `references/review-config.md`를 Read해 **공통 설정**(`.claude/harness.config.json`)을 resolve한다 (§1 — `REVIEW`·`STEPS`·`GEMINI_MODEL` → `## Flags`, `STEPS` off 단계 = `SKIPPED:CONFIG`, 재개면 `## Flags` 기준).
 
@@ -182,7 +182,7 @@ Spec 아래에 구현 계획을 추가하여 **Spec+Plan 단일 산출물**로 �
 리뷰 에이전트의 타입과 프롬프트는 `references/codex-mode.md` §6 "Plan 리뷰 에이전트"를 따른다 (이 단계가 첫 dispatch이면 여기서 codex-mode.md를 Read한다). 실행 수는 위에서부터 첫 일치를 쓴다:
 - **P quick**: `SKIPPED:PLAN_QUICK`.
 - **P standard이고 `REVIEW`의 `plan`이 `claude`**: `SKIPPED:PLAN_PANEL` — 3.3 패널이 같은 모델로 다시 리뷰하므로 건너뛴다. 프로젝트 오버라이드가 3.3을 끄거나 3.2에 리뷰 규칙을 더했으면 건너뛰지 않고 아래 P standard로 실행한다.
-- **P light**: 1개가 3관점(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로)을 한 번에 리뷰한다.
+- **P light**: 1개가 3관점(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로)을 한 번에 리뷰한다. 금지 조건이 있으면 상태 정합성 · 접근성 관점을 더하고 등급표 `Complex` 이상으로 실행한다.
 - **P standard**: 3개 병렬 1배치 — 상태 정합성 + 접근성 / 유지보수성 + 성능 / 엣지 케이스 + 기존 코드 영향.
 
 `SKIPPED:PLAN_PANEL`이면 3.1 초안이 **Plan v1 (검증 루프 입력)**이고, 3.3 패널은 모든 회차에 관점을 더한다: Logic ← 상태 정합성 · 접근성 (이 슬롯은 등급표 `Complex` 이상), Architecture ← 유지보수성 · 성능, Edge Cases ← 기존 코드 영향. 패널이 `CODEX-UNAVAILABLE`로 끝나면 3.4 승인 화면에 완료된 Plan 리뷰 회차 수를 고지한다 (0회 포함).
@@ -400,7 +400,7 @@ TDD 진단 분류(`red_assertion`·`already_satisfied`·`cannot_compile`·`defer
 
 | 파일 | 로드 시점 |
 |------|----------|
-| `references/verification-tier.md` | Pre-flight (착수 질문), Phase 2 (선언), Phase 3.1·3.4 (산정·판정·Plan 깊이·R0), Phase 4·5·7·9 (깊이·승격) |
+| `references/verification-tier.md` | Phase 2 (선언), Phase 3.1·3.4 (산정·판정·Plan 깊이·R0), Phase 4·5·7·9 (깊이·승격) |
 | `references/templates.md` | Phase 4 (상태 파일·라이브 노트), Phase 11 (보고서·md 아카이브·보완점) |
 | `references/tdd.md` | Phase 4 (TDD 판정·baseline), Phase 5 진입 시 |
 | `references/agent-prompts.md` | Phase 5 진입 시 (Phase 5.2~10 프롬프트 — Phase 10은 `--reflect` 시만) |

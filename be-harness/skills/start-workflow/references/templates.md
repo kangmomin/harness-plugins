@@ -48,11 +48,11 @@ START_SHA=$(git rev-parse HEAD 2>/dev/null || echo 없음)
 [N]/10 — Phase 4.1 동결 (`CODEX_MODELS` `tiered` 입력)
 
 ## Verification Tier
-- 선언: {quick|light|standard ({CLI|대화|착수 질문}) | 없음 | 무시됨(FS)}
+- 선언: {quick|light|standard ({CLI|대화}) | 없음 | 무시됨(FS)}
 - C0 (4.1): {quick|light|standard} — 판정 #{n}, A [a]/10, B [b]/10
 - 승인 기준 R0 (4.4): 판정 #{n} / A·B 요소값 / 소스 {N}개 ({목록}) / 금지 조건 {해당 없음|{항목}} / 계약 {변경 없음|{요약}} / TDD {적용|SKIP:{사유}} / deferred_e2e {없음|{ID}} / 전략 {sequential|parallel-slices} / 선언 유지 사유 {없음|{원인}}
 - 유효 티어: {quick|light|standard}
-- Plan 깊이: {quick|light|standard} — P#{n}{, 선언 상한} / 4.2 {3에이전트|1에이전트|SKIPPED:PLAN_PANEL|SKIPPED:PLAN_QUICK} / PLAN_MAX {5|2|0} {/ 변경: {4.1 값} → {최종} ({4.4 재판정|선언 변경|①})}
+- Plan 깊이: {quick|light|standard} — P#{n}{, 선언 상한}{, 제외: {요소}←{금지 항목}} / 4.2 {3에이전트|1에이전트|SKIPPED:PLAN_PANEL|SKIPPED:PLAN_QUICK} / PLAN_MAX {5|2|0} {/ 변경: {4.1 값} → {최종} ({4.4 재판정|선언 변경|①})}
 - 수용 예외: {없음 | {금지 항목} · {정규화 경로} · {행위·대상} · Plan v{N}, …}
 - 근거: {요소별 밴드 요약 + risk_facts.py 출력 요약}
 - 시작 커밋: {START_SHA}
@@ -268,6 +268,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
 - **작업 유형**: [생성/수정/검토/디버깅]
 - **난이도**: [N]/10 (산정) → [M]/10 (체감)
 - **검증 티어**: [{T} (선언 {D|없음}, 계산 {C0}) | {이전} → {최종} ({트리거}, 미재실행: {목록})] · Plan 깊이 {P | 구 상태면 `-`}
+- **티어 판정 기록**: 규칙 2; 원인 {요소·금지 조건 이름, 쉼표 구분 | 없음}; 완화 {없음 | 구조, 외부연동, 개인정보, Plan깊이 중 적용된 것}; Plan 리뷰 {N}회 1회차 {APPROVE|CONCERN|REJECT|-}; 승격 {없음 | ①…⑦}; 구현 뒤 수정 품질리뷰 {n|-} E2E {n|-} Read-back {n|-}
 - **Codex 모드**: [none | mix | max] · 모델: [기본 | {CODEX_MODELS}]{ · runtime: fallback({항목}, …)}
 - **리뷰·단계**: 리뷰: {REVIEW} · 단계: {STEPS}{ · gemini: fallback({사유})}
 - **PR**: [PR URL]
@@ -345,6 +346,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
 | 9 | SKIPPED:BUDGET_PRESERVED | - | 검증 예산 보존 | Y — 문서 동기화 별도 실행 |
 | 8 | DONE | `tier_escalated(②)` | 재판정 C′ standard (A 파일 수 9 = 높음) — light → standard, 4.2는 light로 실행 | N |
 ```
+
+`티어 판정 기록` 줄: `-` = 그 단계를 실행하지 않음. 수정 = 그 단계의 지적으로 프로덕션 코드를 고친 건수. 원인 = 계산 티어를 정한 판정표 요소와 금지 조건의 이름(`references/verification-tier.md` §2의 표기 그대로). 완화 = 이 실행의 판정에 쓰인 것(구조: 구조·범위 요소 허용 / 외부연동·개인정보: 금지 조건 정의의 제외 / Plan깊이: 금지 조건인데 P light). 품질리뷰 = simplify·convention·scope 리뷰. 판정 의견은 적지 않는다 — `scripts/tier_review.py`가 이 줄을 모은다.
 
 ## Phase 12: 보완점 적용 상세
 

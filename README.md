@@ -8,6 +8,18 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-11-30 티어 자동 판정: 질문 제거, 조건 완화, 판정 기록
+
+BE 1.16.0 / FE 1.15.0 / common 0.25.3. `start-workflow` 가 난이도를 묻지 않고 자동 판정한다. 자동 판정이 standard 를 덜 내도록 조건을 완화했고, 판정의 원인과 결과를 보고서에 남긴다.
+
+- 시작 질문 제거: 선언(`--tier`, `작업 난이도: 하|중|상`)이 없으면 묻지 않고 Plan 초안의 사실로 판정한다. 자연어 선언끼리 값이 다르면 높은 쪽을 쓴다.
+- 구조·범위 요소(파일 수, 레이어·컴포넌트 수, 엣지 케이스, 기존 동작 변경 범위): '높음'이 이 요소뿐이면 light 다. 기존 동작 변경의 '높음'은 변경 영역에 단위와 E2E 테스트가 모두 있을 때만 허용한다(테스트 쪽 티어). 구현 중 소스 수가 승인한 수의 2배를 넘으면 허용을 끈다. quick 조건은 그대로다.
+- 금지 조건 정의: "외부 서비스 연동 변경"에서 기존 클라이언트의 읽기 전용 호출·응답 필드 추가를 뺐다. 상태를 바꾸는 호출은 금지 조건이다. "개인정보 처리"는 새 수집·저장, 새 대상 노출, 마스킹 해제·로그·캐시·내보내기·외부 전송이고, 제외하려면 근거(파일:줄)가 필요하다.
+- Plan 깊이: 금지 조건이 1개이면 그 조건의 대응 요소와 구조·범위 요소의 '높음'을 빼고 판정한다(light 가능, quick 불가). 2개 이상이면 standard 다. 이때 Plan 보강에 데이터 정합성 · 보안(FE: 상태 정합성 · 접근성) 관점을 더한다. 테스트 쪽 티어는 금지 조건이 있으면 standard 그대로다.
+- 판정 기록: Workflow Report 에 `티어 판정 기록` 1줄(규칙 버전, 원인, 적용된 완화, Plan 리뷰 회차, 승격, 구현 뒤 수정 건수)을 남긴다. `scripts/tier_review.py` 가 원인별·완화별로 모은다.
+- 근거: 과거 판정 24개에서 자동 계산 티어는 standard 23개, quick 1개, light 0개였다. 원인은 금지 조건 16개, 요소의 '높음' 7개였다. 프로덕션 +161줄 실행이 파일 9개·레이어 4개·기존 동작 변경으로 standard 가 됐고, 그 실행에서 Plan 리뷰는 큰 지적 4건을 냈지만 E2E·Read-back·품질 루프의 제품 결함은 0건이었다.
+- 남은 한계: 새 규칙으로 실행한 워크플로우의 비용과 품질은 재지 않았다. "읽기 전용 호출"·"새 대상"의 판정과 `티어 판정 기록` 줄은 모델이 쓰는 값이다. 종합 난이도(에이전트 등급표의 입력)와 풀스택 경로, `lite-workflow` 의 중단 조건은 바꾸지 않았다. 전역 지침에 "착수 질문" 문구가 있으면 사용자가 직접 고친다.
+
 ## 2026-11-30 에이전트 model·effort 전달과 Phase 추적 (#41, #45, #46)
 
 BE 1.15.1 / FE 1.14.1 / common 0.25.2. `start-workflow` 의 등급표가 실제로 적용되게 하고, 진행 표시의 Phase 를 Agent 호출에서 읽는다.
@@ -359,7 +371,7 @@ Claude Code marketplace 정의는 `.claude-plugin/marketplace.json` 에 있다.
 
 오버레이 플러그인이 설치되어 있으면 플래그 없이도 자동 감지된다.
 
-공통 플래그: `--reflect`(성찰 Phase 실행 — 기본 off), `--tier quick|light|standard`(검증 티어 선언 — 자연어 `작업 난이도: 하|중|상`도 같은 선언이며 없으면 착수 시 1회 질문. 기본은 Plan 초안의 사실로 quick/light/standard 자동 판정, 선언은 Plan 깊이의 상한, 금지 조건과 충돌하면 승인 전 선택), `--codex none|mix|max`(Codex 사용 모드 — profile `codexMode`에 저장, 기본 mix. `max`는 서브에이전트까지 Codex 슬롯 모델로 위임해 Claude 토큰 최소화), `--codex-models {슬롯}={provider}/{model}[@{effort}]`(슬롯 `review`·`explore`·`judge`·`write`별 위임 모델 — profile `codexModels` 저장. GLM·Kimi 등 Codex `[model_providers.<id>]`로 정의한 provider 사용 가능), `--hard`, `--no-tdd`. 워크플로우 종료 시 md Workflow Report가 `{REPORT_DIR}`에 아카이브된다. `{REPORT_DIR}`은 `workflow_run.py create`가 정한다: profile `reportDir` 값이 있으면 그 경로, 비었으면 `<doc root>/<project>/`(doc root = `$WORK_LOG_ROOT` → `~/.harness-plugin/work-log/docs`).
+공통 플래그: `--reflect`(성찰 Phase 실행 — 기본 off), `--tier quick|light|standard`(검증 티어 선언 — 자연어 `작업 난이도: 하|중|상`도 같은 선언이다. 선언이 없으면 묻지 않고 Plan 초안의 사실로 quick/light/standard 자동 판정, 선언은 Plan 깊이의 상한, 금지 조건과 충돌하면 승인 전 선택), `--codex none|mix|max`(Codex 사용 모드 — profile `codexMode`에 저장, 기본 mix. `max`는 서브에이전트까지 Codex 슬롯 모델로 위임해 Claude 토큰 최소화), `--codex-models {슬롯}={provider}/{model}[@{effort}]`(슬롯 `review`·`explore`·`judge`·`write`별 위임 모델 — profile `codexModels` 저장. GLM·Kimi 등 Codex `[model_providers.<id>]`로 정의한 provider 사용 가능), `--hard`, `--no-tdd`. 워크플로우 종료 시 md Workflow Report가 `{REPORT_DIR}`에 아카이브된다. `{REPORT_DIR}`은 `workflow_run.py create`가 정한다: profile `reportDir` 값이 있으면 그 경로, 비었으면 `<doc root>/<project>/`(doc root = `$WORK_LOG_ROOT` → `~/.harness-plugin/work-log/docs`).
 
 워크플로우 외 스킬은 하네스를 직접 호출한다:
 
@@ -392,7 +404,7 @@ Claude Code marketplace 정의는 `.claude-plugin/marketplace.json` 에 있다.
 
 - `docs/skill-authoring.md`: 스킬 작성 표준 (모든 플러그인 SKILL.md의 기준)
 - `docs/skill-evals.md`: 스킬 명세·eval 사례·페이퍼컷 기록·폐기 절차
-- `docs/workflow-ablation.md`: `start-workflow` Phase 별 비용 집계(`scripts/phase_cost.py`)와 on/off 측정 절차
+- `docs/workflow-ablation.md`: `start-workflow` Phase 별 비용 집계(`scripts/phase_cost.py`), on/off 측정 절차, 티어 판정 기록 집계(`scripts/tier_review.py`)
 - `docs/overlay.md`: 오버레이 규약 (앵커 기반 Phase 삽입, 두 적용 경로, 승격 기준)
 - `docs/codeact-review.md`: CodeAct(Code Mode) 적용 검토와 mod 영향
 - `common/README.md`: 진입점 + 공용 스킬
