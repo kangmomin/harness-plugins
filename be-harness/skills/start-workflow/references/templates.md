@@ -52,7 +52,7 @@ START_SHA=$(git rev-parse HEAD 2>/dev/null || echo 없음)
 - C0 (4.1): {quick|light|standard} — 판정 #{n}, A [a]/10, B [b]/10
 - 승인 기준 R0 (4.4): 판정 #{n} / A·B 요소값 / 소스 {N}개 ({목록}) / 금지 조건 {해당 없음|{항목}} / 계약 {변경 없음|{요약}} / TDD {적용|SKIP:{사유}} / deferred_e2e {없음|{ID}} / 전략 {sequential|parallel-slices} / 선언 유지 사유 {없음|{원인}}
 - 유효 티어: {quick|light|standard}
-- Plan 깊이: {quick|light|standard} — P#{n}{, 선언 상한} / 4.2 {3×2|1에이전트|SKIPPED:PLAN_QUICK} / PLAN_MAX {5|2|0} {/ 변경: {4.1 값} → {최종} ({4.4 재판정|선언 변경|①})}
+- Plan 깊이: {quick|light|standard} — P#{n}{, 선언 상한} / 4.2 {3에이전트|1에이전트|SKIPPED:PLAN_PANEL|SKIPPED:PLAN_QUICK} / PLAN_MAX {5|2|0} {/ 변경: {4.1 값} → {최종} ({4.4 재판정|선언 변경|①})}
 - 수용 예외: {없음 | {금지 항목} · {정규화 경로} · {행위·대상} · Plan v{N}, …}
 - 근거: {요소별 밴드 요약 + risk_facts.py 출력 요약}
 - 시작 커밋: {START_SHA}
@@ -189,7 +189,7 @@ Phase 5 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 ```
 
 `--reflect` 미지정 시(기본): 생성 시점에 Phase 11 행의 Status를 `SKIPPED:REFLECT_NOT_REQUESTED`로 기록하고, `Remaining Phases`에서 "Phase 11: 성찰"을 제외한다.
-light·quick 티어: 생략 단계(`SKIPPED:TIER_LIGHT`·`SKIPPED:TIER_QUICK`)를 `Phase Results`·Phase Assignments에 미리 기록하지 않는다 — 승격으로 실행될 수 있으므로 해당 단계 도달 시점에 기록한다. 4.2·4.3의 `SKIPPED:PLAN_QUICK`은 4.4 확정 뒤 이 상태 파일을 만들 때 기록한다.
+light·quick 티어: 생략 단계(`SKIPPED:TIER_LIGHT`·`SKIPPED:TIER_QUICK`)를 `Phase Results`·Phase Assignments에 미리 기록하지 않는다 — 승격으로 실행될 수 있으므로 해당 단계 도달 시점에 기록한다. 4.2·4.3의 `SKIPPED:PLAN_QUICK`과 4.2의 `SKIPPED:PLAN_PANEL`은 4.4 확정 뒤 이 상태 파일을 만들 때 기록한다.
 
 ## Phase 5: Implementation Notes 라이브 파일 초기화
 

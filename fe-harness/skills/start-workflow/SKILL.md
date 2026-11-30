@@ -179,10 +179,13 @@ Spec 아래에 구현 계획을 추가하여 **Spec+Plan 단일 산출물**로 �
 
 검증 루프 진입 전 Claude 측 다관점 리뷰로 Plan을 1회 보강한다. 각 리뷰어는 담당 관점에서 발견한 문제를 심각도와 함께 모두 보고하고, 반영 여부는 아래 종합 단계에서 가린다. **이 단계는 검증 루프가 아니다.**
 
-최대 3개 서브에이전트(`general-purpose`) 병렬 × 2배치:
-- Batch 1: 유지보수성 + 성능 + 엣지 케이스
-- Batch 2: 상태 정합성 + 접근성 + 기존 코드 영향
-- **P light**: 배치 없이 `general-purpose` 1개가 3관점(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로)을 한 번에 리뷰한다. **P quick**: `SKIPPED:PLAN_QUICK`.
+리뷰 에이전트의 타입과 프롬프트는 `references/codex-mode.md` §6 "Plan 리뷰 에이전트"를 따른다 (이 단계가 첫 dispatch이면 여기서 codex-mode.md를 Read한다). 실행 수는 위에서부터 첫 일치를 쓴다:
+- **P quick**: `SKIPPED:PLAN_QUICK`.
+- **P standard이고 `REVIEW`의 `plan`이 `claude`**: `SKIPPED:PLAN_PANEL` — 3.3 패널이 같은 모델로 다시 리뷰하므로 건너뛴다. 프로젝트 오버라이드가 3.3을 끄거나 3.2에 리뷰 규칙을 더했으면 건너뛰지 않고 아래 P standard로 실행한다.
+- **P light**: 1개가 3관점(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로)을 한 번에 리뷰한다.
+- **P standard**: 3개 병렬 1배치 — 상태 정합성 + 접근성 / 유지보수성 + 성능 / 엣지 케이스 + 기존 코드 영향.
+
+`SKIPPED:PLAN_PANEL`이면 3.1 초안이 **Plan v1 (검증 루프 입력)**이고, 3.3 패널은 모든 회차에 관점을 더한다: Logic ← 상태 정합성 · 접근성 (이 슬롯은 등급표 `Complex` 이상), Architecture ← 유지보수성 · 성능, Edge Cases ← 기존 코드 영향. 패널이 `CODEX-UNAVAILABLE`로 끝나면 3.4 승인 화면에 완료된 Plan 리뷰 회차 수를 고지한다 (0회 포함).
 
 각 에이전트 프롬프트에 Spec 전문 + Plan 전문을 전달하고 아래 형식으로 받는다:
 
@@ -386,7 +389,7 @@ Phase 8에서 코드가 수정됐으면 agent-prompts.md의 수정 후 재검증
 | 코드 | 의미 |
 |------|------|
 | `DONE` / `IN_PROGRESS` / `PENDING` | Phase 진행 상태 |
-| `SKIPPED:{사유}` | 조건 미충족으로 건너뜀 (예: `SKIPPED:PROFILE_EMPTY`, `SKIPPED:TASK_TYPE`, `SKIPPED:USER_OPT_OUT`, `SKIPPED:REFLECT_NOT_REQUESTED`, `SKIPPED:TIER_LIGHT`, `SKIPPED:TIER_QUICK`, `SKIPPED:PLAN_QUICK`) |
+| `SKIPPED:{사유}` | 조건 미충족으로 건너뜀 (예: `SKIPPED:PROFILE_EMPTY`, `SKIPPED:TASK_TYPE`, `SKIPPED:USER_OPT_OUT`, `SKIPPED:REFLECT_NOT_REQUESTED`, `SKIPPED:TIER_LIGHT`, `SKIPPED:TIER_QUICK`, `SKIPPED:PLAN_QUICK`, `SKIPPED:PLAN_PANEL`) |
 | `BLOCKED:{사유}` | 진행 불가 — 사용자 개입 필요 (예: `BLOCKED:BUILD_FAIL`, `BLOCKED:MAX_ITERATIONS`, `BLOCKED:NO_VALID_RED`, `BLOCKED:TEST_NOT_GREEN`) |
 | `PASS` / `WARN` / `FAIL` | 테스트 판정, Read-back 판정 |
 

@@ -16,7 +16,7 @@
 | 쓰기 (`write` — 구현, Red 테스트 작성, 빌드·품질·E2E 수정, 문서 동기화) | Claude 등급표 | Claude 등급표 | Codex `write` 슬롯, `workspace-write` (§5 쓰기 안전) |
 | 오케스트레이션 — 항상 Claude | ① 오케스트레이터 ② **스킬 러너** (Codex는 Skill tool을 못 부르므로 스킬 실행은 Claude `general-purpose`; `max`면 내부 리프를 이 계약으로 위임) ③ PR 에이전트 (Assumption Gate 유저 확인 + push 네트워크) | 〃 | 〃 |
 
-- 세 모드 모두 **절차·상한·종료 조건·티어 규칙 불변** — 실행 주체와 리뷰어의 모델·effort만 바뀐다. 검증 티어와 직교한다.
+- 세 모드 모두 **절차·상한·종료 조건·티어 규칙 불변** — 실행 주체와 리뷰어의 모델·effort만 바뀐다. 검증 티어와 직교한다. 예외: be·fe SKILL.md의 Plan 보강 실행 수는 `REVIEW`의 `plan`을 본다.
 - **슬롯 라우팅 원칙**: Plan 검증 루프·특화 하네스 품질 리뷰 = `review`, 그 외 읽기 전용 판정 = `judge`, 탐색·요약 = `explore`, 쓰기 = `write`. sandbox는 슬롯에 고정된다 (provider·모델과 무관). 두 리뷰 지점의 실행 주체는 공통 설정 `REVIEW`가 최종 결정한다 — `codex`일 때만 이 표의 `review` 슬롯, `gemini`·`claude`는 `review-config.md` §2.
 - **슬롯 기본값** — profile `codexModels`로 슬롯 단위 교체 (§2.1). 아래 표가 저장소 내 OpenAI 모델 리터럴의 유일한 위치다:
 
@@ -124,7 +124,8 @@
 
 ## 6. Claude 패널 (`none`의 정규 리뷰 경로 · `mix`/`max`의 리뷰 폴백)
 
-- **Plan 검증 루프 패널**: Logic / Architecture / Edge Cases 3관점 `general-purpose` 병렬 (난이도 ≤ 6 sonnet, ≥ 7 opus, effort는 등급표). 입력·출력 형식·판정 이후 처리(CONCERN/REJECT·상한·카운터·티어)는 기존 루프와 동일하다.
+- **Plan 리뷰 에이전트** (Plan 보강 · Plan 검증 루프 패널 공통): `subagent_type: Plan`으로 실행한다 (시작 컨텍스트가 `general-purpose`보다 작다). 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 남은 Plan 리뷰도 그 타입으로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. 프롬프트에 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
+- **Plan 검증 루프 패널**: Logic / Architecture / Edge Cases 3관점 Plan 리뷰 에이전트 병렬 (난이도 ≤ 6 sonnet, ≥ 7 opus, effort는 등급표). 입력·출력 형식·판정 이후 처리(CONCERN/REJECT·상한·카운터·티어)는 기존 루프와 동일하다.
   - 슬롯 사망 → 사망 규약(동일 조건 → 강등 재시도) → 그래도 없으면 오케스트레이터가 그 관점을 축소 수행(`degraded_fallback`) → 세션 한계로 불가하면 슬롯 무효. 응답은 왔지만 verdict 누락·범위 밖(APPROVE/CONCERN/REJECT 외)도 슬롯 사망과 동일하게 처리한다.
   - 종합 (우선순위): ① 유효 REJECT ≥ 1 → **REJECT** ② 유효 verdict 3개 전원 APPROVE → **APPROVE** ③ 유효 3개·REJECT 없음 → **CONCERN** ④ REJECT 없이 유효 3개 미달 → **패널 실패 = `CODEX-UNAVAILABLE`** (light 승격 ⑤는 이때만 발동).
 - **특화 하네스 품질 리뷰 패널**: `general-purpose` 1개 (리뷰 관점 전체를 한 프롬프트로). 유효 verdict 1개 = 최종값. 사망·무효 verdict → 사망 규약 → `degraded_fallback` (오케스트레이터 축소 리뷰 — 읽기 전용 작업이라 항상 verdict를 낸다). 기존 Verdict 처리·상한 불변.

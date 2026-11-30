@@ -118,10 +118,10 @@ Plan 보강(4.2)·검증 루프(4.3)의 깊이다. §2의 같은 사실로 판�
 
 - **P2의 Q-e**: 응답 필드 추가도 기존 필드·값·상태 코드가 그대로면 충족으로 본다(P 판정에만 적용 — T의 Q-e·quick 의무는 그대로).
 - **P = min(T, P_calc)** — 선언은 Plan 깊이의 상한이다. P1~P3는 판정표 #1·quick·light 조건의 부분 조건이므로 P_calc ≤ C이고, 미선언이면 P = P_calc다.
-- 깊이: standard = 4.2 3에이전트 × 2배치 · `{PLAN_MAX}` 5 / light = 1에이전트 3관점 · 2 / quick = 4.2·4.3 `SKIPPED:PLAN_QUICK` · 0.
+- 깊이: standard = 4.2 3에이전트(리뷰어가 패널이면 `SKIPPED:PLAN_PANEL` — 실행 조건은 SKILL.md 4.2) · `{PLAN_MAX}` 5 / light = 1에이전트 3관점 · 2 / quick = 4.2·4.3 `SKIPPED:PLAN_QUICK` · 0.
 - 예: 선택 쿼리 파라미터 추가(EC 7개, DB 의미는 E2E로 확인) → T standard(엣지 케이스 '높음'), P quick(P2) — Plan 리뷰 없이 진행하고 테스트는 standard로 한다.
-- **4.4 재판정**: P′ = max(P, min(T′, P_calc′)) (상향만). P가 quick에서 올랐으면 건너뛴 4.2·4.3을 새 P로 실행한 뒤 4.4로 돌아온다. 이미 실행해 수렴했으면 재사용하고 `미재실행: 4.2`를 기록한다. T만 오르면 4.2·4.3을 다시 실행하지 않는다.
-- **기록**: `SKIPPED:PLAN_QUICK`은 4.4 확정 뒤 Phase 5 상태 파일 생성 때 기록한다(4.4 재판정으로 실행될 수 있으므로). `## Verification Tier`의 `Plan 깊이` 줄에 P·판정 행·4.2 실행·`{PLAN_MAX}`·변경 이력을 적는다.
+- **4.4 재판정**: P′ = max(P, min(T′, P_calc′)) (상향만). P가 quick에서 올랐으면 건너뛴 4.2·4.3을 새 P로 실행한 뒤 4.4로 돌아온다(4.2는 SKILL.md의 실행 조건을 새 P로 다시 적용한다). 이미 실행해 수렴했으면 재사용하고 `미재실행: 4.2`를 기록한다. T만 오르면 4.2·4.3을 다시 실행하지 않는다.
+- **기록**: `SKIPPED:PLAN_QUICK`·`SKIPPED:PLAN_PANEL`은 4.4 확정 뒤 Phase 5 상태 파일 생성 때 기록한다(4.4 재판정으로 실행될 수 있으므로). `## Verification Tier`의 `Plan 깊이` 줄에 P·판정 행·4.2 실행·`{PLAN_MAX}`·변경 이력을 적는다.
 
 ## 3. 선언과 계산의 충돌 (4.1 직후 · 4.4 재판정)
 
@@ -142,7 +142,7 @@ Plan 보강(4.2)·검증 루프(4.3)의 깊이다. §2의 같은 사실로 판�
 |------|----------|-------|-------|
 | Pre-flight E2E 전용 누락 | 선택지 | 선택지 | 선언 quick: 선택지 대신 1줄 고지 + 4.4 동의(§3). 미선언은 선택지(티어 미정) |
 | 1 Spec | request 또는 직접 | 동일 | 선언 quick: request 생략 — 직접 Spec 분기 계약 + quick 의무 EC + 디버깅 `RC-nn` 표 |
-| 4.2 Plan 보강 — **P 기준**(§2.1) | 3에이전트 × 2배치 | **1에이전트 3관점**(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로) | `SKIPPED:PLAN_QUICK` |
+| 4.2 Plan 보강 — **P 기준**(§2.1) | 3에이전트 (실행 조건은 SKILL.md 4.2) | **1에이전트 3관점**(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로) | `SKIPPED:PLAN_QUICK` |
 | 4.3 `{PLAN_MAX}` — **P 기준** | 5 | **2** (소진 시 승격 ①) | 0 — `SKIPPED:PLAN_QUICK` |
 | 5 baseline | unit + integration | 동일 | 동일 |
 | 6.1 Red | 실행 | 실행 | `SKIPPED:TIER_QUICK` |

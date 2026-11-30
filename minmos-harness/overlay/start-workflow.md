@@ -70,7 +70,7 @@ E2E 테스트가 **검증해야 할 핵심 시나리오**를 사용자에게 직
 | quota/rate-limit (`quota_exhausted` — 베이스 §7 판정 순서 ③) | quota 차단 | **Claude 다관점 패널로 리뷰어 대체** + 상태 파일에 `SKIPPED:CODEX_QUOTA_BLOCKED` 기록 (Phase가 아닌 Codex 호출 항목에 대한 기록 — 검증 루프 자체는 계속 실행된다) |
 | 기타 일시 오류 (타임아웃, 5xx) | `tool_error` | 1회 재시도 → 재실패 시 **이 호출만** 패널로 대체 (latch 없음, 진단 `codex_fallback(plan_review:tool_error)`) |
 
-**Claude 다관점 패널 (대체 리뷰어)**: Logic / Architecture / Edge Cases 3관점 `general-purpose` 에이전트 병렬 실행.
+**Claude 다관점 패널 (대체 리뷰어)**: Logic / Architecture / Edge Cases 3관점 에이전트 병렬 실행 (타입은 베이스 `codexMode` 계약 §6).
 
 | 패널 판정 | 처리 |
 |----------|------|
