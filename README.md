@@ -8,6 +8,17 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-11-30 lite-workflow (직접 호출 전용)
+
+common 0.25.0. 작은 변경과 새 시제품용 가벼운 경로를 추가했다.
+
+- `/common:lite-workflow`: 수용 기준(`AC`/`EC`) → 구현+테스트 → 읽기 전용 리뷰 1회 → 로컬 커밋. 상태 파일·RUN 폴더·evidence·Plan 루프·PR gate·티어가 없다.
+- 직접 입력할 때만 동작한다 (`disable-model-invocation: true`). `start-workflow` 는 이 스킬로 보내지 않는다. 다른 스킬·override·규칙 파일에서 부를 수 없다.
+- 중단 조건(스키마·데이터 마이그레이션, 인증·인가·개인정보, 결제, 공유 미들웨어·DI·디자인 시스템, Breaking change, 외부 연동): 대화형은 1회 묻고, 비대화형은 `BLOCKED:LITE_FORBIDDEN` 으로 끝낸다.
+- 근거: 2026-11 실측에서 `start-workflow` 의 비용은 플러그인 없는 조건의 8.8배였고 quick 티어도 7.6배였다. 기능 정확도의 차이는 확인하지 못했다.
+- eval: `common/evals/lite-workflow/` 에 명세와 행동 사례 1개(교차 EC). `trigger` 사례는 없다 (모델이 부르지 않는 스킬이다).
+- 남은 한계: lite 의 비용과 품질은 재지 않았다. 측정 절차는 `docs/workflow-ablation.md` 6절.
+
 ## 2026-11-30 교차 EC 규칙
 
 BE 1.14.2 / FE 1.13.2 / common 0.24.1. 기존 상태 제약과 새 동작이 만나는 경우를 Spec 에 적게 했다.
@@ -291,7 +302,7 @@ Claude Code marketplace 정의는 `.claude-plugin/marketplace.json` 에 있다.
 
 | 플러그인 | 유형 | 설명 |
 |---------|------|------|
-| **common** | 진입점 | 워크플로우 단일 진입점(`start-workflow` — 도메인 판정 + 풀스택 오케스트레이션), 커밋/Push/PR(`commit`, `commit-push`, `commit-pr`, `commit-hard-push`, `merge`), base 최신화 + 버전 범프(`sync-base`), 추론 태그 해소(`resolve-assumption`), 구현 전 요구사항 인터뷰(`ready-for-impl`), 문서 생성(`doc-gen`) |
+| **common** | 진입점 | 워크플로우 단일 진입점(`start-workflow` — 도메인 판정 + 풀스택 오케스트레이션), 커밋/Push/PR(`commit`, `commit-push`, `commit-pr`, `commit-hard-push`, `merge`), base 최신화 + 버전 범프(`sync-base`), 추론 태그 해소(`resolve-assumption`), 구현 전 요구사항 인터뷰(`ready-for-impl`), 가벼운 구현 경로(`lite-workflow` — 직접 호출 전용), 문서 생성(`doc-gen`) |
 | **be-harness** | 베이스 | 범용 백엔드. Go/Node 프리셋과 project profile 기반의 Spec→Plan→Red→Green→품질 루프→PR |
 | **fe-harness** | 베이스 | 범용 프론트엔드. React/Next.js 중심 컴포넌트 생성, lint/a11y, 단위/E2E 테스트, PR |
 | **minmos-harness** | be 오버레이 | Post-Math 백엔드 — Apidog 문서 동기화, gRPC/PubSub E2E, PostgreSQL MCP DB 안전 규칙, Post-Math 컨벤션 |
