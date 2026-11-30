@@ -114,7 +114,7 @@ Plan 보강(4.2)·검증 루프(4.3)의 깊이다. §2의 같은 사실로 판�
 - **대응 요소** (그 금지 조건이 이 실행에 해당할 때만, 아래 것만 뺀다): Breaking change ← B `기존 API 호환성` / 스키마·데이터 마이그레이션 ← B `DB 데이터 영향` / 공유 미들웨어·DI ← B `공유 모듈 수정` / 외부 서비스 연동 변경 ← A `외부 연동`·B `다른 서비스 의존`. 인증·개인정보·결제에는 대응 요소가 없다. 뺀 요소는 `Plan 깊이` 줄에 `제외: {요소}←{금지 항목}`으로 적는다.
 - **P2의 Q-e**: 응답 필드 추가도 기존 필드·값·상태 코드가 그대로면 충족으로 본다(P 판정에만 적용 — T의 Q-e·quick 의무는 그대로).
 - **P = min(T, P_calc)** — 선언은 Plan 깊이의 상한이다. 금지 조건이 있으면 C는 standard이고, 없으면 P2·P3는 quick·light 조건의 부분 조건이므로 P_calc ≤ C다. 미선언이면 P = P_calc다.
-- 깊이: standard = 4.2 3에이전트(리뷰어가 패널이면 `SKIPPED:PLAN_PANEL` — 실행 조건은 SKILL.md 4.2) · `{PLAN_MAX}` 5 / light = 1에이전트 3관점 · 2 / quick = 4.2·4.3 `SKIPPED:PLAN_QUICK` · 0.
+- 깊이: standard = 4.2 3에이전트(리뷰어가 패널이면 `SKIPPED:PLAN_PANEL` — 실행 조건은 SKILL.md 4.2) · `{PLAN_MAX}` 5 / light = 1에이전트 3관점(리뷰어가 패널이면 `SKIPPED:PLAN_PANEL`) · 3 / quick = 4.2·4.3 `SKIPPED:PLAN_QUICK` · 0.
 - 예: 선택 쿼리 파라미터 추가(EC 7개, DB 의미는 E2E로 확인) → T light(엣지 케이스 '높음'은 구조·범위 요소 — quick은 Q-a 불충족), P quick(P2) — Plan 리뷰 없이 진행하고 테스트는 light로 한다.
 - **4.4 재판정**: P′ = max(P, min(T′, P_calc′)) (상향만). P가 quick에서 올랐으면 건너뛴 4.2·4.3을 새 P로 실행한 뒤 4.4로 돌아온다(4.2는 SKILL.md의 실행 조건을 새 P로 다시 적용한다). 이미 실행해 수렴했으면 재사용하고 `미재실행: 4.2`를 기록한다. T만 오르면 4.2·4.3을 다시 실행하지 않는다.
 - **기록**: `SKIPPED:PLAN_QUICK`·`SKIPPED:PLAN_PANEL`은 4.4 확정 뒤 Phase 5 상태 파일 생성 때 기록한다(4.4 재판정으로 실행될 수 있으므로). `## Verification Tier`의 `Plan 깊이` 줄에 P·판정 행·4.2 실행·`{PLAN_MAX}`·변경 이력을 적는다.
@@ -138,8 +138,8 @@ Plan 보강(4.2)·검증 루프(4.3)의 깊이다. §2의 같은 사실로 판�
 |------|----------|-------|-------|
 | Pre-flight E2E 전용 누락 | 선택지 | 선택지 | 선언 quick: 선택지 대신 1줄 고지 + 4.4 동의(§3). 미선언은 선택지(티어 미정) |
 | 1 Spec | request 또는 직접 | 동일 | 선언 quick: request 생략 — 직접 Spec 분기 계약 + quick 의무 EC + 디버깅 `RC-nn` 표 |
-| 4.2 Plan 보강 — **P 기준**(§2.1) | 3에이전트 (실행 조건은 SKILL.md 4.2) | **1에이전트 3관점**(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로) | `SKIPPED:PLAN_QUICK` |
-| 4.3 `{PLAN_MAX}` — **P 기준** | 5 | **2** (소진 시 승격 ①) | 0 — `SKIPPED:PLAN_QUICK` |
+| 4.2 Plan 보강 — **P 기준**(§2.1) | 3에이전트 (실행 조건은 SKILL.md 4.2) | **1에이전트 3관점**(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로 — 실행 조건은 SKILL.md 4.2) | `SKIPPED:PLAN_QUICK` |
+| 4.3 `{PLAN_MAX}` — **P 기준** | 5 | **3** (소진 시 승격 ①) | 0 — `SKIPPED:PLAN_QUICK` |
 | 5 baseline | unit + integration | 동일 | 동일 |
 | 6.1 Red | 실행 | 실행 | `SKIPPED:TIER_QUICK` |
 | 6.2 구현 | 구현 | 구현 | **구현 + 신규 테스트 1 dispatch** (§4.1) |
@@ -205,11 +205,11 @@ TDD SKIP이면 6.2는 구현만 하고 이 절은 적용하지 않는다.
 
 | # | 시점 | 트리거 | 효과 |
 |---|------|--------|------|
-| ① | Phase 4.3 (P light) | 리뷰어 CONCERN/REJECT로 light 상한 2회 소진 (상한 평가 전에 판정 — 승인 전 선언 하향으로 줄어든 상한은 제외, §3) | P·T standard, `{PLAN_MAX}` = 5 복원, iteration·동일 이슈 카운터 승계(3회차부터). 4.2는 재실행하지 않음 |
+| ① | Phase 4.3 (P light) | 리뷰어 CONCERN/REJECT로 light 상한 3회 소진 (상한 평가 전에 판정 — 승인 전 선언 하향으로 줄어든 상한은 제외, §3) | P·T standard, `{PLAN_MAX}` = 5 복원, iteration·동일 이슈 카운터 승계(다음 회차부터). 4.2는 재실행하지 않음 |
 | ② | Phase 6.2 완료 직후, Phase 7 진입 전 | 재판정 C′ > T (집계 규칙: 아래) | 새 티어로 Phase 7·8 |
 | ③ | Phase 8.1 또는 8.7 회귀 대조 | `regression` ≥ 1, 또는 회귀 판정 불가(러너 완주 N / `UNPARSED` 잔존을 오케스트레이터도 분류 못 함) | standard, `{QL_MAX}` = 3 복원. 승격 이후 **시작되는** 단계부터 standard — 8.1 승격은 같은 iteration의 8.6부터, 8.7 승격은 다음 iteration부터 full E2E. 회귀·판정 불가 = 테스트 판정 FAIL이므로 다음 iteration이 보장되며, 복원된 상한에서도 미PASS면 기존대로 `BLOCKED:TEST_NOT_GREEN`. 루프 후 8.8 Read-back 실행 |
 | ④ | Phase 5 baseline 수집 | R0에 없던 TDD SKIP, 또는 수집 실패(`수집 실패 — regression 판정 불가` 선택) | standard. Phase 6 전이므로 TDD 활성이면 6.1을 실행한다 |
-| ⑤ | Phase 4.3 (P light) | `CODEX-UNAVAILABLE` = Claude 패널 실패 (유효 verdict 3개 미달 — `references/codex-mode.md` §6) | T standard 기록 후 기존 규칙대로 진행. Codex 호출 실패의 패널 폴백(§7)은 리뷰 수행으로 간주(승격 아님) |
+| ⑤ | Phase 4.3 (P light) | `CODEX-UNAVAILABLE` = Claude 패널 실패 (정족수 미달 — `references/codex-mode.md` §6) | T standard 기록 후 기존 규칙대로 진행. Codex 호출 실패의 패널 폴백(§7)은 리뷰 수행으로 간주(승격 아님) |
 | ⑥ | Phase 8.6 E2E (light) | (a) `BLOCKED:MAX_ITERATIONS` · `BLOCKED:NO_PROGRESS` 종료 (b) e2e-test가 `실행 수준: full(smoke 미적용: …)` 보고 (실행 가능 smoke 케이스 0건 · EC 표 없음 = 검증 근거 부족) | standard (`{QL_MAX}` = 3) + **현재 iteration 종료 후 standard iteration을 최소 1회 추가** (탈출 조건 평가는 그 뒤부터) |
 | ⑦ | 각 품질 루프 iteration 종료 시 + Phase 10 진입 직전 + finalization 반영 직전 (특화 하네스 Codex 리뷰 수정 반영 후 포함) — T < standard인 동안 | 재판정 C′ > T | 새 티어 + 새 티어 iteration 최소 1회 추가. Phase 10 직전이면 Phase 8을 **새 티어 루프로 재진입** (새 루프, 상한 = 새 티어 `{QL_MAX}`, 종료 조건 동일, 미PASS → `BLOCKED:TEST_NOT_GREEN`), 이력 `⑦: Phase 8 재진입`. 재진입 루프 종료 시 `검증 트리: {git rev-parse HEAD} (dirty: Y/N)` 기록. 특화 하네스 Codex 리뷰가 있는 경우: 재진입 루프에서 파일이 1회라도 수정됐으면 그 트리에 대해 리뷰를 1회 재실행(잔여 횟수 내), 수정 없음 → 기존 APPROVE 유효 |
 

@@ -20,7 +20,7 @@ user-invocable: true
 - `{RUN_DIR}`·`{RUN_ID}` = `references/run-lifecycle.md`의 생성·재개 검증 결과
 - `{STATE_FILE}` = `{RUN_DIR}/workflow-state.md` · `{IMPL_NOTES}` = `{RUN_DIR}/implementation-notes.md`
 - `{REPORT_DIR}` = run-lifecycle create/resume 출력의 `REPORT_DIR` (위치는 helper가 profile `reportDir`로 정함) · `{WORK_REPORT}` = `{RUN_DIR}/workflow-report.md`
-- `{PLAN_MAX}` = Phase 4.3 상한 (Plan 깊이 P 기준: standard 5 / light 2 / quick 0) · `{QL_MAX}` = Phase 8 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
+- `{PLAN_MAX}` = Phase 4.3 상한 (Plan 깊이 P 기준: standard 5 / light 3 / quick 0) · `{QL_MAX}` = Phase 8 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
 - `{CWD}` = 현재 작업 디렉토리 (프로젝트 루트) · `{buildCommand}` 등 profile 변수 = Pre-flight에서 로드
 
 ## 진입 검사 (모든 모드)
@@ -247,11 +247,11 @@ Spec 아래에 구현 계획을 추가하여 **Spec+Plan 단일 산출물**로 �
 
 리뷰 에이전트의 타입과 프롬프트는 `references/codex-mode.md` §6 "Plan 리뷰 에이전트"를 따른다 (이 단계가 첫 dispatch이면 여기서 codex-mode.md를 Read한다). 실행 수는 위에서부터 첫 일치를 쓴다:
 - **P quick**: `SKIPPED:PLAN_QUICK`.
-- **P standard이고 `REVIEW`의 `plan`이 `claude`**: `SKIPPED:PLAN_PANEL` — 4.3 패널이 같은 모델로 다시 리뷰하므로 건너뛴다. 프로젝트 오버라이드가 4.3을 끄거나 4.2에 리뷰 규칙을 더했으면 건너뛰지 않고 아래 P standard로 실행한다.
+- **P standard 또는 light이고 `REVIEW`의 `plan`이 `claude`**: `SKIPPED:PLAN_PANEL` — 4.3 패널이 같은 모델로 다시 리뷰하므로 건너뛴다. 프로젝트 오버라이드가 4.3을 끄거나 4.2에 리뷰 규칙을 더했으면 건너뛰지 않고 아래의 자기 깊이로 실행한다.
 - **P light**: 1개가 3관점(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로)을 한 번에 리뷰한다. 금지 조건이 있으면 데이터 정합성 · 보안 관점을 더하고 등급표 `Complex` 이상으로 실행한다.
 - **P standard**: 3개 병렬 1배치 — 데이터 정합성 + 보안 / 유지보수성 + 성능 / 엣지 케이스 + 기존 코드 영향.
 
-`SKIPPED:PLAN_PANEL`이면 4.1 초안이 **Plan v1 (검증 루프 입력)**이고, 4.3 패널은 모든 회차에 관점을 더한다: Logic ← 데이터 정합성 · 보안 (이 슬롯은 등급표 `Complex` 이상), Architecture ← 유지보수성 · 성능, Edge Cases ← 기존 코드 영향. 패널이 `CODEX-UNAVAILABLE`로 끝나면 4.4 승인 화면에 완료된 Plan 리뷰 회차 수를 고지한다 (0회 포함).
+`SKIPPED:PLAN_PANEL`이면 4.1 초안이 **Plan v1 (검증 루프 입력)**이고, 4.3 패널은 모든 회차에 관점을 더한다: Logic ← 데이터 정합성 · 보안 (이 슬롯은 등급표 `Complex` 이상), Architecture ← 유지보수성 · 성능, Edge Cases ← 기존 코드 영향. P light는 Edge Cases ← 기존 코드 영향만 더한다 — 금지 조건이 있으면 P standard와 같게 더한다. 패널이 `CODEX-UNAVAILABLE`로 끝나면 4.4 승인 화면에 완료된 Plan 리뷰 회차 수를 고지한다 (0회 포함).
 
 각 에이전트 프롬프트에 Spec 전문 + Plan 전문을 전달하고 아래 형식으로 받는다:
 
@@ -287,7 +287,7 @@ for iteration in 1..{PLAN_MAX}:
 |----------|------|
 | 리뷰어 `APPROVE` | **PROCEED** → Phase 4.4 |
 | 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
-| Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
+| Claude 패널 실패 (정족수 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
 | `{PLAN_MAX}`회 도달, 미APPROVE | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 5로 계속) |
 
 `{PLAN_MAX}`회 도달 시 선택지: "Plan 검증 루프가 {PLAN_MAX}회에 도달했습니다. 미해결 이슈: {요약} — 1. 현재 Plan으로 진행(잔존 이슈를 상태 파일에 기록하고 Phase 4.4로) 2. 루프 계속(5회 추가 반복) 3. 중단(워크플로우 종료)"

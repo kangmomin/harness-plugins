@@ -23,7 +23,7 @@ user-invocable: true
 - `{STATE_FILE}` = `{RUN_DIR}/workflow-state.md` · `{IMPL_NOTES}` = `{RUN_DIR}/implementation-notes.md`
 - `{REPORT_DIR}` = run-lifecycle create/resume 출력의 `REPORT_DIR` (위치는 helper가 profile `reportDir`로 정함)
 - `{WORK_REPORT}` = `{RUN_DIR}/workflow-report.md`
-- `{PLAN_MAX}` = Phase 3.3 상한 (Plan 깊이 P 기준: standard 5 / light 2 / quick 0) · `{QL_MAX}` = Phase 7 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
+- `{PLAN_MAX}` = Phase 3.3 상한 (Plan 깊이 P 기준: standard 5 / light 3 / quick 0) · `{QL_MAX}` = Phase 7 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
 - `{CWD}` = 현재 작업 디렉토리 (프로젝트 루트)
 - `{buildCommand}` 등 profile 변수 = `.claude/fe-harness.local.md`에서 로드
 
@@ -181,11 +181,11 @@ Spec 아래에 구현 계획을 추가하여 **Spec+Plan 단일 산출물**로 �
 
 리뷰 에이전트의 타입과 프롬프트는 `references/codex-mode.md` §6 "Plan 리뷰 에이전트"를 따른다 (이 단계가 첫 dispatch이면 여기서 codex-mode.md를 Read한다). 실행 수는 위에서부터 첫 일치를 쓴다:
 - **P quick**: `SKIPPED:PLAN_QUICK`.
-- **P standard이고 `REVIEW`의 `plan`이 `claude`**: `SKIPPED:PLAN_PANEL` — 3.3 패널이 같은 모델로 다시 리뷰하므로 건너뛴다. 프로젝트 오버라이드가 3.3을 끄거나 3.2에 리뷰 규칙을 더했으면 건너뛰지 않고 아래 P standard로 실행한다.
+- **P standard 또는 light이고 `REVIEW`의 `plan`이 `claude`**: `SKIPPED:PLAN_PANEL` — 3.3 패널이 같은 모델로 다시 리뷰하므로 건너뛴다. 프로젝트 오버라이드가 3.3을 끄거나 3.2에 리뷰 규칙을 더했으면 건너뛰지 않고 아래의 자기 깊이로 실행한다.
 - **P light**: 1개가 3관점(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로)을 한 번에 리뷰한다. 금지 조건이 있으면 상태 정합성 · 접근성 관점을 더하고 등급표 `Complex` 이상으로 실행한다.
 - **P standard**: 3개 병렬 1배치 — 상태 정합성 + 접근성 / 유지보수성 + 성능 / 엣지 케이스 + 기존 코드 영향.
 
-`SKIPPED:PLAN_PANEL`이면 3.1 초안이 **Plan v1 (검증 루프 입력)**이고, 3.3 패널은 모든 회차에 관점을 더한다: Logic ← 상태 정합성 · 접근성 (이 슬롯은 등급표 `Complex` 이상), Architecture ← 유지보수성 · 성능, Edge Cases ← 기존 코드 영향. 패널이 `CODEX-UNAVAILABLE`로 끝나면 3.4 승인 화면에 완료된 Plan 리뷰 회차 수를 고지한다 (0회 포함).
+`SKIPPED:PLAN_PANEL`이면 3.1 초안이 **Plan v1 (검증 루프 입력)**이고, 3.3 패널은 모든 회차에 관점을 더한다: Logic ← 상태 정합성 · 접근성 (이 슬롯은 등급표 `Complex` 이상), Architecture ← 유지보수성 · 성능, Edge Cases ← 기존 코드 영향. P light는 Edge Cases ← 기존 코드 영향만 더한다 — 금지 조건이 있으면 P standard와 같게 더한다. 패널이 `CODEX-UNAVAILABLE`로 끝나면 3.4 승인 화면에 완료된 Plan 리뷰 회차 수를 고지한다 (0회 포함).
 
 각 에이전트 프롬프트에 Spec 전문 + Plan 전문을 전달하고 아래 형식으로 받는다:
 
@@ -213,7 +213,8 @@ for iteration in 1..{PLAN_MAX}:
      1. REJECT → 반영 → 다음 iteration
      2. 기각 불가 High ≥ 1 (APPROVE여도) → 반영 → 다음 iteration (High는 사유 기각으로 집계에서 빼지 않는다)
      3. High 0 ∧ Medium 0 (사유를 기록해 기각한 Medium·Low 제외) → PROCEED. Low는 반영하거나 기록만 한다
-     4. Claude 패널만: 유효 verdict 3개 ∧ REJECT 0 ∧ APPROVE ≥ 2 ∧ High 0 ∧ Medium ≤ 1 → 그 Medium 반영 후
+     4. Claude 패널만 (codex-mode.md §6): 패널 회차는 유효 verdict 3개 ∧ REJECT 0 ∧ APPROVE ≥ 2 ∧ High 0 ∧ Medium ≤ 1,
+        재확인 회차는 유효 verdict 1개 ∧ REJECT 0 ∧ High 0 ∧ Medium ≤ 1 → 그 Medium 반영 후
         재리뷰 없이 PROCEED (Log에 "반영분 확인 = 구현 단계 단위 테스트")
      5. 그 외 → 반영 또는 사유 기록 후 기각 → 다음 iteration
   ③ Iteration Diff Log를 상태 파일 `Plan Verification Log`에 append:
@@ -224,7 +225,7 @@ for iteration in 1..{PLAN_MAX}:
 |----------|------|
 | ② 3·4 충족 | **PROCEED** → Phase 3.4 |
 | 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
-| Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
+| Claude 패널 실패 (정족수 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
 | `{PLAN_MAX}`회 도달, 미수렴 | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 5로 계속) |
 
 `{PLAN_MAX}`회 도달 시 선택지:

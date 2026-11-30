@@ -125,9 +125,11 @@
 ## 6. Claude 패널 (`none`의 정규 리뷰 경로 · `mix`/`max`의 리뷰 폴백)
 
 - **Plan 리뷰 에이전트** (Plan 보강 · Plan 검증 루프 패널 공통): `subagent_type: Plan`으로 실행한다 (시작 컨텍스트가 `general-purpose`보다 작다). 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 남은 Plan 리뷰도 그 타입으로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. 프롬프트에 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
-- **Plan 검증 루프 패널**: Logic / Architecture / Edge Cases 3관점 Plan 리뷰 에이전트 병렬 (난이도 ≤ 6 sonnet, ≥ 7 opus, effort는 등급표). 입력·출력 형식·판정 이후 처리(CONCERN/REJECT·상한·카운터·티어)는 기존 루프와 동일하다.
-  - 슬롯 사망 → 사망 규약(동일 조건 → 강등 재시도) → 그래도 없으면 오케스트레이터가 그 관점을 축소 수행(`degraded_fallback`) → 세션 한계로 불가하면 슬롯 무효. 응답은 왔지만 verdict 누락·범위 밖(APPROVE/CONCERN/REJECT 외)도 슬롯 사망과 동일하게 처리한다.
-  - 종합 (우선순위): ① 유효 REJECT ≥ 1 → **REJECT** ② 유효 verdict 3개 전원 APPROVE → **APPROVE** ③ 유효 3개·REJECT 없음 → **CONCERN** ④ REJECT 없이 유효 3개 미달 → **패널 실패 = `CODEX-UNAVAILABLE`** (light 승격 ⑤는 이때만 발동).
+- **Plan 검증 루프 패널**: 회차마다 **패널 회차**(Logic / Architecture / Edge Cases 3관점 Plan 리뷰 에이전트 병렬, 정족수 3)나 **재확인 회차**(1개, 정족수 1)로 실행한다 (난이도 ≤ 6 sonnet, ≥ 7 opus, effort는 등급표). 입력·출력 형식·판정 이후 처리(CONCERN/REJECT·상한·카운터·티어)는 기존 루프와 동일하다.
+  - 패널 회차 = 그 루프에서 Claude 패널을 처음 실행하는 회차(리뷰어가 실패해 뒤늦게 패널로 바뀐 회차 포함) · 직전 회차의 종합 판정이 REJECT인 회차 · Plan 깊이 P가 오른 직후의 첫 회차(승격 ①, 승인 전 선언 변경) · 풀스택에서 통신 계약을 수정하고 루프로 되돌아온 첫 회차. 그 외는 재확인 회차다.
+  - 재확인 회차: 1개가 패널 회차에 쓴 관점 전부(Plan 보강에서 옮겨 온 관점 포함)를 한 프롬프트로 보고, 모델은 패널 슬롯 중 가장 높은 등급을 쓴다. 프롬프트에 1줄을 넣는다: "반영분만 보지 않는다. 관점별로 Plan 전체를 본다." 유효 verdict 1개 = 그 회차의 종합 판정. 사망·verdict 누락은 동일 조건으로 1회만 재실행하고(강등·`degraded_fallback` 없음), 그래도 없으면 같은 회차를 패널 회차로 실행한다 (회차 수 불변).
+  - 패널 회차의 슬롯 사망 → 사망 규약(동일 조건 → 강등 재시도) → 그래도 없으면 오케스트레이터가 그 관점을 축소 수행(`degraded_fallback`) → 세션 한계로 불가하면 슬롯 무효. 응답은 왔지만 verdict 누락·범위 밖(APPROVE/CONCERN/REJECT 외)도 슬롯 사망과 동일하게 처리한다.
+  - 패널 회차의 종합 (우선순위): ① 유효 REJECT ≥ 1 → **REJECT** ② 유효 verdict 3개 전원 APPROVE → **APPROVE** ③ 유효 3개·REJECT 없음 → **CONCERN** ④ REJECT 없이 유효 3개 미달 → **패널 실패 = `CODEX-UNAVAILABLE`** (light 승격 ⑤는 이때만 발동).
 - **특화 하네스 품질 리뷰 패널**: `general-purpose` 1개 (리뷰 관점 전체를 한 프롬프트로). 유효 verdict 1개 = 최종값. 사망·무효 verdict → 사망 규약 → `degraded_fallback` (오케스트레이터 축소 리뷰 — 읽기 전용 작업이라 항상 verdict를 낸다). 기존 Verdict 처리·상한 불변.
 
 ## 7. 실패 정책 (진단 = `Phase Results`의 `진단` 셀, Status는 표준 코드)
