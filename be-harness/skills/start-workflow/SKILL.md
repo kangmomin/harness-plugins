@@ -245,7 +245,7 @@ Spec 아래에 구현 계획을 추가하여 **Spec+Plan 단일 산출물**로 �
 
 검증 루프 진입 전 Claude 측 다관점 리뷰로 Plan을 1회 보강한다. 각 리뷰어는 담당 관점에서 발견한 문제를 심각도와 함께 모두 보고하고, 반영 여부는 아래 종합 단계에서 가린다. **이 단계는 검증 루프가 아니다.**
 
-리뷰 에이전트의 타입과 프롬프트는 `references/codex-mode.md` §6 "Plan 리뷰 에이전트"를 따른다 (이 단계가 첫 dispatch이면 여기서 codex-mode.md를 Read한다). 실행 수는 위에서부터 첫 일치를 쓴다:
+리뷰 에이전트의 타입과 프롬프트는 `references/codex-mode.md` §6 "`Plan` 타입 읽기 전용 에이전트"를 따른다 (이 단계가 첫 dispatch이면 여기서 codex-mode.md를 Read한다). 실행 수는 위에서부터 첫 일치를 쓴다:
 - **P quick**: `SKIPPED:PLAN_QUICK`.
 - **P standard 또는 light이고 `REVIEW`의 `plan`이 `claude`**: `SKIPPED:PLAN_PANEL` — 4.3 패널이 같은 모델로 다시 리뷰하므로 건너뛴다. 프로젝트 오버라이드가 4.3을 끄거나 4.2에 리뷰 규칙을 더했으면 건너뛰지 않고 아래의 자기 깊이로 실행한다.
 - **P light**: 1개가 3관점(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로)을 한 번에 리뷰한다. 금지 조건이 있으면 데이터 정합성 · 보안 관점을 더하고 등급표 `Complex` 이상으로 실행한다.

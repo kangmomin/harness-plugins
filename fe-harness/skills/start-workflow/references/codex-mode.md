@@ -124,7 +124,8 @@
 
 ## 6. Claude 패널 (`none`의 정규 리뷰 경로 · `mix`/`max`의 리뷰 폴백)
 
-- **Plan 리뷰 에이전트** (Plan 보강 · Plan 검증 루프 패널 공통): `subagent_type: Plan`으로 실행한다 (시작 컨텍스트가 `general-purpose`보다 작다). 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 남은 Plan 리뷰도 그 타입으로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. 프롬프트에 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
+- **`Plan` 타입 읽기 전용 에이전트**: `subagent_type: Plan`으로 실행한다 (시작 컨텍스트가 `general-purpose`보다 작다). 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 그 실행의 남은 `Plan` 타입 호출도 `general-purpose`로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. Plan 리뷰(Plan 보강 · Plan 검증 루프 패널) 프롬프트에는 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). Plan 리뷰 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
+  - 사망 재시도: 이 타입의 에이전트가 사망 규약에 걸리면 1차·2차 재시도는 타입만 `general-purpose`로 바꿔 실행한다 (model·effort는 사망 규약 그대로). 그 호출에만 적용한다.
 - **Plan 검증 루프 패널**: Logic / Architecture / Edge Cases 3관점 Plan 리뷰 에이전트 병렬 (난이도 ≤ 6 sonnet, ≥ 7 opus, effort는 등급표). 입력·출력 형식·판정 이후 처리(CONCERN/REJECT·상한·카운터·티어)는 기존 루프와 동일하다.
   - 슬롯 사망 → 사망 규약(동일 조건 → 강등 재시도) → 그래도 없으면 오케스트레이터가 그 관점을 축소 수행(`degraded_fallback`) → 세션 한계로 불가하면 슬롯 무효. 응답은 왔지만 verdict 누락·범위 밖(APPROVE/CONCERN/REJECT 외)도 슬롯 사망과 동일하게 처리한다.
   - 종합 (우선순위): ① 유효 REJECT ≥ 1 → **REJECT** ② 유효 verdict 3개 전원 APPROVE → **APPROVE** ③ 유효 3개·REJECT 없음 → **CONCERN** ④ REJECT 없이 유효 3개 미달 → **패널 실패 = `CODEX-UNAVAILABLE`** (light 승격 ⑤는 이때만 발동).
@@ -161,7 +162,7 @@
 |------|------|------|
 | Plan 검증 루프 (`review`) | Phase 3.3 (난이도 = Phase 3.1에서 동결한 종합 난이도 — Plan 깊이 quick은 3.3 SKIP) | — (Spec·Plan 전문 전달) |
 | 특화 하네스 품질 리뷰 (`review`) | 해당 없음 (hyeondongs 오버레이는 리뷰 단계를 삽입하지 않음) | — |
-| 탐색·수집 / 이해·요약 (`explore`) | 7.7 Read-back 복원(general-purpose) | — (general-purpose) |
+| 탐색·수집 / 이해·요약 (`explore`) | 7.7 Read-back 복원 | — |
 | 읽기 전용 판정 (`judge`) | 7.5 `scope-reviewer` · 8 `component-reviewer` · 8 `a11y-reviewer` · 10 `workflow-reflection` | `{PLUGIN_ROOT}/agents/{name}.md` |
 | 쓰기 (`write`) | 5.1 Red(러너 내부 리프) · 5.2 `workflow-implementer` · 6 build-fix · 7.6 lint 수정 · 7.2/7.3/7.4 수정(러너 내부 리프) · 8 Critical 이슈 수정 | `{PLUGIN_ROOT}/agents/{name}.md` (general-purpose는 생략) |
 | 러너 대상 (항상 Claude — `max`면 §8 포인터 1줄) | 5.1 `/fe-harness:unit-test --red` · 7.2 `/fe-harness:simplify-loop` · 7.3 `/fe-harness:convention-check` · 7.4 `/fe-harness:test-loop` (7.6 lint는 Bash 직접 실행 — 러너 없음) | — |

@@ -4,6 +4,7 @@
 > `{STATE_FILE}`, `{buildCommand}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다.
 > 각 프롬프트의 "남은 Phase" 목록은 예시다 — 실제 값은 상태 파일 `Remaining Phases` 기준으로 치환한다 (예: `--reflect` 미지정 시 Phase 11 제외).
 > `## Flags`의 `CODEX: max`면 읽기 전용 단계(8.2+8.3 스캐너 · 8.4)는 Codex `judge` 슬롯, 8.8 Read-back 복원은 `explore` 슬롯, 수정 단계(8.5 · 8.7)는 `write` 슬롯으로 위임하고 러너(8.6)에는 §8 포인터 1줄을 추가한다 — 매핑·호출 계약: `references/codex-mode.md`.
+> `subagent_type: Plan` 에이전트(8.8 Read-back)는 호스트가 타입을 거부하면 `general-purpose`로 바꾸고, 사망 재시도도 `general-purpose`로 실행한다 (`references/codex-mode.md` §6).
 
 # Phase 8: 품질 루프 상세 (병렬 스캔 → 통합 수정 → 순차 실행 → Read-back)
 
@@ -261,7 +262,7 @@ TDD가 활성이면 Phase 6.1이 테스트를 선작성하므로 1순위 소스�
 
 ```
 Agent tool:
-  subagent_type: general-purpose
+  subagent_type: Plan
   model: sonnet   # 작업 성격 '이해·요약' — SKILL.md Model/Effort 규칙. 판정(Diff)은 오케스트레이터 몫이라 강등이 검출력을 깎지 않는다
   effort: medium
   prompt: |
@@ -273,7 +274,8 @@ Agent tool:
     ## 규칙
     - 위에 나열된 파일과 그것이 직접 참조하는 코드만 읽으세요.
     - 워크플로우 상태·구현 노트를 비롯한 명세·계획 문서는 **읽지 마세요**. 존재하더라도 열지 마세요.
-    - 파일을 수정하지 마세요.
+    - 파일을 만들거나 수정하지 마세요 (Bash 리다이렉트 포함).
+    - 구현 계획·Critical Files 절·계획 파일을 쓰지 말고, 질문하지 말고, 이 프롬프트가 요구한 출력만 쓰세요.
     - 코드의 의도를 추측하지 말고, **단언(assertion)·조건 분기·반환 코드가 실제로 보장하는 것**만 적으세요.
     - 의미를 확신할 수 없는 항목은 지어내지 말고 `해석 불가`로 분리하세요.
 
