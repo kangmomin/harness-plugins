@@ -124,7 +124,8 @@
 
 ## 6. Claude 패널 (`none`의 정규 리뷰 경로 · `mix`/`max`의 리뷰 폴백)
 
-- **Plan 리뷰 에이전트** (Plan 보강 · Plan 검증 루프 패널 공통): `subagent_type: Plan`으로 실행한다 (시작 컨텍스트가 `general-purpose`보다 작다). 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 남은 Plan 리뷰도 그 타입으로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. 프롬프트에 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
+- **`Plan` 타입 읽기 전용 에이전트**: `subagent_type: Plan`으로 실행한다 (시작 컨텍스트가 `general-purpose`보다 작다). 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 그 실행의 남은 `Plan` 타입 호출도 `general-purpose`로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. Plan 리뷰(Plan 보강 · Plan 검증 루프 패널) 프롬프트에는 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). Plan 리뷰 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
+  - 사망 재시도: 이 타입의 에이전트가 사망 규약에 걸리면 1차·2차 재시도는 타입만 `general-purpose`로 바꿔 실행한다 (model·effort는 사망 규약 그대로). 그 호출에만 적용한다.
 - **Plan 검증 루프 패널**: Logic / Architecture / Edge Cases 3관점 Plan 리뷰 에이전트 병렬 (난이도 ≤ 6 sonnet, ≥ 7 opus, effort는 등급표). 입력·출력 형식·판정 이후 처리(CONCERN/REJECT·상한·카운터·티어)는 기존 루프와 동일하다.
   - 슬롯 사망 → 사망 규약(동일 조건 → 강등 재시도) → 그래도 없으면 오케스트레이터가 그 관점을 축소 수행(`degraded_fallback`) → 세션 한계로 불가하면 슬롯 무효. 응답은 왔지만 verdict 누락·범위 밖(APPROVE/CONCERN/REJECT 외)도 슬롯 사망과 동일하게 처리한다.
   - 종합 (우선순위): ① 유효 REJECT ≥ 1 → **REJECT** ② 유효 verdict 3개 전원 APPROVE → **APPROVE** ③ 유효 3개·REJECT 없음 → **CONCERN** ④ REJECT 없이 유효 3개 미달 → **패널 실패 = `CODEX-UNAVAILABLE`** (light 승격 ⑤는 이때만 발동).
@@ -163,7 +164,7 @@
 |------|------|------|
 | Plan 검증 루프 (`review`) | Phase 4.4 — `review` 슬롯 티어링(기본값 표: Simple·Standard → xhigh, Complex·Critical → max) | — (Spec·계약·Plan 전문 전달) |
 | 특화 하네스 품질 리뷰 (`review`) | 해당 없음 (풀스택은 하위 워크플로우를 중첩 실행하지 않음) | — |
-| 탐색·수집 / 이해·요약 (`explore`) | 8.1 계약 복원 에이전트 ×2 (general-purpose) | `{PLUGIN_ROOT}/skills/start-workflow/references/fullstack-agent-prompts.md` "계약 격리 Read-back 프롬프트 (Phase 8.1)" 절 |
+| 탐색·수집 / 이해·요약 (`explore`) | 8.1 계약 복원 에이전트 ×2 | `{PLUGIN_ROOT}/skills/start-workflow/references/fullstack-agent-prompts.md` "계약 격리 Read-back 프롬프트 (Phase 8.1)" 절 |
 | 읽기 전용 판정 (`judge`) | 3 계약 리뷰 advisor(Batch 1·2) · 8.2 통합 검증 리뷰어 · 10 `workflow-reflection` | 3: `{PLUGIN_ROOT}/skills/start-workflow/references/contract-templates.md` "Phase 3" 절 / 8.2: `{PLUGIN_ROOT}/skills/start-workflow/references/fullstack.md` "Phase 8.2" 절 / 10: — (general-purpose 취급) |
 | 쓰기 (`write`) | 6.1 BE/FE Red · 6.2 BE/FE 구현 · 7 도메인 품질 루프 수정(러너 내부 리프) | `{PLUGIN_ROOT}/skills/start-workflow/references/fullstack-agent-prompts.md` 의 "Red 에이전트 프롬프트 (Phase 6.1)" / "구현 에이전트 프롬프트 (Phase 6.2)" 해당 절 (7은 general-purpose 취급) |
 | 러너 대상 (항상 Claude — `max`면 §8 포인터 1줄) | 7 각 도메인 품질 스킬(`/be-harness:*` · `/fe-harness:*` Skill tool 실행) | — |

@@ -23,7 +23,7 @@ user-invocable: true
 - `{STATE_FILE}` = `{RUN_DIR}/workflow-state.md` · `{IMPL_NOTES}` = `{RUN_DIR}/implementation-notes.md`
 - `{REPORT_DIR}` = run-lifecycle create/resume 출력의 `REPORT_DIR` (위치는 helper가 profile `reportDir`로 정함)
 - `{WORK_REPORT}` = `{RUN_DIR}/workflow-report.md`
-- `{PLAN_MAX}` = Phase 3.3 상한 (Plan 깊이 P 기준: standard 5 / light 2 / quick 0) · `{QL_MAX}` = Phase 7 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
+- `{PLAN_MAX}` = Phase 3.3 상한 (Plan 깊이 P 기준: standard 5 / light 3 / quick 0) · `{QL_MAX}` = Phase 7 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
 - `{CWD}` = 현재 작업 디렉토리 (프로젝트 루트)
 - `{buildCommand}` 등 profile 변수 = `.claude/fe-harness.local.md`에서 로드
 
@@ -179,13 +179,13 @@ Spec 아래에 구현 계획을 추가하여 **Spec+Plan 단일 산출물**로 �
 
 검증 루프 진입 전 Claude 측 다관점 리뷰로 Plan을 1회 보강한다. 각 리뷰어는 담당 관점에서 발견한 문제를 심각도와 함께 모두 보고하고, 반영 여부는 아래 종합 단계에서 가린다. **이 단계는 검증 루프가 아니다.**
 
-리뷰 에이전트의 타입과 프롬프트는 `references/codex-mode.md` §6 "Plan 리뷰 에이전트"를 따른다 (이 단계가 첫 dispatch이면 여기서 codex-mode.md를 Read한다). 실행 수는 위에서부터 첫 일치를 쓴다:
+리뷰 에이전트의 타입과 프롬프트는 `references/codex-mode.md` §6 "`Plan` 타입 읽기 전용 에이전트"를 따른다 (이 단계가 첫 dispatch이면 여기서 codex-mode.md를 Read한다). 실행 수는 위에서부터 첫 일치를 쓴다:
 - **P quick**: `SKIPPED:PLAN_QUICK`.
-- **P standard이고 `REVIEW`의 `plan`이 `claude`**: `SKIPPED:PLAN_PANEL` — 3.3 패널이 같은 모델로 다시 리뷰하므로 건너뛴다. 프로젝트 오버라이드가 3.3을 끄거나 3.2에 리뷰 규칙을 더했으면 건너뛰지 않고 아래 P standard로 실행한다.
+- **P standard 또는 light이고 `REVIEW`의 `plan`이 `claude`**: `SKIPPED:PLAN_PANEL` — 3.3 패널이 같은 모델로 다시 리뷰하므로 건너뛴다. 프로젝트 오버라이드가 3.3을 끄거나 3.2에 리뷰 규칙을 더했으면 건너뛰지 않고 아래의 자기 깊이로 실행한다.
 - **P light**: 1개가 3관점(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로)을 한 번에 리뷰한다. 금지 조건이 있으면 상태 정합성 · 접근성 관점을 더하고 등급표 `Complex` 이상으로 실행한다.
 - **P standard**: 3개 병렬 1배치 — 상태 정합성 + 접근성 / 유지보수성 + 성능 / 엣지 케이스 + 기존 코드 영향.
 
-`SKIPPED:PLAN_PANEL`이면 3.1 초안이 **Plan v1 (검증 루프 입력)**이고, 3.3 패널은 모든 회차에 관점을 더한다: Logic ← 상태 정합성 · 접근성 (이 슬롯은 등급표 `Complex` 이상), Architecture ← 유지보수성 · 성능, Edge Cases ← 기존 코드 영향. 패널이 `CODEX-UNAVAILABLE`로 끝나면 3.4 승인 화면에 완료된 Plan 리뷰 회차 수를 고지한다 (0회 포함).
+`SKIPPED:PLAN_PANEL`이면 3.1 초안이 **Plan v1 (검증 루프 입력)**이고, 3.3 패널은 모든 회차에 관점을 더한다: Logic ← 상태 정합성 · 접근성 (이 슬롯은 등급표 `Complex` 이상), Architecture ← 유지보수성 · 성능, Edge Cases ← 기존 코드 영향. P light는 Edge Cases ← 기존 코드 영향만 더한다 — 금지 조건이 있으면 P standard와 같게 더한다. 패널이 `CODEX-UNAVAILABLE`로 끝나면 3.4 승인 화면에 완료된 Plan 리뷰 회차 수를 고지한다 (0회 포함).
 
 각 에이전트 프롬프트에 Spec 전문 + Plan 전문을 전달하고 아래 형식으로 받는다:
 

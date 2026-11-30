@@ -19,16 +19,16 @@ exit 0인 이번 수집만 사용한다. JSON의 root/start_sha/head/content_sha
 
 - 검증된 PROJECT_ROOT, START_SHA, 수집 HEAD, scope.json 절대 경로와 파일 SHA-256, content_sha256.
 - 승인된 Technical Spec의 위치, 변경 파일 목록 및 두 diff 절대 경로.
-- 이미 수행한 관련 검사와 병렬 Phase 8.1 각각의 명령, 실제 exit code, 완주 여부, 로그 절대 경로, tested_tree, QL 회차. 이전 회차 로그로 현재 검사를 대신하지 않는다.
+- 이미 수행한 관련 검사(BE는 Phase 8.1 포함) 각각의 명령, 실제 exit code, 완주 여부, 로그 절대 경로, tested_tree, QL 회차. 이전 회차 로그로 현재 검사를 대신하지 않는다.
 - 첫 검토/보완 검토 구분, REVIEW_ATTEMPT, QL 회차, 앞선 지적의 ID·처분·수정 근거.
 
 검사 로그는 새 `{RUN_DIR}/scope-{REVIEW_ATTEMPT}`의 build.log·unit.log 절대 경로를 BUILD_LOG/UNIT_LOG로 배정한다. REVIEW_ATTEMPT는 QL 재진입에도 초기화하지 않는다. 재실행은 새 미사용 로그 경로나 새 시도 디렉터리를 사용한다. 같은 파일을 덮지 않는다. 실패한 검사도 명령·exit·로그가 있으면 **근거 있음**이며 실패 판정은 그대로 유지한다. 명령 미설정은 해당 검사의 정당한 SKIPPED 사유를 전달한다.
 
-## 병렬 결과 대기와 누락 보완
+## 누락 보완
 
-8.1이 실행 중이어도 코드 검토는 시작할 수 있다. 결과 대기는 `MISSING_EVIDENCE: pending_8.1`로 구분하고 `evidence_complete:false`, `missing_evidence:[구체 항목]`, `verdict:PARTIAL`, `terminal_state:RUNNING`을 남긴다. 아직 실행하지 않는 **후행 8.6/8.7·VERSION·PR은 8.4 필수 입력이 아니다**.
+Scope 리뷰는 검사 결과(BE는 Phase 8.1)를 받은 뒤에 호출한다. 그래도 빠진 근거가 있으면 `evidence_complete:false`, `missing_evidence:[구체 항목]`, `verdict:PARTIAL`, `terminal_state:RUNNING`을 남긴다. 아직 실행하지 않는 **후행 8.6/8.7·VERSION·PR은 8.4 필수 입력이 아니다**.
 
-Batch A 합류 후 8.1 결과와 부족한 diff를 같은 독립 리뷰어에게 전달해 필요한 범위만 보완한다. 코드가 바뀌었으면 새 scope를 먼저 수집한다. 부모가 직접 확인한 사실만으로 리뷰어의 누락 항목을 해소하지 않는다. 원래 결과를 수정하지 않고 새 REVIEW_ATTEMPT 이벤트를 추가한다. 이는 QL 회차 증가나 전체 품질 루프 재시작이 아니며 기존 에이전트 재시도 상한을 유지한다.
+부족한 근거를 같은 독립 리뷰어에게 전달해 필요한 범위만 보완한다. 코드가 바뀌었으면 새 scope를 먼저 수집한다. 부모가 직접 확인한 사실만으로 리뷰어의 누락 항목을 해소하지 않는다. 원래 결과를 수정하지 않고 새 REVIEW_ATTEMPT 이벤트를 추가한다. 이는 QL 회차 증가나 전체 품질 루프 재시작이 아니며 기존 에이전트 재시도 상한을 유지한다.
 
 수집 불가·미확인·리뷰어 사망으로 보완되지 않으면 코드상 문제를 못 찾았어도 `evidence_complete:false`, `verdict:INCONCLUSIVE`, `terminal_state:BLOCKED:REVIEW_SCOPE`다. FAIL(확인한 구현 오류), 근거 부족, 범위 밖 지적을 섞지 않는다. 근거가 완전해도 구현 오류가 남으면 FAIL이다.
 

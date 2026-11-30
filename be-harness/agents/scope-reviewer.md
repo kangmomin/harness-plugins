@@ -68,7 +68,7 @@ model: sonnet
 - review_id / review_stage / QL 회차: {값}
 - scope artifact / artifact SHA-256 / root / start_sha / content_sha256: {전달값}
 - evidence_complete: {true|false}
-- missing_evidence: {구체 항목 배열; pending_8.1과 수집 불가를 구분}
+- missing_evidence: {구체 항목 배열}
 
 ### 판정
 - **PARTIAL/INCONCLUSIVE**: 근거 부족. 코드에서 결함을 못 찾았어도 PASS로 올리지 않는다.
