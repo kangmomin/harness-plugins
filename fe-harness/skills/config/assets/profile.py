@@ -30,9 +30,10 @@ ENUMS = {
     "packageManager": ("pnpm", "yarn", "npm", "bun"),
     "componentPattern": ("feature-based", "atomic", "flat"),
 }
-STRINGS = set("buildCommand testCommand lintCommand typeCheckCommand runServerCommand serverUrl "
+STRINGS = set("buildCommand testCommand lintCommand conventionLintCommand typeCheckCommand runServerCommand serverUrl "
               "e2eLockDir reportDir mainBranch featureBranchPrefix hotfixBranchPrefix commitCoAuthor".split())
 ARRAYS = set("sourceDirs testDirs commitPrefixes projectConventions".split())
+GLOBAL_KEYS = ("conventionLintCommand",)
 SLOTS = ("review", "explore", "judge", "write")
 EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max", "ultra", "tiered")
 COMMON = dict(language="ko", codexMode="mix", reportDir="",
@@ -381,7 +382,30 @@ class Document:
         return result
 
 
-def resolve(cwd, domain):
+def global_values(domain, home, project):
+    """사용자 전역 profile에서 GLOBAL_KEYS만 읽는다. 읽기 오류는 진단으로 돌려준다."""
+    found, diagnostics = {}, []
+    try:
+        path = (Path(home) if home is not None else Path.home()) / ".claude" / (domain + "-harness.local.md")
+        if path.resolve() == project.resolve():
+            return found, diagnostics
+        doc = Document(path.read_bytes())
+        for key in GLOBAL_KEYS:
+            if key in doc.roots:
+                value = doc.value(key, domain)
+                validate(key, value, domain)
+                found[key] = value
+        ignored = [key for key in doc.roots if key not in GLOBAL_KEYS]
+        if ignored:
+            diagnostics.append("GLOBAL_IGNORED_KEYS: " + ",".join(ignored))
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, UnicodeError, RuntimeError) as exc:
+        return {}, ["INVALID_GLOBAL_PROFILE: " + str(exc)]
+    return found, diagnostics
+
+
+def resolve(cwd, domain, home=None):
     cwd = Path(cwd)
     profile = cwd / ".claude" / (domain + "-harness.local.md")
     values, sources, diagnostics = {}, {}, []
@@ -442,6 +466,14 @@ def resolve(cwd, domain):
                 paths = [c.get("path") for c in conventions if c.get("source") == "project"]
                 validate("projectConventions", paths, domain)
                 values["projectConventions"], sources["projectConventions"] = paths, "legacy"
+    missing = [key for key in GLOBAL_KEYS if key not in values]
+    if missing:
+        found, notes = global_values(domain, home, profile)
+        diagnostics.extend(notes)
+        for key in missing:
+            if key in found:
+                values[key], sources[key] = found[key], "global"
+
     def defaults(items, origin):
         for key, value in items.items():
             if key not in values:
@@ -577,7 +609,7 @@ def main():
     parser.add_argument("--changes", default="-", help="Typed JSON object file; - reads stdin")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--expected-sha256")
-    parser.add_argument("--key", choices=("lintCommand", "typeCheckCommand", "buildCommand", "testCommand", "e2eCommand", "e2eResetCommand"))
+    parser.add_argument("--key", choices=("lintCommand", "conventionLintCommand", "typeCheckCommand", "buildCommand", "testCommand", "e2eCommand", "e2eResetCommand"))
     parser.add_argument("--exec-cwd", help="run only: execute here; the profile is still resolved from --cwd")
     parser.add_argument("--timeout", type=float, help="run only: seconds; on expiry the process group is terminated")
     parser.add_argument("--fix", action="store_true", help="Only the built-in ESLint fallback supports this transformation")
@@ -590,14 +622,15 @@ def main():
         elif args.action == "run":
             if not args.key:
                 raise ProfileError("INVALID_VALUE: run requires --key")
-            selected = resolve(args.cwd, args.domain)["commands"].get(args.key, {"value": "", "source": "missing"})
+            resolved = resolve(args.cwd, args.domain)
+            selected = resolved["commands"].get(args.key, {"value": "", "source": "missing"})
             command = selected["value"]
             if args.fix:
                 if args.key != "lintCommand" or selected["source"] != "runner:eslint":
                     raise ProfileError("UNSUPPORTED_COMMAND_TRANSFORMATION: preserve the configured command")
                 command += " --fix"
             if not command:
-                result = dict(status="SKIPPED", key=args.key, source=selected["source"])
+                result = dict(status="SKIPPED", key=args.key, source=selected["source"], diagnostics=resolved["diagnostics"])
             else:
                 # This action is explicit execution of the user's trusted project command.
                 exec_cwd = args.exec_cwd or args.cwd
@@ -606,7 +639,8 @@ def main():
                 if args.timeout is not None and args.timeout <= 0:
                     raise ProfileError("INVALID_VALUE: timeout must be positive")
                 code, stopped, note = run_command(command, exec_cwd, args.timeout)
-                result = dict(status=stopped or ("PASS" if code == 0 else "FAIL"), key=args.key, source=selected["source"], exit_code=code)
+                result = dict(status=stopped or ("PASS" if code == 0 else "FAIL"), key=args.key, source=selected["source"], exit_code=code,
+                              diagnostics=resolved["diagnostics"])
                 if stopped == "TIMEOUT":
                     result["timeout"] = args.timeout
                 if note:

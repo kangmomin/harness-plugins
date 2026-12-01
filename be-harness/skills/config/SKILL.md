@@ -29,7 +29,7 @@ argument-hint: "[{키} | {키}={값} …]"
 |------|----|--------|
 | enum | `preset` (go \| node \| custom) · `language` (ko \| en) · `codexMode` (none \| mix \| max) | trim 후 exact — 빈 값 무효 |
 | bool | `e2eEnabled` | true \| false exact |
-| string | `buildCommand` `testCommand` `lintCommand` `typeCheckCommand` `makeTestCommand` `runServerCommand` `serverUrl` `apiDocsPath` `frontendRepo` `e2eLockDir` `reportDir` `mainBranch` `featureBranchPrefix` `hotfixBranchPrefix` `commitCoAuthor` | 자유 문자열 — 빈 문자열 유효 (reportDir 빈 값 = harness_store.py 기본 위치 <doc root>/<project>/) |
+| string | `buildCommand` `testCommand` `lintCommand` `conventionLintCommand` `typeCheckCommand` `makeTestCommand` `runServerCommand` `serverUrl` `apiDocsPath` `frontendRepo` `e2eLockDir` `reportDir` `mainBranch` `featureBranchPrefix` `hotfixBranchPrefix` `commitCoAuthor` | 자유 문자열 — 빈 문자열 유효 (reportDir 빈 값 = harness_store.py 기본 위치 <doc root>/<project>/) |
 | array | `sourceDirs` `testDirs` `commitPrefixes` `projectConventions` | JSON 문자열 배열 (원소 안의 쉼표 허용) — 빈 배열 유효 |
 | block | `codexModels` | codex-mode.md §2.1 compact — 슬롯별 레코드 |
 <!-- config:keys-end -->
@@ -40,7 +40,7 @@ argument-hint: "[{키} | {키}={값} …]"
 python3 -I -B "{PLUGIN_ROOT}/skills/config/assets/profile.py" resolve --domain be --cwd "{CWD}"
 ```
 
-결과의 `values`(설정 값)·`sources`(profile/legacy/preset/default/감지 출처)·`commands`(실행 시 fallback을 포함한 명령)·`diagnostics`를 사용해 `키 | 값 | 출처 | 비고` 표를 출력한다. 명시적 빈 값은 부재와 다르므로 숨기지 않는다. BE는 명령의 명시적 빈 값을 SKIP으로 유지한다. FE는 선택 runner의 fallback을 `commands`에 별도로 표시하며 `typescript:false` 타입 검사와 `e2eRunner:none` E2E는 SKIP이다.
+결과의 `values`(설정 값)·`sources`(profile/global/legacy/preset/default/감지 출처)·`commands`(실행 시 fallback을 포함한 명령)·`diagnostics`를 사용해 `키 | 값 | 출처 | 비고` 표를 출력한다. 명시적 빈 값은 부재와 다르므로 숨기지 않는다. BE는 명령의 명시적 빈 값을 SKIP으로 유지한다. FE는 선택 runner의 fallback을 `commands`에 별도로 표시하며 `typescript:false` 타입 검사와 `e2eRunner:none` E2E는 SKIP이다.
 
 FE는 primary profile이 있으면 레거시 파일을 읽지 않는다. primary가 없을 때만 `.hyeondong-config.json`을 읽으며 레거시는 읽기 전용이다. 잘못된 상위 profile은 하위 파일로 fallback하지 않는다. 쓰기 대상이 없으면 `BLOCKED:NO_PROFILE`과 실제 설치된 init 호출명을 안내한다.
 
