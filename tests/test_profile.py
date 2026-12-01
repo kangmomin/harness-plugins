@@ -46,7 +46,10 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual({"value": "team-lint", "source": "global"}, result["commands"]["conventionLintCommand"])
             self.assertEqual("go build ./...", result["values"]["buildCommand"])
             self.assertIn("GLOBAL_IGNORED_KEYS: buildCommand", result["diagnostics"])
-            self.assertEqual("team-lint", profile.resolve(root, "be", home=self.home.name)["values"]["conventionLintCommand"])
+            with tempfile.TemporaryDirectory() as other:
+                (Path(other) / ".claude").mkdir()
+                (Path(other) / ".claude/be-harness.local.md").write_text('---\nconventionLintCommand: "other-lint"\n---\n')
+                self.assertEqual("other-lint", profile.resolve(root, "be", home=other)["values"]["conventionLintCommand"])
             project.write_text('---\npreset: go\nconventionLintCommand: ""\n---\n')
             result = profile.resolve(root, "be")
             self.assertEqual({"value": "", "source": "profile"}, result["commands"]["conventionLintCommand"])

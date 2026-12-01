@@ -250,9 +250,9 @@ TDD 활성 시 **테스트 파일 수정 금지**와 `[TestConflict]` 보고 규
 Phase 7 시작 전 `{STATE_FILE}`의 상태를 갱신한다. 각 도메인 루프의 서브 에이전트는 도메인별 실패 심각도에 맞는 model/effort를 Agent 도구 인자로 전달한다.
 
 - **백엔드 루프**: ① build + `{lintCommand}` + `{testCommand}` (BE `quality-loop.md` Phase 8.1 — lint 실패는 범위 안 파일만 수정) ② simplify 스캔 — 루프 안에서 실행하지 않는다 (아래 "루프 뒤 simplify 스캔") ③ convention lint — `/be-harness:convention-check --lint-only` (아래) ④ `/be-harness:e2e-test-loop` ⑤ API 계약 변경 + `apiDocsPath` 존재 시 문서 동기화
-- **프론트엔드 루프**: ① build + type-check ② simplify 스캔 — 루프 안에서 실행하지 않는다 ③ convention lint — `/fe-harness:convention-check --lint-only` (아래) ④ `/fe-harness:test-loop` ⑤ lint — FE `agent-prompts.md` Phase 7.6 절차 (Bash 직접 실행, 실패 시에만 수정 위임)
+- **프론트엔드 루프**: ① build + type-check ② simplify 스캔 — 루프 안에서 실행하지 않는다 ③ convention lint — `/fe-harness:convention-check --lint-only` (아래) ④ `/fe-harness:test-loop` ⑤ lint — FE `agent-prompts.md` Phase 7.6 절차의 lint 부분만 (Bash 직접 실행, 실패 시에만 수정 위임. 7.6 안의 "Convention lint (7.3)" 블록은 실행하지 않는다 — ③이 실행한다)
 
-**③ convention lint (에이전트 아님)**: ③ 직전에 common 오케스트레이터가 writer 종료 후 자기 collector로 최신 scope를 수집한다 (`--ocr` 없음). 그 다음 오케스트레이터가 Skill tool로 도메인 스킬을 `--lint-only --scope {SCOPE_FILE} --start-sha {START_SHA}` 인자와 함께 직접 부른다. LLM은 컨벤션을 판정하지 않는다. 반환된 수정 대상 finding을 그 도메인의 소유 경로로 거른 뒤 domain owner 수정에 넘기고, 그 도메인의 수정으로만 센다. 보고만·`pre_existing` 항목은 수정으로 세지 않는다.
+**③ convention lint (에이전트 아님)**: ③ 직전에 common 오케스트레이터가 writer 종료 후 자기 collector로 최신 scope를 수집한다 (`--ocr` 없음, `--out`으로 저장 — 그 scope.json의 절대 경로가 `{SCOPE_FILE}`이다). 그 다음 오케스트레이터가 Skill tool로 도메인 스킬을 `--lint-only --scope {SCOPE_FILE} --start-sha {START_SHA}` 인자와 함께 직접 부른다. LLM은 컨벤션을 판정하지 않는다. 반환된 수정 대상 finding을 그 도메인의 소유 경로로 거른 뒤 domain owner 수정에 넘기고, 그 도메인의 수정으로만 센다. 보고만·`pre_existing` 항목은 수정으로 세지 않는다.
 **루프 뒤 simplify 스캔 (② — 1회, 보고 전용)**: 두 도메인 루프가 끝난 뒤 도메인마다 1회 `/be-harness:simplify-loop --dry-run`, `/fe-harness:simplify-loop --dry-run`을 실행한다. 후보는 고치지 않고 Workflow Report에만 남긴다. 탈출 조건의 "수정 0건"에 넣지 않는다.
 
 `STEPS` off(`review-config.md` §5): `simplify=off` → 양쪽 ②(루프 뒤 스캔) = `SKIPPED:CONFIG` · `e2e=off` → BE ④ = `SKIPPED:CONFIG`, FE ④ = `test-loop --unit-only` · `ocr=off` → 아래 OCR 수집 생략.
