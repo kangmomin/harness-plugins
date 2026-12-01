@@ -88,5 +88,5 @@ python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/harness_config.py" res
 |------|----------|
 | `ocr` | OCR 보조 입력 수집 (`ocr-review.md`) — 리뷰는 기존 입력으로 계속 |
 | `e2e` | BE `/be-harness:e2e-test-loop` · FE `test-loop`의 E2E (`--unit-only`로 실행) · minmos E2E 메인 플로우 수집 · 풀스택 E2E 단계 |
-| `simplify` | simplify-loop (BE 통합 스캐너의 simplify 항목·적용, FE 7.2, 풀스택 ②) |
+| `simplify` | simplify 스캔 — 루프 뒤 1회, 보고 전용 (BE 8.2, FE 7.2, 풀스택 Phase 7 루프 뒤) |
 | `reflect` | `--reflect` 플래그가 없을 때의 성찰 기본값 (`on` = 성찰 수행) |

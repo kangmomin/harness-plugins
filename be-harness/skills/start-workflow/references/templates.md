@@ -292,6 +292,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
 ### 4. 품질 루프 결과
 - **Scope**: 최초 판정 [값/미판정] / 보완 [N]회 / 최종 [값] / evidence_complete [true/false] / 부족 [항목/없음]. finding 처분은 부록 Review Findings에 기록하며 최초 작업·재검토·미확인 분모를 구분한다.
 - **루프**: [N]회 (상한 `{QL_MAX}`) / 수정 [M]건 — 단계별 건수·상태는 부록 B `Phase Results`
+- **미적용 제안**: simplify [N]건 — [file:line 요약, 최대 10건 | 없음 | SKIPPED:{사유}] (8.2는 보고 전용이다. 적용하려면 `/be-harness:simplify-loop`를 직접 실행한다)
 - **E2E**: 실행 수준 [smoke | full | full(smoke 미적용: {사유})] / 종료 [DONE | BLOCKED:* | SKIPPED:*] / 리포트 [경로 | 없음]
 
 **테스트 판정**: [PASS/WARN/FAIL] — regression [n]건 / new_red [n]건 / flaky [n]건 / pre_existing [n]건(범위 밖)
@@ -347,7 +348,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
 | 8 | DONE | `tier_escalated(②)` | 재판정 C′ standard (A 파일 수 9 = 높음) — light → standard, 4.2는 light로 실행 | N |
 ```
 
-`티어 판정 기록` 줄: `-` = 그 단계를 실행하지 않음. 수정 = 그 단계의 지적으로 프로덕션 코드를 고친 건수. 원인 = 계산 티어를 정한 판정표 요소와 금지 조건의 이름(`references/verification-tier.md` §2의 표기 그대로). 완화 = 이 실행의 판정에 쓰인 것(구조: 구조·범위 요소 허용 / 외부연동·개인정보: 금지 조건 정의의 제외 / Plan깊이: 금지 조건인데 P light). 품질리뷰 = simplify·convention·scope 리뷰. 판정 의견은 적지 않는다 — `scripts/tier_review.py`가 이 줄을 모은다.
+`티어 판정 기록` 줄: `-` = 그 단계를 실행하지 않음. 수정 = 그 단계의 지적으로 프로덕션 코드를 고친 건수. 원인 = 계산 티어를 정한 판정표 요소와 금지 조건의 이름(`references/verification-tier.md` §2의 표기 그대로). 완화 = 이 실행의 판정에 쓰인 것(구조: 구조·범위 요소 허용 / 외부연동·개인정보: 금지 조건 정의의 제외 / Plan깊이: 금지 조건인데 P light). 품질리뷰 = convention lint·scope 리뷰 (simplify 후보는 고치지 않으므로 세지 않는다). 판정 의견은 적지 않는다 — `scripts/tier_review.py`가 이 줄을 모은다.
 
 ## Phase 12: 보완점 적용 상세
 

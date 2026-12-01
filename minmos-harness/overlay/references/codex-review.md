@@ -7,7 +7,9 @@
 
 ## 리뷰 입력
 
-Technical Spec / 확정 Plan / 변경 파일 목록 / 구현 Phase 결과 / 품질 루프 결과 및 남은 이슈
+Technical Spec / 확정 Plan / 변경 파일 목록 / 구현 Phase 결과 / 품질 루프 결과 및 남은 이슈 / 컨벤션 기준 문서 경로(`overlay/convention-check.md`가 정한 목록 — `overlay/default-conventions.md`, `overlay/references/postmath-conventions.md`, `minmos-harness:pagenation`, profile `projectConventions`)
+
+베이스 8.2의 simplify 후보(미적용 제안)는 "남은 이슈"에 넣지 않는다. 리뷰어에게 베이스 `execution-policy.md`의 수정 대상 기준을 전달한다: 지적마다 근거(실패한 명령의 출력, Spec·Plan ID, 컨벤션 문서의 조항 인용, file:line과 실패 경로) 1개를 적고, 근거가 없는 제안은 CONCERN의 참고 항목으로만 적는다.
 
 추가로 베이스 부모가 OCR 수집 계약을 읽고 인계한 최신 scope.json·SHA-256·root/start_sha/head/content_sha256·두 diff와 `ocr.status/groups/uncovered_paths/warnings/error`를 실제 reviewer 입력에 포함한다. 단일 BE는 베이스 오케스트레이터, 풀스택 `mm.quality-review`는 common 부모가 자기 collector로 준비하며 overlay가 다른 플러그인 설치 경로를 직접 읽지 않는다. 입력이 없거나 수정·인지한 규칙 변경으로 stale이면 부모가 재수집한다. quick은 이 리뷰와 OCR 수집을 모두 생략한다.
 
@@ -15,7 +17,7 @@ Technical Spec / 확정 Plan / 변경 파일 목록 / 구현 Phase 결과 / 품�
 
 ## 리뷰 관점
 
-Spec·Plan 대비 구현 누락 / 비즈니스 로직 결함 / 레이어 구조 위반 / 테스트·검증 공백 / 품질 루프가 놓친 단순화·컨벤션 이슈
+Spec·Plan 대비 구현 누락 / 비즈니스 로직 결함 / 레이어 구조 위반 / 테스트·검증 공백 / 컨벤션 문서 조항 위반 (베이스 8.3은 스크립트 lint만 실행하므로 산문 컨벤션은 이 리뷰가 본다)
 
 ## 실행 주체 (`{STATE_FILE}` `## Flags`의 `REVIEW` `quality` — 베이스 `review-config.md` §2. 구 상태 파일은 `CODEX`가 `none`이면 `claude`, 그 외 `codex`)
 
@@ -57,8 +59,8 @@ Spec·Plan 대비 구현 누락 / 비즈니스 로직 결함 / 레이어 구조 
 | Verdict | 처리 |
 |---------|------|
 | APPROVE | 다음 Phase로 진행 |
-| CONCERN | 타당한 항목만 수정 후 필요한 검증 재실행 → 다음 Phase로 진행 |
-| REJECT | 수정 후 품질 루프의 관련 검증 재실행 → Codex 품질 리뷰 재요청 |
+| CONCERN | 근거가 있는 항목만 수정 후 필요한 검증 재실행 → 다음 Phase로 진행. 근거가 없는 제안은 고치지 않고 보고에 남긴다 |
+| REJECT | 근거가 있는 항목을 수정 후 품질 루프의 관련 검증 재실행 → Codex 품질 리뷰 재요청. 근거가 있는 항목이 0건이면 CONCERN으로 처리하고 재리뷰하지 않는다 (수정 없이 같은 트리를 다시 리뷰하지 않는다) |
 | 상한 도달 (`{REVIEW_MAX}`번째 리뷰도 REJECT) | `BLOCKED:CODEX_REVIEW` — 미해결 이슈 요약과 함께 사용자 선택지 제시 |
 
 상한 도달 시 선택지:

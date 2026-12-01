@@ -159,7 +159,7 @@ profile 값을 근거로 누락 항목이 있으면 어떤 Phase가 SKIP될 것�
 |----------|----------|-------------|
 | `{buildCommand}` | 비어있지 않음 | Phase 7 빌드 체크 SKIP (위험: 컴파일 에러 조기 차단 불가) |
 | `{testCommand}` | 비어있지 않음 | Phase 6.1 TDD·회귀 baseline SKIP + Phase 8.1 테스트 SKIP (위험: 회귀 탐지 불가) |
-| `{lintCommand}` | 비어있지 않음 | Phase 8.1 lint SKIP + Phase V2 정적 분석 일부 SKIP (위험: 결정적 규칙 위반을 LLM 스캔에만 의존) |
+| `{lintCommand}` | 비어있지 않음 | Phase 8.1 lint SKIP + Phase V2 정적 분석 일부 SKIP (위험: 결정적 규칙 위반을 8.3 내장 규칙 스크립트만 검사) |
 | `{e2eEnabled}` & `{runServerCommand}` & `{serverUrl}` | 모두 유효 (`STEPS` `e2e=off`면 점검 없이 `SKIPPED:CONFIG`) | Phase 8.6 (e2e-test-loop) SKIP 예정 |
 | `{apiDocsPath}` | 파일 존재 | Phase 9 (문서 동기화) SKIP 예정 |
 | `{makeTestCommand}` | 비어있지 않음 | Phase 8.7 통합 테스트 SKIP |
@@ -386,16 +386,16 @@ quick + TDD 활성이면 대신 quick 테스트 동반 모드 블록을 추가�
 
 ```
 for iteration in 1..{QL_MAX}:
-  [Batch A — 스캔, 읽기 전용] 8.1 빌드+lint+테스트(Bash) → 그 뒤 병렬: 8.2+8.3 품질 스캔(통합 1에이전트) / 8.4 scope
+  [Batch A — 검사, 읽기 전용] 8.1 빌드+lint+테스트(Bash) → 8.3 convention lint(Bash, 에이전트 아님) → 8.4 scope
       → 이슈만 수집, 파일 수정 금지
   [Phase 8.5 — 통합 수정] 수집 이슈를 단일 에이전트가 일괄 수정
   [Batch B — 순차, 서버 점유] 8.6 e2e-test-loop → 8.7 통합 테스트
 
-[루프 종료 후 1회] 8.8 Spec 정합 Read-back — 판정만, 코드 수정 없음
+[루프 종료 후 1회] 8.2 simplify 스캔(보고 전용) + 8.8 Spec 정합 Read-back — 판정만, 코드 수정 없음
 ```
 
-**light**: 8.2 = `SKIPPED:TIER_LIGHT`(통합 스캐너를 convention 전용으로 호출), 8.6 = `e2e-test-loop --smoke`, 8.8 = `SKIPPED:TIER_LIGHT`. 승격 ③·⑥·⑦(회귀 · E2E BLOCKED/smoke 미적용 · 재판정)은 `references/verification-tier.md` §5 — 티어 전환은 아래 종료 조건 평가보다 먼저 적용하고, ⑥·⑦은 새 티어 iteration을 최소 1회 추가한다.
-**quick**: 8.2·8.3(스캐너 미호출)·8.6·8.8 = `SKIPPED:TIER_QUICK`. 8.1·8.7에 Evidence 종료 증거 게이트, 8.4에 Evidence 대응 확인을 더한다 — Evidence가 있으면 승격 후에도 유지 (`references/verification-tier.md` §4.1).
+**light**: 8.2 = `SKIPPED:TIER_LIGHT`, 8.6 = `e2e-test-loop --smoke`, 8.8 = `SKIPPED:TIER_LIGHT`. 승격 ③·⑥·⑦(회귀 · E2E BLOCKED/smoke 미적용 · 재판정)은 `references/verification-tier.md` §5 — 티어 전환은 아래 종료 조건 평가보다 먼저 적용하고, ⑥·⑦은 새 티어 iteration을 최소 1회 추가한다.
+**quick**: 8.2·8.3·8.6·8.8 = `SKIPPED:TIER_QUICK`. 8.1·8.7에 Evidence 종료 증거 게이트, 8.4에 Evidence 대응 확인을 더한다 — Evidence가 있으면 승격 후에도 유지 (`references/verification-tier.md` §4.1).
 
 Phase 8.1(unit)·8.7(integration) 결과를 각각 `assets/test_failures.py --suite {suite} --baseline {STATE_FILE}`로 대조한다. 분류·폴백은 `references/tdd.md`의 "Phase 8: 회귀 대조", 기록·합산은 `references/result-contract.md`의 test-summary를 따른다.
 

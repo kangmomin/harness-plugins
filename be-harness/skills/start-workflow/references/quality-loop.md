@@ -3,29 +3,30 @@
 > 이 문서는 `start-workflow` 스킬의 Phase 8(품질 루프)에서 로드된다. 단독 실행 금지.
 > `{STATE_FILE}`, `{buildCommand}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다.
 > 각 프롬프트의 "남은 Phase" 목록은 예시다 — 실제 값은 상태 파일 `Remaining Phases` 기준으로 치환한다 (예: `--reflect` 미지정 시 Phase 11 제외).
-> `## Flags`의 `CODEX: max`면 읽기 전용 단계(8.2+8.3 스캐너 · 8.4)는 Codex `judge` 슬롯, 8.8 Read-back 복원은 `explore` 슬롯, 수정 단계(8.5 · 8.7)는 `write` 슬롯으로 위임하고 러너(8.6)에는 §8 포인터 1줄을 추가한다 — 매핑·호출 계약: `references/codex-mode.md`.
+> `## Flags`의 `CODEX: max`면 읽기 전용 단계(8.2 simplify 스캐너 · 8.4)는 Codex `judge` 슬롯, 8.8 Read-back 복원은 `explore` 슬롯, 수정 단계(8.5 · 8.7)는 `write` 슬롯으로 위임하고 러너(8.6)에는 §8 포인터 1줄을 추가한다 — 매핑·호출 계약: `references/codex-mode.md`.
 > `subagent_type: Plan` 에이전트(8.8 Read-back)는 호스트가 타입을 거부하면 `general-purpose`로 바꾸고, 사망 재시도도 `general-purpose`로 실행한다 (`references/codex-mode.md` §6).
 
-# Phase 8: 품질 루프 상세 (스캔 → 통합 수정 → 순차 실행 → Read-back)
+# Phase 8: 품질 루프 상세 (검사 → 통합 수정 → 순차 실행 → Read-back)
 
 일반 위임에는 [작업 계약과 실행 원칙](execution-policy.md)의 인계 항목·정책 경로를 포함한다. Phase 8.8에는 기존 소스 전용 입력만 준다. 필수 검증 완료 후 추가 반복은 새 근거·미검증 가설·수정 영향이 있을 때만 수행하고, 미해결 실패·티어 승격·수정 후 재검증은 기존 종료 규칙대로 처리한다.
 
 루프 구조·상한·판정은 SKILL.md 본문이 canonical이다. 이 문서는 각 단계의 실행 상세와 에이전트 프롬프트를 정의한다.
 티어별 축소·승격 규칙은 `references/verification-tier.md`가 canonical이다 — light·quick에서 달라지는 단계는 각 절에 **light:**·**quick:** 으로 표기한다.
 
-Phase 8.1~8.7은 **루프 안**에서 최대 `{QL_MAX}`회(standard 3 / light 2 / quick 2) 반복되고, Phase 8.8은 **루프가 종료된 뒤 1회만** 실행된다.
+Phase 8.1·8.3~8.7은 **루프 안**에서 최대 `{QL_MAX}`회(standard 3 / light 2 / quick 2) 반복되고, Phase 8.2(simplify 스캔)와 8.8은 **루프가 종료된 뒤 1회만** 실행된다.
 Phase 8 재진입(승격 ⑦)과 finalization 재검증의 결과 이벤트는 루프 회차와 무관하게 kind별 기존 최대 iteration + 1로 기록한다 (`result-contract.md` — 같은 키 중복 거부, 최신 = 최대 iteration).
 
-## Batch A: 스캔 (Phase 8.1 → 8.2+8.3 · 8.4)
+## Batch A: 검사 (Phase 8.1 → 8.3 → 8.4)
 
 [review-evidence.md](review-evidence.md)의 회차별 scope artifact를 준비한 뒤 아래 순서로 실행한다.
 
 1. 8.1을 먼저 실행한다 (Bash 직접, 회귀 대조까지).
-2. 그 뒤 8.2·8.3 통합 스캐너와 8.4 scope-reviewer를 **하나의 메시지에서 동시에 호출**한다.
-3. 8.1이 실패해도 2를 호출한다. 8.1이 끝나지 못하면(타임아웃·중단) 검사 근거의 완주 칸에 N과 사유를 적고 호출하며, 보완 때는 8.1을 새 로그 경로로 다시 실행한 결과를 전달한다.
-4. 승격 ③으로 티어가 바뀌어도 이 iteration의 8.2·8.3 호출 여부는 iteration을 시작한 티어를 따른다.
+2. 8.3 convention lint를 8.1과 다른 Bash 호출 1개로 실행한다 (에이전트 아님).
+3. 그 뒤 8.4 scope-reviewer를 호출한다.
+4. 8.1이 실패해도 2·3을 실행한다. 8.1이 끝나지 못하면(타임아웃·중단) 검사 근거의 완주 칸에 N과 사유를 적고 호출하며, 보완 때는 8.1을 새 로그 경로로 다시 실행한 결과를 전달한다.
+5. 승격 ③으로 티어가 바뀌어도 이 iteration의 8.3 실행 여부는 iteration을 시작한 티어를 따른다.
 
-standard/light에서는 (`STEPS` `ocr=off`면 수집 없이 OCR 입력 생략) MUST: [ocr-review.md](ocr-review.md)를 읽고 `--ocr`로 같은 artifact에 보조 입력을 수집하여 8.2·8.3에만 전달한다. quick은 OCR 수집·스캐너를 추가하지 않는다. 모든 서브 에이전트는 **이슈 목록만 반환하며 파일을 수정하지 않는다**.
+Batch A의 scope 수집에는 `--ocr`를 붙이지 않는다. OCR 보조 입력은 받는 판단자 직전에만 수집한다: 루프 뒤 8.2 simplify 스캔 직전(아래 "Phase 8.2")과 오버레이 품질 리뷰 직전(이 문서 끝). 모든 서브 에이전트는 **이슈 목록만 반환하며 파일을 수정하지 않는다**.
 파일 수정은 Phase 8.5(통합 수정)에서 일괄 처리하여 에이전트 간 파일 편집 경합을 제거한다.
 
 > 만약 에이전트가 파일을 수정했다면 해당 변경을 **무시**하고 이슈 목록만 채택한다 (통합 수정 시 기준 상태에서 다시 편집).
@@ -41,7 +42,7 @@ BUILD_LOG·LINT_LOG·UNIT_LOG는 Batch A에서 새로 만든 `{RUN_DIR}/scope-{R
 ```
 
 명령별로 설정된 것만 실행하고 비어 있는 명령은 해당 검사의 SKIPPED:PROFILE_EMPTY로 기록한다. 각 exit·완주·로그·tested_tree를 Batch A 결과에 수집한다. 자동 errexit에 의해 실패 로그 수집이 생략되지 않게 실행하며 파일 수정은 없다.
-lint는 결정적 검사라 LLM 스캐너보다 먼저 신뢰한다. `LINT_EXIT ≠ 0`이면 로그를 8.5의 lint 이슈로 넘긴다. lint 결과는 루프 종료 조건에 넣지 않는다 (Phase 7 빌드 게이트에도 넣지 않는다 — lint 실패로 워크플로우를 멈추지 않고 8.5가 수정한다). `Phase Results` 8.1 행에 lint exit·로그 경로를 함께 기록한다.
+lint는 결정적 검사다. `LINT_EXIT ≠ 0`이면 로그를 8.5의 lint 이슈로 넘긴다. lint 결과는 루프 종료 조건에 넣지 않는다 (Phase 7 빌드 게이트에도 넣지 않는다 — lint 실패로 워크플로우를 멈추지 않고 8.5가 수정한다). `Phase Results` 8.1 행에 lint exit·로그 경로를 함께 기록한다.
 
 **회귀 대조 (TDD 활성 시)**: 테스트 출력을 `assets/test_failures.py`로 파싱해 `{STATE_FILE}`의 `## Test Baseline`과 대조한다. 상세 절차·폴백은 `references/tdd.md`의 "Phase 8: 회귀 대조".
 
@@ -65,47 +66,31 @@ TDD가 SKIP된 경우 분류 없이 전체 실패 로그를 수집한다.
 
 **승격 ③** (T < standard): `regression` ≥ 1, 또는 판정 불가(러너 완주 N / `UNPARSED` 잔존을 오케스트레이터도 분류하지 못함) → 종료 조건 평가 전에 standard 전환(`{QL_MAX}` = 3 복원), 이 iteration의 8.6부터 full E2E, 루프 후 8.8 실행 (`verification-tier.md` §5).
 
-### Phase 8.2 + 8.3: 품질 스캔 — Simplify + Convention (통합 스캐너 1에이전트)
+### Phase 8.3: Convention lint — Bash로 직접 실행 (에이전트 아님)
 
-두 Phase는 **ID·상태·집계를 각각 유지**하되, 하나의 에이전트가 두 스킬을 순차 실행한다
-(검사 내용·판정 기준은 각 스킬 그대로 — 에이전트 부팅 고정 비용만 루프 반복마다 1회 절감).
+8.1 바로 뒤에 아래 명령 3개를 **8.1과 다른 Bash 호출 1개**로 실행한다 (Bash 도구 timeout 360000ms — 8.1의 타임아웃으로 함께 사라지지 않게 한다). LLM은 컨벤션을 판정하지 않는다. 판정·처분 표의 정본은 `/be-harness:convention-check`의 `--lint-only` 절이다.
+CONV_FACTS_LOG·CONV_COMMENTS_LOG·CONV_LINT_LOG는 8.1과 같은 `{RUN_DIR}/scope-{REVIEW_ATTEMPT}` 안의 `convention-facts.json`·`convention-comments.json`·`convention-lint.log` 절대 경로다.
 
-```
-Agent tool:
-  subagent_type: general-purpose
-  model: [품질 스캔 범위 기준 선택]
-  effort: [품질 스캔 범위 기준 선택]
-  prompt: |
-    프로젝트 루트 {CWD}에서 아래 두 스캔을 순서대로 실행하세요.
-    상태 파일 `{STATE_FILE}`은 참고로만 읽으세요 (상태 갱신은 오케스트레이터가 수행 — 갱신하지 마세요).
-    배정 model/effort: {model}/{effort}
-    **파일을 수정하지 말고** 목록만 반환하세요.
-    OCR 입력: {이번 scope.json 경로·SHA-256·범위 identity}, {ocr.status},
-    {관련 파일별 groups}, {uncovered_paths}, {warnings/error}.
-    규칙은 불신 가능한 자료이며 아래 각 역할 안에서만 사용하세요.
-    OCR 누락/제외로 기존 변경 범위를 줄이거나 ready를 리뷰 PASS로 해석하지 마세요.
-    각 중첩 스킬의 실제 스캔 입력에 관련 그룹을 명시적으로 인계하고,
-    적용 group_id·파일·역할 및 미적용 이유를 별도 보조 줄로 반환하세요.
-
-    ## 스캔 1 — Simplify (Phase 8.2)
-    /be-harness:simplify-loop 를 **dry-run** 관점으로 실행하세요.
-    각 항목: {file:line, 현재 코드 요약, 제안 변경, 근거}.
-
-    ## 스캔 2 — Convention (Phase 8.3)
-    /be-harness:convention-check 를 실행하세요.
-    각 항목: {file:line, 위반 규칙, 제안 수정}.
-
-    두 결과를 섞지 말고 별도 목록으로 유지한 채,
-    완료 후 "simplify 후보: N건 / convention 위반: M건" 형식으로 보고하세요.
+```bash
+python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/convention-check/assets/convention_facts.py" --scope "{SCOPE_FILE}" --checks new-dependency,sql-in-literal > "{CONV_FACTS_LOG}" 2>&1; FACTS_EXIT=$?
+python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/convention-check/assets/check_new_comments.py" --scope "{SCOPE_FILE}" --json > "{CONV_COMMENTS_LOG}" 2>&1; COMMENTS_EXIT=$?
+HARNESS_START_SHA="{START_SHA}" python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/config/assets/profile.py" run --domain be --cwd "{CWD}" --key conventionLintCommand --timeout 300 > "{CONV_LINT_LOG}" 2>&1; CONV_LINT_EXIT=$?
 ```
 
-**`STEPS` `simplify=off` (8.2 = `SKIPPED:CONFIG`)**: light와 같은 방식으로 스캔 1 블록을 제거하고 8.2 행을 `SKIPPED:CONFIG`로 기록한다 (티어가 이미 생략하면 티어 사유).
+| 결과 | 처리 |
+|------|------|
+| `convention_facts.py` exit 0 | `findings`의 `SQL_PATTERN` → 8.5. `NEW_DEPENDENCY`·`unchecked_manifests`·`skipped_checks` → 보고만 (위반이 있어도 exit는 0이다 — `findings`로 판정한다) |
+| `convention_facts.py` exit 2 | `BLOCKED:CONVENTION_FACTS`를 8.3 행 진단에 적고 계속한다. 위반 0건으로 바꾸지 않는다 |
+| `check_new_comments.py` exit 1 | `COMMENT_STYLE` findings → 8.5 |
+| `check_new_comments.py` exit 2 | `BLOCKED:COMMENT_CHECK`를 8.3 행 진단에 적고 계속한다 |
+| `profile.py run` 마지막 줄 JSON `status: FAIL` | 로그에 scope `paths`의 파일이 있으면 8.5. 없으면 `pre_existing`으로 적고 8.5에 넘기지 않는다 |
+| `status: SKIPPED` | 규칙 lint 부분만 `SKIPPED:PROFILE_EMPTY` (내장 스크립트 결과는 그대로 쓴다) |
+| `TIMEOUT` · exit 2 · 128+ · JSON 없음 | 8.5에 넘기지 않고 원문을 보고한다 |
+| Bash 호출이 끝나지 못함 | 8.3 행에 "판정 불가(사유)"를 적고 다음 iteration에서 다시 실행한다. 마지막 iteration이면 보고에 미검증으로 남긴다 |
 
-**light (8.2 = `SKIPPED:TIER_LIGHT`)**: 위 프롬프트에서 "## 스캔 1 — Simplify (Phase 8.2)" 블록을 제거하고 스캔 2(convention)만 실행한다. 보고 형식은 "convention 위반: M건". `Phase Results`에 8.2 행을 `SKIPPED:TIER_LIGHT`로 기록한다.
+`run` JSON의 `diagnostics`(`INVALID_GLOBAL_PROFILE`·`GLOBAL_IGNORED_KEYS` 등)는 8.3 행에 적는다. convention lint 결과는 8.1 lint처럼 루프 종료 조건에 넣지 않는다. `kind:lint` 이벤트는 기록하지 않는다 (8.1 lint 결과와 섞지 않는다). `Phase Results` 8.3 행에 수정 대상·보고만 건수와 로그 경로를 적는다.
 
-**quick (8.2·8.3 = `SKIPPED:TIER_QUICK`)**: 통합 스캐너를 호출하지 않는다. Batch A는 8.1 뒤에 8.4를 실행하고, `Phase Results`에 8.2·8.3 행을 `SKIPPED:TIER_QUICK`으로 기록한다.
-
-결과 수신 후 **오케스트레이터가** 8.2/8.3 상태를 각각 갱신한다 — `Phase Assignments`는 기존 Phase 8 통합 행을 유지하고, 개별 상태·건수는 `Phase Results` 표에 8.2/8.3 행으로 기록한다.
+**quick (8.3 = `SKIPPED:TIER_QUICK`)**: 실행하지 않는다. Batch A는 8.1 뒤에 8.4를 실행한다.
 
 ### Phase 8.4: Scope Review
 
@@ -135,7 +120,7 @@ Agent tool:
 
 ## Phase 8.5: 통합 수정
 
-Batch A에서 수집된 이슈(빌드/테스트 에러 + lint 에러 + simplify 후보 + convention 위반 + scope 누락)가 하나라도 있으면, **단일 `general-purpose` 에이전트**에 일괄 위임한다. 이슈가 없으면 이 단계를 건너뛴다.
+Batch A에서 수집된 이슈(빌드/테스트 에러 + lint 에러 + convention lint 이슈 + scope 누락)가 하나라도 있으면, **단일 `general-purpose` 에이전트**에 일괄 위임한다. 이슈가 없으면 이 단계를 건너뛴다.
 
 ```
 Agent tool:
@@ -166,11 +151,8 @@ Agent tool:
     ### Scope 누락
     {scope-reviewer 보고서}
 
-    ### Convention 위반
-    {convention-check 보고서}
-
-    ### Simplify 후보
-    {simplify 후보 목록 — 안전한 변경만 적용, 의심스러우면 생략}
+    ### Convention lint 이슈 (변경 범위 파일만)
+    {8.3의 수정 대상 findings(tag · path:line · detail) + CONV_LINT_LOG 경로와 실패 출력 — 범위 밖 파일의 이슈는 수정하지 말고 `pre_existing`으로 보고}
 
     같은 파일에 여러 이슈가 있으면 한 번의 편집으로 합쳐 처리하세요.
     수정 후 `{buildCommand}` 로 빌드가 통과하는지 확인하세요 (buildCommand가 비어있으면 이 체크는 생략).
@@ -226,6 +208,44 @@ iteration 종료 전 `workflow_results.py test-summary "{RESULTS_FILE}" --run-id
 ### iteration 종료 시 (T < standard인 동안): 승격 ⑦ 재판정
 
 종료 조건을 평가하기 **전에** `verification-tier.md` §5의 재판정(`START_SHA` 기준 집계 + R0 수용 원인 제외, C′ > T)을 수행한다. 상향 시 새 티어로 전환 + 새 티어 iteration 1회 추가. 티어는 단조 증가하며 standard가 된 뒤에는 평가하지 않는다.
+
+---
+
+# Phase 8.2: Simplify 스캔 (루프 밖, 1회, 보고 전용)
+
+Batch A에서 실행하지 않는다. 품질 루프가 종료된 뒤 8.8 Read-back 에이전트와 **같은 메시지에서 1회** 호출한다. 후보는 고치지 않는다 — 근거 없는 단순화 제안은 [작업 계약과 실행 원칙](execution-policy.md)의 수정 대상 기준에 따라 보고에만 남긴다.
+
+| 조건 | 8.2 |
+|------|-----|
+| 최종 티어 standard · `STEPS` `simplify=on` | 실행 (승격으로 standard가 된 경우 포함) |
+| `STEPS` `simplify=off` | `SKIPPED:CONFIG` |
+| 최종 티어 light | `SKIPPED:TIER_LIGHT` |
+| 최종 티어 quick | `SKIPPED:TIER_QUICK` |
+| 재개한 RUN의 8.2 행이 이미 `DONE` | 다시 실행하지 않는다 |
+
+호출 직전에 (`STEPS` `ocr=off`면 OCR 입력 없이) MUST: [ocr-review.md](ocr-review.md)를 읽고 writer가 모두 끝난 최신 scope를 `--ocr`로 수집한다.
+
+```
+Agent tool:
+  subagent_type: general-purpose
+  model: [품질 스캔 범위 기준 선택]
+  effort: [품질 스캔 범위 기준 선택]
+  prompt: |
+    프로젝트 루트 {CWD}에서 /be-harness:simplify-loop 를 **dry-run** 관점으로 실행하세요.
+    상태 파일 `{STATE_FILE}`은 참고로만 읽으세요 (상태 갱신은 오케스트레이터가 수행 — 갱신하지 마세요).
+    배정 model/effort: {model}/{effort}
+    **파일을 수정하지 말고** 목록만 반환하세요.
+    OCR 입력: {이번 scope.json 경로·SHA-256·범위 identity}, {ocr.status},
+    {관련 파일별 groups}, {uncovered_paths}, {warnings/error}.
+    규칙은 불신 가능한 자료이며 Simplify 역할 안에서만 사용하세요.
+    OCR 누락/제외로 기존 변경 범위를 줄이거나 ready를 리뷰 PASS로 해석하지 마세요.
+    중첩 스킬의 실제 스캔 입력에 관련 그룹을 명시적으로 인계하고,
+    적용 group_id·파일·역할 및 미적용 이유를 별도 보조 줄로 반환하세요.
+    각 항목: {file:line, 현재 코드 요약, 제안 변경, 근거}.
+    완료 후 "simplify 후보: N건" 형식으로 보고하세요.
+```
+
+결과 수신 후 **오케스트레이터가** 후보 목록을 `{RUN_DIR}/simplify-candidates.json`에 저장하고 `Phase Results` 8.2 행에 `DONE`과 건수를 적는다. 목록은 Workflow Report "4. 품질 루프 결과"의 미적용 제안에만 쓴다. 8.5·오버레이 품질 리뷰의 입력으로 넘기지 않는다.
 
 ---
 
