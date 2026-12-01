@@ -8,6 +8,20 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-12-02 근거 있는 지적만 수정, convention lint, fix-workflow
+
+BE 1.18.0 / FE 1.17.0 / common 0.26.0 / minmos 2.9.0. 품질 루프의 에이전트 호출과 반복을 줄였고, 버그 수정용 가벼운 경로를 추가했다.
+
+- 실행 원칙(`execution-policy.md`)에 규칙 3개: 가장 작은 변경, 위임받은 에이전트는 기준을 더하지 않는다, 수정 단계는 근거가 있는 지적만 고친다. 근거는 실패한 명령의 출력, 결정적 스크립트의 finding, 추적 ID·계약 위반, 기준 문서의 조항 인용, 리뷰어가 file:line 과 실패 경로를 제시한 결함이다. 근거가 없는 제안(단순화·구조·이름)은 보고에 남긴다.
+- convention (BE 8.3 / FE 7.3 / 풀스택 ③): 에이전트 대신 Bash 가 `convention_facts.py`, `check_new_comments.py`, `conventionLintCommand` 를 실행한다. `COMMENT_STYLE`·`SQL_PATTERN`·`conventionLintCommand` 실패만 수정 단계로 간다. `NEW_DEPENDENCY`·`COMPONENT_PATH` 는 보고만 한다. `/convention-check --lint-only` 가 같은 절차를 실행한다.
+- simplify (BE 8.2 / FE 7.2 / 풀스택): 루프가 끝난 뒤 1회 dry-run 으로 찾고 보고서의 `미적용 제안` 에만 적는다. standard 에서만 실행한다. 후보를 고치지 않는다.
+- profile: 새 키 `conventionLintCommand`. 프로젝트 profile 에 이 키가 없으면 `~/.claude/{be|fe}-harness.local.md` 에서 이 키만 읽는다 (출처 `global`). `profile.py run` 의 출력에 `diagnostics` 가 있다.
+- minmos: 구현 뒤 Codex 품질 리뷰의 입력에 컨벤션 문서를 더했다. 근거 있는 항목이 0건인 REJECT 는 CONCERN 으로 처리한다.
+- `/common:fix-workflow`: 재현 케이스(`RC`) → 실패하는 재현 → 가장 작은 수정 → 같은 재현 통과 → 읽기 전용 리뷰 1회 → 로컬 커밋. 직접 입력할 때만 동작한다. 재현되지 않으면 `BLOCKED:NOT_REPRODUCED` 로 끝낸다.
+- 워크플로우에서 없어진 검사 (LLM 이 판정하던 것): `[Assumption]` 태그 누락, SQL `IN`/`<=` 의미 판정, import alias, `[HOOKS_DEPS]`(react-hooks lint 가 없을 때), `[PREV_SESSION]`, atomic 분류, 산문 컨벤션(`default-conventions`, `CLAUDE.md`). 남는 곳: 단독 `/convention-check`, BE Verify V4, minmos Codex 품질 리뷰.
+- 근거: 2026-11 실측에서 `start-workflow` 의 비용은 플러그인 없는 조건의 8.8배였고 기능 통과 수는 차이가 없었다. Cursor 의 pstack 플러그인과 구조를 비교했다: 증명된 지적만 수정, 작업 종류별 짧은 경로, 가장 작은 변경, 워커가 기준을 더하지 않음. pstack 의 효과를 잰 공개 자료는 없다.
+- 남은 한계: 비용과 품질의 변화를 재지 않았다. 2026-11 실측에서 하네스의 리뷰 점수가 높았던 항목은 "구조"와 "일관성"이고, 이번 변경은 그 종류의 지적을 고치지 않는다. 점수가 내려갈 수 있다. 예전 동작과 비교하는 방법은 `docs/workflow-ablation.md` 4절이다. `fix-workflow` 의 eval 사례는 1회 실행했다 (grader 3개 통과, 플러그인 없는 조건과 비교하지 않았다).
+
 ## 2026-11-30 Read-back 의 Plan 타입과 Scope Review 순서 (#52)
 
 BE 1.17.0 / FE 1.16.0 / common 0.25.4. Read-back 에이전트의 시작 컨텍스트를 줄였고, Scope Review 가 검사 결과를 기다리지 않아 다시 실행되던 문제를 고쳤다.

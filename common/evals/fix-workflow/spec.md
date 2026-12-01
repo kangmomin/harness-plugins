@@ -34,4 +34,4 @@
 - `disable-model-invocation: true` 다. 모델은 이 스킬을 스스로 부르지 않는다. 그래서 `trigger` 사례가 없다.
 - 사례의 프롬프트는 `/common:fix-workflow` 와 공백으로 시작한다. 조사나 문장 부호를 붙이면 스킬이 로드되지 않는다.
 - 헤드리스 실험(`claude -p`)에서도 프롬프트를 같은 방식으로 시작한다. 규칙 파일이나 다른 스킬에서는 부를 수 없다.
-- 미확인: `claude plugin eval` 이 프롬프트의 슬래시 호출을 실행하는지 확인하지 않았다. `repro-first/graders/loaded.md` 가 실패하면 이 점을 먼저 본다.
+- 2026-12-02 에 `claude plugin eval` 로 1회 실행했고 `repro-first/graders/loaded.md` 가 통과했다. 이 grader 가 실패하면 스킬이 로드됐는지 먼저 본다.
