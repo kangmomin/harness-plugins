@@ -41,6 +41,7 @@ class ContractChecksTests(unittest.TestCase):
             ('be-harness/agents/scope-reviewer.md', lambda s: s.replace('tools:', 'allowed-tools:', 1), 'unsupported'),
             ('common/skills/start-workflow/assets/workflow_policy.py', lambda s: s + '\n# divergence\n', 'parity mismatch'),
             ('common/skills/start-workflow/references/ocr-review.md', lambda s: s + '\nOCR divergence\n', 'parity mismatch'),
+            ('common/skills/fix-workflow/SKILL.md', lambda s: s.replace('| 결제 · 정산 |\n', '', 1), 'stop table'),
         ]
         for relative, transform, expected in changes:
             with self.subTest(relative=relative):

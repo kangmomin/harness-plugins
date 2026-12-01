@@ -200,6 +200,14 @@ def check(root):
         require(all((root / p).is_file() for p in group), 'missing parity member: ' + ', '.join(group))
         if all((root / p).is_file() for p in group):
             require(len({(root / p).read_bytes() for p in group}) == 1, 'parity mismatch: ' + ', '.join(group))
+    # Why: lite-workflow and fix-workflow cannot call each other, so each carries its own copy of the stop table.
+    stops = []
+    for name in ('lite-workflow', 'fix-workflow'):
+        path = root / 'common/skills' / name / 'SKILL.md'
+        require(path.is_file(), 'missing stop-table owner: common/skills/' + name + '/SKILL.md')
+        if path.is_file():
+            stops.append(re.findall(r'^\|.*\|$', section(path.read_text(encoding='utf-8'), 'Step 2: 중단 조건 확인'), re.M))
+    require(len(stops) < 2 or (stops[0] and stops[0] == stops[1]), 'parity mismatch: stop table of lite-workflow and fix-workflow')
     # Why: helpers load harness_store.py by a fixed relative path (spec_from_file_location), not sys.path.
     imports = [(f'{p}/skills/e2e-test/assets/e2e_functions.py', f'{p}/{store}') for p in ('be-harness', 'fe-harness')]
     imports += [('common/skills/submit-feedback/assets/feedback.py', 'common/' + store)]
