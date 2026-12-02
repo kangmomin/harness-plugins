@@ -127,7 +127,7 @@ class CheckNewCommentsTests(unittest.TestCase):
         self.assertEqual(findings, {('COMMENT_STYLE', 'owned.go', 5), ('COMMENT_STYLE', 'p.go', 9)})
 
     def reason_lines(self, out):
-        return [line.split(':')[1] for line in out.splitlines() if 'Why: 또는 [Assumption]' in line]
+        return [line.split(':')[1] for line in out.splitlines() if 'shortcut: 중 하나로 시작한다' in line]
 
     def test_reason_prefix_required_for_new_comments(self):
         self.append('p.go', '\n// Why: PG가 5초 뒤 끊는다\nfunc B() {}\n\n// [Assumption] 정렬 추가\nfunc C() {}\n'
@@ -138,6 +138,12 @@ class CheckNewCommentsTests(unittest.TestCase):
         code, out = self.run_base()
         self.assertEqual(code, 1)
         self.assertEqual(self.reason_lines(out), ['16', '19', '22', '26'])
+
+    def test_shortcut_prefix_is_allowed_exactly(self):
+        self.append('p.go', '\n// shortcut: 전체 스캔, 1만 행을 넘으면 인덱스\nfunc B() {}\n')
+        self.assertEqual(self.run_base(), (0, ''))
+        self.append('p.go', '\n// Shortcut: 대문자\nfunc C() {}\n\n// shortcut 콜론 없음\nfunc D() {}\n')
+        self.assertEqual(self.reason_lines(self.run_base()[1]), ['12', '15'])
 
     def test_go_doc_comment_named_after_exported_decl_is_allowed(self):
         self.append('p.go', '\n// Load는 설정을 읽는다.\nfunc Load() {}\n// Save saves.\nfunc (s *S) Save() {}\n'
