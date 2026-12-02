@@ -1,0 +1,164 @@
+---
+name: create-verify-skill
+description: "프로젝트에 실행 검증 스킬과 기능 지도를 만들고 1번 실행해 확인한다. `/common:create-verify-skill`로 직접 부를 때만 실행한다."
+user-invocable: true
+disable-model-invocation: true
+allowed-tools: AskUserQuestion, Read, Write, Edit, Glob, Grep, Bash
+argument-hint: "[앱 이름]"
+---
+
+> **Project Overrides**: 실행 전 `.claude/common/common.md`와 `.claude/common/skills/create-verify-skill.md`를 Read.
+> 존재하면 추가 규칙/예외로 흡수하고 충돌 시 오버라이드가 우선한다. 상세 규약: 플러그인 루트 `OVERRIDES.md`.
+
+# Create Verify Skill — 실행 검증 스킬 생성
+
+프로젝트 안에 **띄우기 · 점검 · 조작 · 증거 · 정리** 스킬과 사용자 관점의 기능 지도를 만든다. 그 스킬을 1번 끝까지 실행해서 확인한다.
+결과는 다시 실행할 수 있는 검증 절차다. 기존 워크플로우에 단계를 더하지 않는다.
+
+사용자가 `/common:create-verify-skill`을 직접 입력할 때만 동작한다. 다른 스킬·override·규칙 파일은 Skill 도구로 이 스킬을 부를 수 없다.
+
+**Language**: 유저와의 모든 대화는 한국어로 진행한다.
+
+- `{ROOT}` = 프로젝트 루트의 절대 경로
+- `{app}` = 앱 이름. 형식 `^[a-z0-9][a-z0-9-]{0,40}$`
+- `{SKILL_DIR}` = `{ROOT}/.claude/skills/verify-{app}`
+- `{CHECK}` = `python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/create-verify-skill/assets/verify_map.py" check --dir "{SKILL_DIR}"`
+
+## 고정 규칙
+
+- 쓰기 동작은 로컬·일회용 데이터에만 한다. 기존 데이터를 고치거나 지우지 않는다.
+- 포트: profile 의 `serverUrl` 포트를 기본값으로 쓰지 않는다. 다른 세션의 E2E 가 그 포트를 본다.
+- 기동 전에 포트가 비었는지 확인한다. 기동 뒤에 리슨 PID 가 내 PID 인지 확인한다. 응답 200 만으로는 내 서버라는 증거가 아니다.
+- 내가 시작한 프로세스만 끈다. 이름으로 프로세스를 죽이지 않는다.
+- `FAIL`·`BLOCKED` 경로에서도 정리를 실행한다. 그 뒤에 내 PID 가 없는지 확인한다.
+- 증거 폴더는 `{base}/verify/{project}/{날짜-시각}/` 이다. `base` 와 `project` 는 `harness_store.py resolve` 의 값이다 (Step 7).
+- `resolve` 가 실패하면 다른 위치로 바꾸지 않는다. 원문을 보고하고 `FAIL` 로 끝낸다.
+- 만든 스킬에는 증거 폴더를 `${HARNESS_PLUGIN_HOME:-$HOME/.harness-plugin}/verify/{project}/…` 로 적는다. 정리는 증거를 지우지 않는다.
+- 비밀값: 만든 스킬에는 경로와 변수 이름만 적는다. 증거에 토큰, Authorization 헤더, env 값을 저장하지 않는다.
+- "200 + 빈 결과"는 증거가 아니다. 증거는 비어 있지 않은 관찰 결과이거나, 다른 경로로 센 기대값과의 일치다.
+- 제품 코드를 고치지 않는다. 제품 버그를 찾으면 보고만 한다.
+- `start-workflow`·`e2e-test` 를 자동으로 호출하지 않는다.
+
+## Step 1: 준비
+
+- `{ROOT}` 를 정한다. git 저장소이면 `git rev-parse --show-toplevel` 의 값이다. 아니면 현재 폴더의 절대 경로다.
+- `{app}` 은 인자다. 인자가 없으면 대화형은 1회 묻는다. 비대화형은 저장소 이름을 소문자로 바꾸고, 형식 밖의 문자를 `-` 로 바꿔서 만든다.
+- `{SKILL_DIR}/SKILL.md` 만 본다. 다른 스킬 폴더는 보지 않는다.
+
+| 상태 | 다음 |
+|------|------|
+| 파일이 없음 | Step 2 |
+| `검증 상태` 가 `실행 확인` | `{CHECK}` 만 실행하고 `SKIPPED:ALREADY_EXISTS` 로 끝낸다 |
+| 그 밖 (`초안` 또는 줄 없음) | Step 3 을 다시 하고 결과를 `띄우기` 절과 대조한다. 다른 점은 `띄우기` 절에서 고친다. 그 뒤 `{CHECK}` 가 통과하면 Step 7, 통과하지 않으면 Step 2 부터 다시 쓴다 |
+
+## Step 2: 저장소 조사
+
+사용자에게 묻지 않고 코드에서 답한다. 조사 항목은 5개다.
+
+| 항목 | 찾을 것 |
+|------|--------|
+| 표면 | 사용자가 쓰는 입구: HTTP·gRPC 엔드포인트, CLI 명령, 화면 |
+| 실행 | 시작 명령, 포트, env, 시드 |
+| 조작 | 기존 도구 먼저: E2E spec, curl 로 부를 수 있는 엔드포인트, 토큰 발급기 |
+| 관찰 | 응답, 로그, DB 조회처럼 결과를 보는 방법 |
+| 격리 | 로컬·일회용으로 바꿀 수 있는 연결과 데이터 |
+
+읽는 순서:
+
+1. `.claude/be-harness.local.md` 또는 `.claude/fe-harness.local.md` 의 값과 메모
+2. 메모가 가리키는 문서
+3. `.claude/be-harness/skills/e2e-test.md` 또는 `.claude/fe-harness/skills/e2e-test.md` 오버라이드
+4. README, Makefile, package scripts
+5. 라우트·명령 정의와 부팅 코드가 여는 연결
+
+- 표면의 근거가 0개이면 묻지 않는다. 가정하지 않는다. `BLOCKED:VERIFY_NO_SURFACE` 로 끝낸다.
+- 그 밖에 코드로 관찰할 수 없는 것만 1회 묻는다. 비대화형은 `[Assumption]` 으로 적고 진행한다.
+
+## Step 3: 안전 확인
+
+- 앱이 부팅과 조작에서 여는 외부 연결을 전부 나열한다: DB, 캐시, 구독·큐, 다른 서비스 호출.
+- 연결마다 처리 1개를 정하고 근거(file:line 또는 명령 출력)를 적는다.
+
+| 처리 | 뜻 |
+|------|----|
+| 로컬·일회용 | 로컬에서 띄운 것, 또는 버려도 되는 데이터 |
+| 끔 | env 를 비워서 연결하지 않는다 |
+| 스텁 | 로컬 가짜 서버로 바꾼다 |
+| 원격 읽기 전용(부팅만) | 부팅에만 쓰고 조작에 쓰지 않는다 |
+
+- 기본 설정이 원격을 가리키면 `띄우기` 절에 오버라이드 env 를 적는다.
+- 처리를 정할 수 없는 연결이 있으면 대화형은 1회 묻는다: 1. 로컬·일회용 2. 끔 3. 스텁 4. 원격 읽기 전용(부팅만) 5. 중단. 1~4 는 그 처리로 Step 4 를 진행한다. 5 는 `BLOCKED:VERIFY_TARGET_UNSAFE` 로 끝낸다.
+- 비대화형은 묻지 않고 `BLOCKED:VERIFY_TARGET_UNSAFE` 로 끝낸다.
+
+## Step 4: 스킬 작성
+
+> Step 4 진입 시 MUST: 같은 폴더의 `references/skill-template.md` 를 Read 하고 그 형식으로 `{SKILL_DIR}/SKILL.md` 를 쓴다.
+
+- 절은 5개다: `띄우기` / `점검` / `조작` / `증거` / `정리`. `도우미` 는 선택이다.
+- 모든 명령은 이 저장소의 실제 명령이다. 추측한 명령을 쓰지 않는다.
+- 이미 있는 절차 문서는 경로로 인용한다. 실행에 필요한 정확한 명령은 본문에 둔다.
+- `검증 상태: 초안 (실행 전)` 으로 시작한다.
+
+## Step 5: 기능 지도
+
+> Step 5 진입 시 MUST: 같은 폴더의 `references/feature-template.md` 를 Read 하고 그 형식으로 쓴다.
+
+- `{SKILL_DIR}/features/README.md` 를 쓴다: 색인, 공통 전제, 증거 규칙.
+- 기능 파일을 3~5개 쓴다. 기능은 사용자 관점으로 나눈다.
+- 기능 파일의 필수 H2 는 4개이고 순서가 고정이다: `하위 기능` / `진입점` / `조작` / `주의`.
+- `조작` 은 "동작 → 정확한 명령 → 관찰 결과" 형식이다.
+
+## Step 6: 구조 검사
+
+- `{CHECK}` 를 실행한다. exit 1 이면 JSON 의 `findings` 를 고치고 다시 실행한다.
+- 수정은 최대 2회다. 그 뒤에도 exit 1 이면 `FAIL` 로 보고한다.
+- exit 2 는 입력 오류다. 경로를 고쳐서 다시 실행한다.
+
+## Step 7: 실행 증명
+
+- 증거 폴더를 정한다: `python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/harness_store.py" resolve --cwd "{ROOT}"`. JSON 의 `base` 와 `project` 를 쓴다. exit 1 이면 원문을 보고하고 `FAIL` 로 끝낸다.
+- 만든 스킬을 처음 보는 에이전트처럼 끝까지 따른다: 띄우기 → 점검 → 기능 1개 조작 → 증거 저장 → 정리.
+- 정리 뒤에 증거 파일이 남아 있는지 확인한다.
+- 실패하면 정리를 먼저 한다. 그 뒤에 스킬을 고치고 처음부터 다시 따른다. 수정은 최대 2회다. 그 뒤에도 실패하면 `FAIL` 이다.
+- 앱을 띄울 수 없으면 정리하고 `BLOCKED:VERIFY_LAUNCH_FAILED` 로 끝낸다.
+- 결과를 `검증 상태` 줄에 적는다: `검증 상태: 실행 확인 {YYYY-MM-DD} {commit}` 또는 `검증 상태: 초안 ({사유})`.
+- `{CHECK}` 를 1회 더 실행한다.
+
+## Step 8: 보고
+
+- 아래 출력 형식으로 보고한다.
+- `{ROOT}/.claude/` 가 gitignore 대상이면 "이 worktree 에서만 보인다" 를 적는다 (`git check-ignore -q .claude/skills`).
+- 커밋하지 않는다. 공유 여부는 사용자가 정한다.
+
+## 출력 형식
+
+```markdown
+## 📋 create-verify-skill: verify-{app}
+- **결과**: {DONE | FAIL | SKIPPED:ALREADY_EXISTS | BLOCKED:{사유}}
+- **만든 파일**: {SKILL_DIR 아래 파일 목록}
+- **실행 증명**: {조작한 기능, 증거 폴더 경로, 검증 상태 줄}
+- **연결별 처리**: | 연결 | 처리 | 근거 |
+- **구조 검사**: {마지막 exit 코드와 findings 수}
+- **조사하지 못한 항목**: {Step 2 의 항목과 이유}
+- **가정**: {`[Assumption]` 항목}
+- **공유**: {이 worktree 에서만 보인다 | git 추적 대상, 커밋하지 않음}
+```
+
+항목이 없으면 그 줄을 지운다.
+
+## 상태 코드
+
+| 코드 | 의미 |
+|------|------|
+| `DONE` | 스킬과 기능 지도를 만들고, 1번 실행이 통과하고, 구조 검사가 통과함 |
+| `FAIL` | 구조 검사나 실행 증명이 수정 2회 뒤에도 실패함, 또는 `resolve` 가 실패함 |
+| `SKIPPED:ALREADY_EXISTS` | 이미 `실행 확인` 상태의 스킬이 있음 |
+| `BLOCKED:VERIFY_NO_SURFACE` | 표면의 근거가 코드에 없음 |
+| `BLOCKED:VERIFY_TARGET_UNSAFE` | 처리를 정할 수 없는 외부 연결이 있음 |
+| `BLOCKED:VERIFY_LAUNCH_FAILED` | 앱을 띄울 수 없음 |
+
+## References
+
+- `references/skill-template.md` — 만들 스킬의 형식 (Step 4)
+- `references/feature-template.md` — 기능 지도의 형식 (Step 5)
+- `assets/verify_map.py` — 구조 검사 (Step 6, 7)
