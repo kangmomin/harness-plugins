@@ -48,7 +48,8 @@
 | **start-workflow** | `/common:start-workflow` | 개발 워크플로우의 **단일 진입점**. 요청을 분석해 백엔드/프론트엔드/풀스택을 판정하고, 단일 도메인이면 해당 하네스로 위임하고 풀스택이면 계약 기반 병렬 오케스트레이션을 직접 실행. `--reflect`(성찰, 기본 off)·`--tier quick|light|standard`(검증 티어 선언 — 진입 gate가 값 검증)는 단일 도메인에 그대로 전달(풀스택은 `--tier`를 무시하고 항상 standard), 풀스택은 `--reflect`를 직접 소비해 Phase 10 회고 1회 + 종료 시 md Workflow Report 아카이브. `--codex none|mix|max`는 Codex 사용 모드(profile `codexMode` 저장) — 단일 도메인은 통과, 풀스택은 직접 소비해 be·fe profile에 기록. `--codex-models`(슬롯별 위임 모델, profile `codexModels`)도 동일 |
 | **lite-workflow** | `/common:lite-workflow` | 작은 변경·새 시제품용 가벼운 경로. 수용 기준(`AC`/`EC`) → 구현+테스트 → 리뷰 1회 → 로컬 커밋. 상태 파일·Plan 루프·PR gate·티어가 없다. **직접 입력할 때만 동작한다** (`disable-model-invocation`). 중단 조건(스키마·인증·결제·공유 계약·Breaking change·외부 연동)이면 묻거나 `BLOCKED:LITE_FORBIDDEN` 으로 끝낸다 |
 | **fix-workflow** | `/common:fix-workflow` | 버그 수정용 가벼운 경로. 재현 케이스(`RC`) → 실패하는 재현 → 가장 작은 수정 → 같은 재현 통과 → 리뷰 1회 → 로컬 커밋. 상태 파일·Plan 루프·PR gate·티어가 없다. **직접 입력할 때만 동작한다** (`disable-model-invocation`). 재현되지 않으면 수정하지 않고 `BLOCKED:NOT_REPRODUCED` 로 끝낸다. 중단 조건은 lite-workflow 와 같고 `BLOCKED:FIX_FORBIDDEN` 으로 끝낸다 |
-| **create-verify-skill** | `/common:create-verify-skill` | 프로젝트에 실행 검증 스킬(`.claude/skills/verify-{app}/` — 띄우기·점검·조작·증거·정리)과 사용자 관점의 기능 지도(`features/`)를 만들고 1번 실행해 확인한다. 외부 연결마다 처리(로컬·끔·스텁·원격 읽기 전용)를 근거와 함께 정하고, 구조 검사 `verify_map.py` 를 통과해야 한다. **직접 입력할 때만 동작한다** (`disable-model-invocation`). 커밋하지 않는다. 워크플로우와 연결되지 않는다 |
+| **create-verify-skill** | `/common:create-verify-skill` | 프로젝트에 실행 검증 스킬(`.claude/skills/verify-{app}/` — 띄우기·점검·조작·증거·정리)과 사용자 관점의 기능 지도(`features/`)를 만들고 1번 실행해 확인한다. 외부 연결마다 처리(로컬·끔·스텁·원격 읽기 전용)를 근거와 함께 정하고, 구조 검사 `verify_map.py` 를 통과해야 한다. **직접 입력할 때만 동작한다** (`disable-model-invocation`). 커밋하지 않는다. `lite-workflow`·`fix-workflow` 는 이 스킬이 있을 때만 바뀐 기능 1개를 실행해서 확인한다. `start-workflow` 와는 연결되지 않는다 |
+| **maintain-verify-skill** | `/common:maintain-verify-skill` | 만든 verify 스킬과 기능 지도를 코드와 대조하고 다시 실행해 고친다. 마지막 실행 확인 commit 뒤에 바뀐 기능만 소스를 다시 읽고, 모든 기능을 1개씩 조작해 통과·지도 오류·제품 결함·도달 불가로 판정한다. 편집 범위는 verify 스킬 폴더뿐이다. 제품 코드를 고치지 않는다. **직접 입력할 때만 동작한다** (`disable-model-invocation`). 커밋하지 않는다 |
 
 **도메인 플래그**: `--be`(백엔드) · `--fe`(프론트엔드) · `--fs`(풀스택) · `--mm`(백엔드 + minmos 오버레이) · `--hd`(프론트엔드 + hyeondongs 오버레이)
 **공통 설정**: `.claude/harness.config.json`(타 모델 리뷰 on/off·리뷰 엔진 codex/gemini/claude·단계 토글)을 be/fe/풀스택이 함께 읽는다. 편집은 `harness-settings` mod의 `/harness-settings`. 계약: `skills/start-workflow/references/review-config.md`.
@@ -204,5 +205,6 @@ work-log mod 도 같은 블록을 넣는다. 이름이 같으면 한 번만 들�
     ├── lite-workflow.md            # /common:lite-workflow 오버라이드
     ├── fix-workflow.md             # /common:fix-workflow 오버라이드
     ├── create-verify-skill.md      # /common:create-verify-skill 오버라이드
+    ├── maintain-verify-skill.md    # /common:maintain-verify-skill 오버라이드
     └── start-workflow.md           # /common:start-workflow 오버라이드
 ```

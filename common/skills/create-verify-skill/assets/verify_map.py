@@ -3,7 +3,8 @@
 
 계약: check --dir {스킬 폴더}. 제목은 코드펜스 밖의 줄만 센다.
 규칙: 1 frontmatter name·description / 2 SKILL H2 순서 / 3 검증 상태 줄 / 4 기능 파일 1개 이상, README 링크 ↔ 기능 파일 1:1
-      5 기능 파일 H1 1개·H2 순서·하위 기능 id / 6 남은 {{FILL: 자리.
+      5 기능 파일 H1 1개·H2 순서·하위 기능 id / 6 남은 {{FILL: 자리
+      7 `실행 확인` 이면 `- 실행하지 않음` 줄(코드펜스 밖)이 없는 기능 파일 1개 이상.
 종료: 0 = 통과 / 1 = 위반 (stdout JSON {"findings":[{path, rule, detail}]}) / 2 = 입력 오류.
 의존: 표준 라이브러리만.
 """
@@ -77,7 +78,8 @@ def check(root):
     problem = missing_order(titles(outside_fences(text), 2), SKILL_H2)
     if problem:
         add('SKILL.md', 2, problem)
-    if not STATUS.search('\n'.join(outside_fences(text))):
+    status = STATUS.search('\n'.join(outside_fences(text)))
+    if not status:
         add('SKILL.md', 3, '`검증 상태: 실행 확인 YYYY-MM-DD {commit|no-git}` 또는 `검증 상태: 초안` 줄이 없다')
 
     features = root / 'features'
@@ -116,6 +118,10 @@ def check(root):
                 body.append(line)
         if not any(ID_LINE.match(line) for line in body):
             add(path, 5, '`하위 기능` 절에 "- `id`" 줄이 없다')
+
+    if status and status.group(1).startswith('실행 확인') and files and all(
+            any(line.startswith('- 실행하지 않음') for line in outside_fences(read(features / name))) for name in files):
+        add('features', 7, '`실행 확인` 인데 모든 기능 파일에 `- 실행하지 않음` 줄이 있다')
 
     for path in sorted(p for p in root.rglob('*') if p.is_file()):
         if '{{FILL:' in read(path):
