@@ -126,6 +126,16 @@ class VerifyMapTests(unittest.TestCase):
         self.edit('SKILL.md', '검증 상태: 초안 (실행 전)', '검증 상태: 미정')
         self.assert_rule(3, 'SKILL.md')
 
+    def test_rule3_verified_status_needs_date_and_commit(self):
+        self.edit('SKILL.md', '검증 상태: 초안 (실행 전)', '검증 상태: 실행 확인')
+        self.assert_rule(3, 'SKILL.md')
+
+    def test_rule3_verified_status_with_date_and_commit_passes(self):
+        for status in ('실행 확인 2026-12-02 4ca220e', '실행 확인 2026-12-02 no-git'):
+            self.edit('SKILL.md', '검증 상태: ', '검증 상태: ' + status + '\n이전: ')
+            code, out = self.run_check()
+            self.assertEqual(code, 0, out)
+
     def test_rule3_status_line_inside_fence_does_not_count(self):
         self.edit('SKILL.md', '검증 상태: 초안 (실행 전)', '```text\n검증 상태: 초안 (실행 전)\n```')
         self.assert_rule(3, 'SKILL.md')

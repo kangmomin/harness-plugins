@@ -17,7 +17,7 @@ from urllib.parse import unquote
 SKILL_H2 = ('띄우기', '점검', '조작', '증거', '정리')
 FEATURE_H2 = ('하위 기능', '진입점', '조작', '주의')
 NAME = re.compile(r'verify-[a-z0-9][a-z0-9-]{0,40}')
-STATUS = re.compile(r'^검증 상태: (실행 확인|초안)', re.M)
+STATUS = re.compile(r'^검증 상태: (실행 확인 \d{4}-\d{2}-\d{2} ([0-9a-fA-F]{7,}|no-git)(\s|$)|초안)', re.M)
 ID_LINE = re.compile(r'^- `[a-z0-9][a-z0-9-]*`')
 LINK = re.compile(r'\[[^\]\n]*\]\(([^)\s]+)')
 SCHEME = re.compile(r'^[A-Za-z][A-Za-z0-9+.-]*:')
@@ -78,7 +78,7 @@ def check(root):
     if problem:
         add('SKILL.md', 2, problem)
     if not STATUS.search('\n'.join(outside_fences(text))):
-        add('SKILL.md', 3, '`검증 상태: 실행 확인|초안` 줄이 없다')
+        add('SKILL.md', 3, '`검증 상태: 실행 확인 YYYY-MM-DD {commit|no-git}` 또는 `검증 상태: 초안` 줄이 없다')
 
     features = root / 'features'
     readme = features / 'README.md'
