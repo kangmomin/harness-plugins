@@ -1,6 +1,6 @@
 # 실행 검증 스킬 템플릿
 
-> 이 문서는 `create-verify-skill` 스킬의 Step 4 에서 로드된다. 단독 실행 금지.
+> 이 문서는 `create-verify-skill` 스킬의 Step 4 와 `maintain-verify-skill` 스킬의 Step 1 에서 로드된다. 단독 실행 금지.
 
 - 아래 코드펜스 안의 내용을 `.claude/skills/verify-{app}/SKILL.md` 로 쓴다.
 - `{{FILL:이름}}` 은 Step 2·3 의 조사 결과로 채운다. 채우지 못한 자리가 남으면 구조 검사가 실패한다.

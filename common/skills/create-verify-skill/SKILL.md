@@ -13,7 +13,7 @@ argument-hint: "[앱 이름]"
 # Create Verify Skill — 실행 검증 스킬 생성
 
 프로젝트 안에 **띄우기 · 점검 · 조작 · 증거 · 정리** 스킬과 사용자 관점의 기능 지도를 만든다. 그 스킬을 1번 끝까지 실행해서 확인한다.
-결과는 다시 실행할 수 있는 검증 절차다. 기존 워크플로우에 단계를 더하지 않는다.
+결과는 다시 실행할 수 있는 검증 절차다. `lite-workflow`·`fix-workflow` 는 이 스킬이 있을 때만 바뀐 기능 1개를 실행해서 확인한다. `start-workflow` 에는 단계를 더하지 않는다.
 
 사용자가 `/common:create-verify-skill`을 직접 입력할 때만 동작한다. 다른 스킬·override·규칙 파일은 Skill 도구로 이 스킬을 부를 수 없다.
 
@@ -52,7 +52,7 @@ argument-hint: "[앱 이름]"
 | 상태 | 다음 |
 |------|------|
 | 파일이 없음 | Step 2 |
-| `검증 상태` 가 `실행 확인` | `{CHECK}` 만 실행하고 `SKIPPED:ALREADY_EXISTS` 로 끝낸다 |
+| `검증 상태` 가 `실행 확인` | `{CHECK}` 만 실행하고 `SKIPPED:ALREADY_EXISTS` 로 끝낸다. 갱신은 `/common:maintain-verify-skill` 로 한다 |
 | 그 밖 (`초안` 또는 줄 없음) | Step 3 을 다시 하고 결과를 `띄우기` 절과 대조한다. 다른 점은 `띄우기` 절에서 고친다. 그 뒤 `{CHECK}` 가 통과하면 Step 7, 통과하지 않으면 Step 2 부터 다시 쓴다 |
 
 ## Step 2: 저장소 조사
@@ -173,4 +173,5 @@ argument-hint: "[앱 이름]"
 
 - `references/skill-template.md` — 만들 스킬의 형식 (Step 4)
 - `references/feature-template.md` — 기능 지도의 형식 (Step 5)
+- `references/workflow-run.md` — `lite-workflow`·`fix-workflow` 가 읽는 실행 확인 절차 (이 스킬은 읽지 않는다)
 - `assets/verify_map.py` — 구조 검사 (Step 6, 7)
