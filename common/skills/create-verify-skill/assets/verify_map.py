@@ -2,7 +2,7 @@
 """create-verify-skill 의 구조 검사 — 만든 verify 스킬 폴더의 형식만 본다. 내용의 옳고 그름은 보지 않는다.
 
 계약: check --dir {스킬 폴더}. 제목은 코드펜스 밖의 줄만 센다.
-규칙: 1 frontmatter name·description / 2 SKILL H2 순서 / 3 검증 상태 줄 / 4 README 링크 ↔ 기능 파일 1:1
+규칙: 1 frontmatter name·description / 2 SKILL H2 순서 / 3 검증 상태 줄 / 4 기능 파일 1개 이상, README 링크 ↔ 기능 파일 1:1
       5 기능 파일 H1 1개·H2 순서·하위 기능 id / 6 남은 {{FILL: 자리.
 종료: 0 = 통과 / 1 = 위반 (stdout JSON {"findings":[{path, rule, detail}]}) / 2 = 입력 오류.
 의존: 표준 라이브러리만.
@@ -77,7 +77,7 @@ def check(root):
     problem = missing_order(titles(outside_fences(text), 2), SKILL_H2)
     if problem:
         add('SKILL.md', 2, problem)
-    if not STATUS.search(text):
+    if not STATUS.search('\n'.join(outside_fences(text))):
         add('SKILL.md', 3, '`검증 상태: 실행 확인|초안` 줄이 없다')
 
     features = root / 'features'
@@ -85,6 +85,8 @@ def check(root):
     files = {p.name for p in features.glob('*.md') if p.name != 'README.md'} if features.is_dir() else set()
     if not readme.is_file():
         add('features/README.md', 4, 'features/README.md 가 없다')
+    if not files:
+        add('features', 4, '기능 파일이 0개다')
     else:
         links = set()
         for target in LINK.findall('\n'.join(outside_fences(read(readme)))):

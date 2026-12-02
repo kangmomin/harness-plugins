@@ -126,6 +126,16 @@ class VerifyMapTests(unittest.TestCase):
         self.edit('SKILL.md', '검증 상태: 초안 (실행 전)', '검증 상태: 미정')
         self.assert_rule(3, 'SKILL.md')
 
+    def test_rule3_status_line_inside_fence_does_not_count(self):
+        self.edit('SKILL.md', '검증 상태: 초안 (실행 전)', '```text\n검증 상태: 초안 (실행 전)\n```')
+        self.assert_rule(3, 'SKILL.md')
+
+    def test_rule4_needs_at_least_one_feature_file(self):
+        for name in ('list-items.md', 'item detail.md'):
+            (self.dir / 'features' / name).unlink()
+        self.write('features/README.md', '# demo 기능 지도\n\n스킬: [SKILL](../SKILL.md)\n')
+        self.assert_rule(4, 'features')
+
     def test_rule4_unlinked_feature_file(self):
         self.write('features/orphan.md', FEATURE.format(title='고아', id='orphan'))
         self.assert_rule(4, 'features/README.md')

@@ -23,6 +23,7 @@ argument-hint: "[앱 이름]"
 - `{app}` = 앱 이름. 형식 `^[a-z0-9][a-z0-9-]{0,40}$`
 - `{SKILL_DIR}` = `{ROOT}/.claude/skills/verify-{app}`
 - `{CHECK}` = `python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/create-verify-skill/assets/verify_map.py" check --dir "{SKILL_DIR}"`
+- `{EVID_BASE}` = `{base}/verify/{project}`. `base` 와 `project` 는 Step 1 의 `resolve` 값이다
 
 ## 고정 규칙
 
@@ -31,7 +32,8 @@ argument-hint: "[앱 이름]"
 - 기동 전에 포트가 비었는지 확인한다. 기동 뒤에 리슨 PID 가 내 PID 인지 확인한다. 응답 200 만으로는 내 서버라는 증거가 아니다.
 - 내가 시작한 프로세스만 끈다. 이름으로 프로세스를 죽이지 않는다.
 - `FAIL`·`BLOCKED` 경로에서도 정리를 실행한다. 그 뒤에 내 PID 가 없는지 확인한다.
-- 증거 폴더는 `{base}/verify/{project}/{날짜-시각}/` 이다. `base` 와 `project` 는 `harness_store.py resolve` 의 값이다 (Step 7).
+- 나가는 연결: 기동 직후와 조작 직후에 내 프로세스의 연결 상대 주소를 본다 (예: `ss -tnp` 를 내 PID 로 거른다). loopback 밖이고 스킬의 허용 목록 밖인 주소가 있으면 내 프로세스를 끄고, 정리하고, `BLOCKED:VERIFY_TARGET_UNSAFE` 로 끝낸다.
+- 증거 폴더는 `{EVID_BASE}/{날짜-시각}/` 이다.
 - `resolve` 가 실패하면 다른 위치로 바꾸지 않는다. 원문을 보고하고 `FAIL` 로 끝낸다.
 - 만든 스킬에는 증거 폴더를 `${HARNESS_PLUGIN_HOME:-$HOME/.harness-plugin}/verify/{project}/…` 로 적는다. 정리는 증거를 지우지 않는다.
 - 비밀값: 만든 스킬에는 경로와 변수 이름만 적는다. 증거에 토큰, Authorization 헤더, env 값을 저장하지 않는다.
@@ -43,6 +45,7 @@ argument-hint: "[앱 이름]"
 
 - `{ROOT}` 를 정한다. git 저장소이면 `git rev-parse --show-toplevel` 의 값이다. 아니면 현재 폴더의 절대 경로다.
 - `{app}` 은 인자다. 인자가 없으면 대화형은 1회 묻는다. 비대화형은 저장소 이름을 소문자로 바꾸고, 형식 밖의 문자를 `-` 로 바꿔서 만든다.
+- 증거 위치를 정한다: `python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/harness_store.py" resolve --cwd "{ROOT}"`. JSON 의 `base` 와 `project` 로 `{EVID_BASE}` 를 정한다. exit 1 이면 원문을 보고하고 `FAIL` 로 끝낸다.
 - `{SKILL_DIR}/SKILL.md` 만 본다. 다른 스킬 폴더는 보지 않는다.
 
 | 상태 | 다음 |
@@ -66,7 +69,7 @@ argument-hint: "[앱 이름]"
 읽는 순서:
 
 1. `.claude/be-harness.local.md` 또는 `.claude/fe-harness.local.md` 의 값과 메모
-2. 메모가 가리키는 문서
+2. 메모가 가리키는 문서. 포트·자원 대장 문서가 있으면 그 규칙으로 포트를 고르고, 행을 더하고 닫는다
 3. `.claude/be-harness/skills/e2e-test.md` 또는 `.claude/fe-harness/skills/e2e-test.md` 오버라이드
 4. README, Makefile, package scripts
 5. 라우트·명령 정의와 부팅 코드가 여는 연결
@@ -82,13 +85,15 @@ argument-hint: "[앱 이름]"
 | 처리 | 뜻 |
 |------|----|
 | 로컬·일회용 | 로컬에서 띄운 것, 또는 버려도 되는 데이터 |
-| 끔 | env 를 비워서 연결하지 않는다 |
+| 끔 | env 를 비워서 연결하지 않는다. 부팅에서 클라이언트를 만들지만 조작하는 기능이 부르지 않는 연결도 포함한다. env 를 비울 수 없으면 "쓰지 않음" 과 근거를 적는다 |
 | 스텁 | 로컬 가짜 서버로 바꾼다 |
-| 원격 읽기 전용(부팅만) | 부팅에만 쓰고 조작에 쓰지 않는다 |
+| 원격 읽기 전용(부팅만) | 부팅에만 쓰고 조작에 쓰지 않는다. 대화형에서 사용자가 고를 때만 쓴다. 그 주소를 허용 목록에 적는다 |
 
 - 기본 설정이 원격을 가리키면 `띄우기` 절에 오버라이드 env 를 적는다.
 - 처리를 정할 수 없는 연결이 있으면 대화형은 1회 묻는다: 1. 로컬·일회용 2. 끔 3. 스텁 4. 원격 읽기 전용(부팅만) 5. 중단. 1~4 는 그 처리로 Step 4 를 진행한다. 5 는 `BLOCKED:VERIFY_TARGET_UNSAFE` 로 끝낸다.
-- 비대화형은 묻지 않고 `BLOCKED:VERIFY_TARGET_UNSAFE` 로 끝낸다.
+- 비대화형은 묻지 않고 `BLOCKED:VERIFY_TARGET_UNSAFE` 로 끝낸다. 원격 읽기 전용이 필요한 연결도 같다. 프로젝트 문서가 원격 값을 쓰라고 해도 같다.
+- DB 를 쓰면 기동 전에 스키마가 코드와 맞는지 확인한다. 프로젝트가 마이그레이션 기록을 두면 적용된 마이그레이션과 저장소의 마이그레이션 파일을 대조한다.
+- 다르면 마이그레이션을 실행하지 않는다. 정리하고, 적용되지 않은 목록을 적고, `BLOCKED:VERIFY_LAUNCH_FAILED` 로 끝낸다.
 
 ## Step 4: 스킬 작성
 
@@ -106,7 +111,7 @@ argument-hint: "[앱 이름]"
 - `{SKILL_DIR}/features/README.md` 를 쓴다: 색인, 공통 전제, 증거 규칙.
 - 기능 파일을 3~5개 쓴다. 기능은 사용자 관점으로 나눈다.
 - 기능 파일의 필수 H2 는 4개이고 순서가 고정이다: `하위 기능` / `진입점` / `조작` / `주의`.
-- `조작` 은 "동작 → 정확한 명령 → 관찰 결과" 형식이다.
+- `조작` 은 표(동작, 관찰 결과)와 그 아래 코드펜스의 정확한 명령이다. 명령은 결과를 증거 폴더에 쓴다.
 
 ## Step 6: 구조 검사
 
@@ -116,18 +121,18 @@ argument-hint: "[앱 이름]"
 
 ## Step 7: 실행 증명
 
-- 증거 폴더를 정한다: `python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/harness_store.py" resolve --cwd "{ROOT}"`. JSON 의 `base` 와 `project` 를 쓴다. exit 1 이면 원문을 보고하고 `FAIL` 로 끝낸다.
 - 만든 스킬을 처음 보는 에이전트처럼 끝까지 따른다: 띄우기 → 점검 → 기능 1개 조작 → 증거 저장 → 정리.
 - 정리 뒤에 증거 파일이 남아 있는지 확인한다.
-- 실패하면 정리를 먼저 한다. 그 뒤에 스킬을 고치고 처음부터 다시 따른다. 수정은 최대 2회다. 그 뒤에도 실패하면 `FAIL` 이다.
-- 앱을 띄울 수 없으면 정리하고 `BLOCKED:VERIFY_LAUNCH_FAILED` 로 끝낸다.
+- 환경이 원인이면 고치지 않는다. 정리하고 바로 `BLOCKED:VERIFY_LAUNCH_FAILED` 로 끝낸다. 환경 원인: 스키마 불일치, 빠진 의존성, 얻을 수 없는 포트, 빌드되지 않는 base 브랜치.
+- 만든 스킬의 명령이 틀려서 실패하면 정리를 먼저 한다. 그 뒤에 스킬을 고치고 처음부터 다시 따른다. 수정은 최대 2회다. 그 뒤에도 실패하면 `FAIL` 이다.
+- `BLOCKED`·`FAIL` 에서도 막힌 명령과 출력(비밀값은 가림)을 증거 폴더에 저장한다.
 - 결과를 `검증 상태` 줄에 적는다: `검증 상태: 실행 확인 {YYYY-MM-DD} {commit}` 또는 `검증 상태: 초안 ({사유})`.
 - `{CHECK}` 를 1회 더 실행한다.
 
 ## Step 8: 보고
 
 - 아래 출력 형식으로 보고한다.
-- `{ROOT}/.claude/` 가 gitignore 대상이면 "이 worktree 에서만 보인다" 를 적는다 (`git check-ignore -q .claude/skills`).
+- `{ROOT}/.claude/` 가 gitignore 대상이면 "이 worktree 에서만 보인다" 를 적는다 (`git -C "{ROOT}" check-ignore -q .claude/skills`).
 - 커밋하지 않는다. 공유 여부는 사용자가 정한다.
 
 ## 출력 형식
@@ -154,8 +159,8 @@ argument-hint: "[앱 이름]"
 | `FAIL` | 구조 검사나 실행 증명이 수정 2회 뒤에도 실패함, 또는 `resolve` 가 실패함 |
 | `SKIPPED:ALREADY_EXISTS` | 이미 `실행 확인` 상태의 스킬이 있음 |
 | `BLOCKED:VERIFY_NO_SURFACE` | 표면의 근거가 코드에 없음 |
-| `BLOCKED:VERIFY_TARGET_UNSAFE` | 처리를 정할 수 없는 외부 연결이 있음 |
-| `BLOCKED:VERIFY_LAUNCH_FAILED` | 앱을 띄울 수 없음 |
+| `BLOCKED:VERIFY_TARGET_UNSAFE` | 처리를 정할 수 없는 외부 연결이 있음, 또는 허용 목록 밖의 원격 주소에 연결함 |
+| `BLOCKED:VERIFY_LAUNCH_FAILED` | 환경 원인(스키마 불일치 등)으로 앱을 띄울 수 없음 |
 
 ## References
 
