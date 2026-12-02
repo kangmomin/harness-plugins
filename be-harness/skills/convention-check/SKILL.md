@@ -64,6 +64,43 @@ user-invocable: true
 | 적용 컨벤션 목록 | [목록] | 현재 설정 표시 |
 ```
 
+### `--lint-only` (결정적 검사만)
+
+`$ARGUMENTS`에 `--lint-only`가 있으면 아래만 실행하고 종료한다. LLM 검사를 하지 않고 파일을 고치지 않는다. `start-workflow` 품질 루프의 convention 단계가 이 절의 명령과 표를 쓴다.
+
+- 인자: `--lint-only [--scope {scope.json 절대 경로} --start-sha {SHA}]`. `--scope`가 있으면 범위를 다시 수집하지 않는다 (호출자의 소유 파일 목록을 잃지 않는다). 없으면 아래 "공통 변경 범위"로 수집하고 그 `start_sha`를 쓴다.
+- 명령 3개를 빌드·테스트·lint와 다른 Bash 호출 1개로 실행한다 (Bash 도구 timeout 360000ms).
+
+```bash
+python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/convention-check/assets/convention_facts.py" --scope "{SCOPE_JSON}" --checks new-dependency,sql-in-literal; echo "facts_exit=$?"
+python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/convention-check/assets/check_new_comments.py" --scope "{SCOPE_JSON}" --json; echo "comments_exit=$?"
+HARNESS_START_SHA="{START_SHA}" python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/config/assets/profile.py" run --domain be --cwd "{CWD}" --key conventionLintCommand --timeout 300; echo "lint_exit=$?"
+```
+
+| 명령 | 위반 판정 | 실행 실패 |
+|------|----------|----------|
+| `convention_facts.py` | exit 0이고 `findings`가 1건 이상 (위반이 있어도 exit는 0이다) | exit 2 → `BLOCKED:CONVENTION_FACTS`를 진단에 적고 계속한다. 위반 0건으로 바꾸지 않는다 |
+| `check_new_comments.py` | exit 1 | exit 2 → `BLOCKED:COMMENT_CHECK`를 진단에 적고 계속한다 |
+| `profile.py run` | 마지막 줄 JSON `status: FAIL` | `SKIPPED`(명령 없음) = `SKIPPED:PROFILE_EMPTY`. `TIMEOUT` · exit 2 · 128+ · JSON 없음 = 원문을 보고한다 |
+| Bash 호출이 끝나지 못함 | — | "판정 불가(사유)"로 보고한다 |
+
+| finding | 처분 |
+|---------|------|
+| `[SQL_PATTERN]`, `[COMMENT_STYLE]`, `conventionLintCommand` FAIL (로그에 변경 범위 파일이 있을 때) | 수정 대상 — 변경 범위 파일만 |
+| `[NEW_DEPENDENCY]`, `unchecked_manifests`, `skipped_checks` | 보고만 |
+| `conventionLintCommand` FAIL인데 로그에 변경 범위 파일이 없음 | `pre_existing` — 수정 대상이 아니다 |
+
+`conventionLintCommand`는 profile 키다. 프로젝트 profile에 없으면 사용자 전역 profile의 값을 쓴다 (플러그인 루트 `PROFILE.md` "읽기 우선순위"). `run` JSON의 `diagnostics`를 보고에 옮긴다.
+
+```markdown
+## Convention Lint 결과
+
+| # | 파일:라인 | 태그 | 내용 | 처분 |
+|---|----------|------|------|------|
+
+수정 대상: N건 / 보고만: M건 / pre_existing: K건 / 실행 실패: [BLOCKED:{사유} | 판정 불가 | 없음] / 진단: [diagnostics | 없음]
+```
+
 ---
 
 ## 공통 변경 범위

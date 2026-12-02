@@ -37,7 +37,7 @@ BE Phase 8.4는 be-harness `review-evidence.md` 계약을 따른다. 추가 품�
 | `/be-harness:request` (Phase 1) | `overlay/request.md` |
 | `/be-harness:e2e-test` (Phase 8 내부) | `overlay/e2e-test.md` |
 | `/be-harness:e2e-test-loop` (Phase 8.6) | `overlay/e2e-test-loop.md` |
-| `/be-harness:convention-check` (Phase 8.3) | `overlay/convention-check.md` |
+| `/be-harness:convention-check` (단독 실행 · Verify V4) | `overlay/convention-check.md` — 베이스 Phase 8.3은 스크립트 lint만 실행한다 (`--lint-only` 절차, 오버레이 없음). 워크플로우 안에서 Post-Math 산문 컨벤션은 구현 단계와 Phase 8+ 품질 리뷰가 본다 |
 | `/be-harness:default-conventions` | `overlay/default-conventions.md` |
 
 `/be-harness:simplify-loop`, `/be-harness:unit-test` 는 오버레이 없이 베이스 그대로 사용한다.

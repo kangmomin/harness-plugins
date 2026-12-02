@@ -145,8 +145,8 @@ Plan 보강(4.2)·검증 루프(4.3)의 깊이다. §2의 같은 사실로 판�
 | 6.2 구현 | 구현 | 구현 | **구현 + 신규 테스트 1 dispatch** (§4.1) |
 | 7 빌드 | 실행 | 실행 | 실행 |
 | 8 `{QL_MAX}` | 3 | **2** | **2** (이슈가 없으면 1회에 탈출) |
-| 8.2 simplify | 통합 스캐너 (simplify + convention) | `SKIPPED:TIER_LIGHT` — 통합 스캐너를 **convention 전용 프롬프트**로 호출 | `SKIPPED:TIER_QUICK` |
-| 8.3 convention | 실행 | 실행 | `SKIPPED:TIER_QUICK` (스캐너 미호출) |
+| 8.2 simplify | 루프 종료 뒤 1회 스캔 (보고 전용 — 후보를 고치지 않는다) | `SKIPPED:TIER_LIGHT` | `SKIPPED:TIER_QUICK` |
+| 8.3 convention | lint 실행 (Bash — 내장 규칙 스크립트 + `conventionLintCommand`) | 동일 | `SKIPPED:TIER_QUICK` |
 | 8.4 scope | 실행 | 실행 | 실행 + §4.1 대응 확인 |
 | 8.6 E2E | `e2e-test-loop` (full, 최대 5회) | `e2e-test-loop --smoke` (BASE-01 + EC-* 전수, 최대 3회) | `SKIPPED:TIER_QUICK` |
 | 8.7 통합 테스트 | 실행 | 실행 | 실행 |
@@ -226,7 +226,7 @@ TDD SKIP이면 6.2는 구현만 하고 이 절은 적용하지 않는다.
 **효과**
 - 아직 도달하지 않은 단계는 새 티어대로 실행한다.
 - 지난 단계: 승인 후 4.2/4.3은 `미재실행: 4.2`(4.3)으로 기록한다. 6.1은 Phase 6 전(④)이면 실행하고, 그 뒤면 `미재실행: 6.1`로 기록한다.
-- 새 티어 iteration을 최소 1회 보장한다(③은 FAIL로 다음 iteration 보장, ⑥·⑦은 1회 추가). 어떤 경로든 light는 convention·smoke E2E, standard는 simplify·full E2E와 루프 후 Read-back이 최소 1회 실행된다.
+- 새 티어 iteration을 최소 1회 보장한다(③은 FAIL로 다음 iteration 보장, ⑥·⑦은 1회 추가). 어떤 경로든 light는 convention lint·smoke E2E, standard는 full E2E와 루프 후 simplify 스캔·Read-back이 최소 1회 실행된다.
 - 승격 뒤 필요한 E2E의 환경이 없으면 기존 SKIP 코드로 기록한다. 선언 quick은 4.4 승인에서, 미선언은 Pre-flight 선택지에서 이미 동의한 상태다.
 
 **기록**

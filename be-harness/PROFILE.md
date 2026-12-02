@@ -30,6 +30,7 @@ codexMode: mix        # none | mix | max — start-workflow의 Codex 사용 모�
 buildCommand: "go build ./..."
 testCommand:  "go test ./..."
 lintCommand:  "go vet ./..."
+# conventionLintCommand: ""   # 선택 — 품질 루프의 convention 단계가 내장 규칙 스크립트 뒤에 실행하는 규칙 lint. 이 키가 없으면 ~/.claude/be-harness.local.md 의 값을 쓴다 (아래 "읽기 우선순위")
 typeCheckCommand: ""       # 해당 없으면 빈 문자열
 makeTestCommand: ""        # Makefile 기반 테스트 러너가 있으면 지정
 
@@ -120,6 +121,15 @@ testDirs:   ["src/", "tests/", "__tests__/"]
 2. 해당 preset의 기본값
 3. 언어 자동 탐지 (`go.mod` → go, `package.json` → node)
 4. 사용자에게 `init` 실행 안내
+
+`conventionLintCommand` 만 예외다. 프로젝트 profile 에 이 키가 없으면 사용자 전역 파일 `~/.claude/be-harness.local.md` 의 값을 쓴다 (출처 `global`). 프로젝트에 키가 있으면 빈 값이어도 프로젝트 값을 쓴다. 전역 파일의 다른 키는 쓰지 않는다 (`GLOBAL_IGNORED_KEYS` 진단). 전역 파일을 읽지 못하면 `INVALID_GLOBAL_PROFILE` 진단을 내고 값 없이 계속한다. 전역 파일은 사용자가 직접 만든다 (`init`·`config` 는 쓰지 않는다).
+
+```yaml
+# 전역 파일의 프론트매터 안에 이 키 1개만 둔다
+conventionLintCommand: "golangci-lint run --config ~/.config/team/golangci.yml --new-from-rev \"$HARNESS_START_SHA\""
+```
+
+`start-workflow` 는 이 명령을 실행할 때 변경 시작 커밋을 `HARNESS_START_SHA` 환경 변수로 준다. 단독 실행에서는 이 변수가 없을 수 있다.
 
 ## Codex provider 설정 (`codexModels` 슬롯이 `openai` 외 provider를 쓸 때)
 

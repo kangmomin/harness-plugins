@@ -144,8 +144,8 @@ Plan 보강(3.2)·검증 루프(3.3)의 깊이다. §2의 같은 사실로 판�
 | 5.2 구현 | 구현 | 구현 | **구현 + 신규 테스트 1 dispatch** (§4.1) |
 | 6 빌드/타입 | 실행 | 실행 | 실행 |
 | 7 `{QL_MAX}` | 3 | **2** | **2** (이슈가 없으면 1회에 탈출) |
-| 7.2 simplify-loop | 실행 | `SKIPPED:TIER_LIGHT` | `SKIPPED:TIER_QUICK` |
-| 7.3 convention | 실행 | 실행 | `SKIPPED:TIER_QUICK` |
+| 7.2 simplify | 루프 종료 뒤 1회 스캔 (보고 전용 — 후보를 고치지 않는다) | `SKIPPED:TIER_LIGHT` | `SKIPPED:TIER_QUICK` |
+| 7.3 convention | lint 실행 (7.6의 Bash — 내장 규칙 스크립트 + `conventionLintCommand`) | 동일 | `SKIPPED:TIER_QUICK` |
 | 7.4 test-loop | full | `test-loop --smoke` (단위 테스트 무변경, E2E는 `## Related E2E Specs` 범위) | `test-loop --unit-only` (E2E 미실행) |
 | 7.5 scope | 실행 | 실행 | 실행 + §4.1 대응 확인 |
 | 7.6 lint | 실행 | 실행 | `SKIPPED:TIER_QUICK` |
@@ -205,7 +205,7 @@ TDD SKIP이면 5.2는 구현만 하고 이 절은 적용하지 않는다.
 |---|------|--------|------|
 | ① | 3.3 (P light) | SKILL.md 3.3 ② 수렴 규칙상 미수렴으로 light 상한 3회 소진 — Low만 남은 CONCERN은 수렴이라 미발동 (상한 평가 전에 판정 — 승인 전 선언 하향으로 줄어든 상한은 제외, §3) | P·T standard, `{PLAN_MAX}` = 5 복원, 카운터 승계(다음 회차부터). 3.2 재실행 없음 |
 | ② | 5.2 완료 직후, Phase 6 전 | 재판정 C′ > T (집계 규칙: 아래) | 새 티어로 Phase 6·7 |
-| ③ | 7.4 회귀 대조 | test-loop **관측 누적**의 `regression` ≥ 1, 또는 판정 불가(러너 완주 N / `unparsed` 잔존을 오케스트레이터도 분류 못 함) | standard, `{QL_MAX}` = 3 복원. 다음 iteration은 standard 단계 전부(7.2 · 7.3 · 7.6 · 7.4 full). 관측된 regression은 수정됐으면 `modified == true`, 남았으면 FAIL이라 다음 iteration이 보장되며, 복원 상한에서도 미PASS면 `BLOCKED:TEST_NOT_GREEN`. 루프 후 7.7·Phase 8(component + a11y) 실행 |
+| ③ | 7.4 회귀 대조 | test-loop **관측 누적**의 `regression` ≥ 1, 또는 판정 불가(러너 완주 N / `unparsed` 잔존을 오케스트레이터도 분류 못 함) | standard, `{QL_MAX}` = 3 복원. 다음 iteration은 standard 단계 전부(7.6+7.3 · 7.4 full)이고, 루프 뒤에 7.2 스캔을 실행한다. 관측된 regression은 수정됐으면 `modified == true`, 남았으면 FAIL이라 다음 iteration이 보장되며, 복원 상한에서도 미PASS면 `BLOCKED:TEST_NOT_GREEN`. 루프 후 7.7·Phase 8(component + a11y) 실행 |
 | ④ | 4 baseline 수집 | R0에 없던 TDD SKIP, 또는 수집 실패(`regression 판정 불가` 선택) | standard. 자율 실행 전이므로 Phase 4의 남은 baseline(E2E 포함)과 5.1(TDD 활성 시)을 새 티어대로 실행한다 |
 | ⑤ | 3.3 (P light) | `CODEX-UNAVAILABLE` = Claude 패널 실패 (유효 verdict 3개 미달 — `references/codex-mode.md` §6) | T standard 기록 후 기존 규칙대로. Codex 호출 실패의 패널 폴백(§7)은 리뷰 수행으로 간주(승격 아님) |
 | ⑥ | 7.4 test-loop (light) | 최종 상태 `UNRESOLVED`에 E2E 실패 잔존 (`full(smoke 미적용: …)`은 관련 spec 부재일 뿐이므로 기록만) | standard + 현재 iteration 종료 후 standard iteration 최소 1회 추가 (탈출 평가는 그 뒤부터) |
@@ -224,7 +224,7 @@ TDD SKIP이면 5.2는 구현만 하고 이 절은 적용하지 않는다.
 **효과**
 - 아직 도달하지 않은 단계는 새 티어대로 실행한다.
 - 지난 단계: 승인 후 3.2/3.3은 `미재실행: 3.2`(3.3)으로 기록한다. 5.1은 Phase 5 전(④)이면 실행하고, 그 뒤면 `미재실행: 5.1`로 기록한다.
-- 새 티어 iteration을 최소 1회 보장한다(③은 다음 iteration 보장, ⑥·⑦은 1회 추가). 어떤 경로든 light는 convention·lint·smoke E2E·a11y 리뷰, standard는 simplify·full E2E와 루프 후 7.7·component 리뷰가 최소 1회 실행된다.
+- 새 티어 iteration을 최소 1회 보장한다(③은 다음 iteration 보장, ⑥·⑦은 1회 추가). 어떤 경로든 light는 convention lint·lint·smoke E2E·a11y 리뷰, standard는 full E2E와 루프 후 7.2 simplify 스캔·7.7·component 리뷰가 최소 1회 실행된다.
 - **quick 출신 승격 후 E2E**: quick은 E2E baseline이 없다(Phase 4 `SKIPPED:TIER_QUICK`). 승격 뒤 7.4의 E2E 실패는 이번 변경이 원인으로 확인된 것만 수정하고, 나머지는 `unparsed(E2E baseline 없음)`로 보고해 ⑥·Phase 11 결정 항목으로 넘긴다. 사후 실행 결과를 baseline으로 쓰지 않는다.
 - 승격 뒤 필요한 E2E의 환경이 없으면 test-loop의 기존 SKIP 코드(`SKIPPED:DISABLED`·`SKIPPED:NO_E2E_RUNNER` 등)로 기록한다.
 

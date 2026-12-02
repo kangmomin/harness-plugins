@@ -17,7 +17,7 @@
 | mm.request | Phase 1 request가 필요할 때 | 계층/Spec 규칙 델타 |
 | mm.e2e-flow | Phase 1 Spec 정리 직후 | **request 호출을 생략해도** E2E 메인 플로우를 1회 수집. 이전 사용자 답은 재질문하지 않고 원문 보존 |
 | mm.plan-review | Phase 4.4 | Codex 사용 시 실패 폴백 기록, 리뷰 상한 승계 |
-| mm.conventions | Phase 6/7 BE | 구현·검사에 Post-Math 컨벤션 적용 |
+| mm.conventions | Phase 6/7 BE | 구현에 Post-Math 컨벤션 적용. Phase 7의 convention lint는 스크립트만 실행하므로 산문 컨벤션 검사는 `mm.quality-review`가 본다 |
 | mm.e2e | Phase 7 BE E2E | Post-Math 시드/정리·gRPC 확장, DB 작업 전 db-safety 조건도 충족 |
 | mm.quality-review | Phase 7 BE 루프 직후 | standard 리뷰 상한 4회; advisor 결과만 반환 |
 | mm.doc-sync | Phase 7 BE 문서 동기화 | API 변경이면 Apidog로 **치환**. `apiDocsPath` 존재 조건을 사용하지 않음. 생성/수정/삭제 분기는 doc-sync 역할 파일을 따름 |

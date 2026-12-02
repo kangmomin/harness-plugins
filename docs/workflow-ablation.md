@@ -54,7 +54,7 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 |---|---|---|
 | Phase 4.2 다관점 Plan 보강 | `.claude/be-harness/skills/start-workflow.md` 의 `## Skip 지시`. 리뷰어가 Claude 패널(`REVIEW` 의 `plan` 이 `claude`)이고 Plan 깊이가 standard 또는 light 이면 기본값이 생략(`SKIPPED:PLAN_PANEL`)이다. 이때 켜려면 같은 파일에 4.2 리뷰 규칙을 1줄 적는다 | 표 1 — `{mode}:pre` 칸의 보강 에이전트 행 |
 | Phase 4.3 Plan Verification Loop | 같은 파일의 `## Skip 지시` | 표 1 — `{mode}:pre` 칸의 리뷰 에이전트 행 |
-| Phase 8.2 Simplify | `.claude/harness.config.json` 의 `steps.simplifyLoop: false` | 8.3 과 같은 에이전트다. 스캐너 행을 켠 실행의 같은 행과 비교한다 |
+| Phase 8.2 Simplify 스캔 (루프 뒤 1회, 보고만) | `.claude/harness.config.json` 의 `steps.simplifyLoop: false` | 표 1 — simplify 스캐너 에이전트 행 |
 | Phase 8.8 Spec 정합 Read-back | 같은 파일의 `## Skip 지시` | 표 1 — Read-back 에이전트 행 |
 
 오버라이드 예문 (`.claude/be-harness/skills/start-workflow.md`):
@@ -63,6 +63,13 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 ## Skip 지시
 - Phase 4.2 (다관점 Plan 보강)를 건너뛴다. 이유: Phase 비용·가치 측정.
 ```
+
+예전 동작으로 되돌려서 비교하는 방법 (2026-12-02 변경의 on/off). 같은 오버라이드 파일에 규칙을 1줄 적는다:
+
+| 예전 동작 | 오버라이드 규칙 | 비용을 보는 곳 |
+|---|---|---|
+| 매 iteration 에 simplify 후보를 찾고 8.5 가 고친다 | `- Phase 8.2 를 Batch A 에서 매 iteration 실행하고 후보를 8.5 로 넘긴다. 이유: 측정.` | 표 1 — 스캐너 행과 8.5 수정 에이전트 행, 루프 회차 |
+| 에이전트가 `/be-harness:convention-check`(기본 모드)를 실행하고 8.5 가 위반을 고친다 | `- Phase 8.3 을 general-purpose 에이전트의 /be-harness:convention-check 실행으로 바꾸고 위반을 8.5 로 넘긴다. 이유: 측정.` | 표 1 — convention 에이전트 행과 8.5 수정 에이전트 행 |
 
 끄지 않고 2절의 표로 직접 보는 것 (quick 티어에서도 실행된다):
 
@@ -90,6 +97,7 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 - 규칙 파일이나 다른 스킬에서는 이 스킬을 부를 수 없다 (`disable-model-invocation: true`).
 - 실행마다 lite 본문이 로드됐는지 확인한다: 표 3의 `common/skills/lite-workflow/SKILL.md` `body` 행.
 - 비대화형에서 과제가 중단 조건(인증 등)에 해당하면 `BLOCKED:LITE_FORBIDDEN` 으로 끝난다. 그 과제는 lite 조건에서 뺀다.
+- `/common:fix-workflow` 도 같은 방법으로 넣는다. 과제는 버그 수정으로 한다. 재현되지 않으면 `BLOCKED:NOT_REPRODUCED` 로 끝나고, 그 실행은 조건에서 뺀다.
 
 ## 7. 기록
 

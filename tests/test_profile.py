@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "be-harness/skills/config/assets/profile.py"
@@ -16,8 +17,79 @@ spec.loader.exec_module(profile)
 
 
 class ProfileTests(unittest.TestCase):
+    def setUp(self):
+        # Why: resolve()가 개발자의 실제 ~/.claude 전역 profile을 읽지 않게 한다.
+        self.home = tempfile.TemporaryDirectory()
+        self.addCleanup(self.home.cleanup)
+        patcher = mock.patch.object(profile.Path, "home", return_value=Path(self.home.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def edit(self, raw, changes, domain="be"):
         return profile.Document(raw).edit(changes, domain)
+
+    def global_profile(self, text, domain="be"):
+        path = Path(self.home.name) / ".claude" / (domain + "-harness.local.md")
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def test_convention_lint_falls_back_to_global_profile_only_when_project_lacks_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".claude").mkdir()
+            project = root / ".claude/be-harness.local.md"
+            project.write_text('---\npreset: go\n---\n')
+            self.assertNotIn("conventionLintCommand", profile.resolve(root, "be")["values"])
+            self.global_profile('---\nconventionLintCommand: "team-lint"\nbuildCommand: "leak"\n---\n')
+            result = profile.resolve(root, "be")
+            self.assertEqual({"value": "team-lint", "source": "global"}, result["commands"]["conventionLintCommand"])
+            self.assertEqual("go build ./...", result["values"]["buildCommand"])
+            self.assertIn("GLOBAL_IGNORED_KEYS: buildCommand", result["diagnostics"])
+            with tempfile.TemporaryDirectory() as other:
+                (Path(other) / ".claude").mkdir()
+                (Path(other) / ".claude/be-harness.local.md").write_text('---\nconventionLintCommand: "other-lint"\n---\n')
+                self.assertEqual("other-lint", profile.resolve(root, "be", home=other)["values"]["conventionLintCommand"])
+            project.write_text('---\npreset: go\nconventionLintCommand: ""\n---\n')
+            result = profile.resolve(root, "be")
+            self.assertEqual({"value": "", "source": "profile"}, result["commands"]["conventionLintCommand"])
+            self.assertEqual([], [d for d in result["diagnostics"] if d.startswith("GLOBAL")])
+            project.unlink()
+            self.assertEqual("global", profile.resolve(root, "be")["sources"]["conventionLintCommand"])
+
+    def test_invalid_or_unreadable_global_profile_becomes_a_diagnostic(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "go.mod").write_text("module fixture\n")
+            for text in ('no frontmatter\n', '---\nconventionLintCommand: [1, 2]\n---\n'):
+                self.global_profile(text)
+                result = profile.resolve(root, "be")
+                self.assertNotIn("conventionLintCommand", result["values"])
+                self.assertTrue(any(d.startswith("INVALID_GLOBAL_PROFILE: ") for d in result["diagnostics"]), result["diagnostics"])
+                self.assertEqual("go test ./...", result["commands"]["testCommand"]["value"])
+            with mock.patch.object(profile.Path, "home", side_effect=RuntimeError("no home")):
+                result = profile.resolve(root, "be")
+            self.assertIn("INVALID_GLOBAL_PROFILE: no home", result["diagnostics"])
+            self.assertEqual([], [d for d in profile.resolve(root, "fe", home=root / "absent")["diagnostics"] if "GLOBAL" in d])
+
+    def test_run_convention_lint_reports_status_env_and_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as home:
+            root = Path(directory)
+            (root / "go.mod").write_text("module fixture\n")
+            argv = [sys.executable, '-B', str(SCRIPT), 'run', '--domain', 'be', '--cwd', directory, '--key', 'conventionLintCommand']
+            env = dict(os.environ, HOME=home, HARNESS_START_SHA="abc123")
+            skipped = subprocess.run(argv, capture_output=True, text=True, env=env)
+            self.assertEqual(0, skipped.returncode, skipped.stderr)
+            self.assertEqual("SKIPPED", json.loads(skipped.stdout)["status"])
+            (Path(home) / ".claude").mkdir()
+            (Path(home) / ".claude/be-harness.local.md").write_text(
+                '---\nconventionLintCommand: "printf %s \\"$HARNESS_START_SHA\\" > sha; exit 3"\nserverUrl: "x"\n---\n')
+            failed = subprocess.run(argv, capture_output=True, text=True, env=env)
+            self.assertEqual(1, failed.returncode, failed.stderr)
+            result = json.loads(failed.stdout.splitlines()[-1])
+            self.assertEqual(("FAIL", "global", 3), (result["status"], result["source"], result["exit_code"]))
+            self.assertIn("GLOBAL_IGNORED_KEYS: serverUrl", result["diagnostics"])
+            self.assertEqual("abc123", (root / "sha").read_text())
 
     def test_mixed_eol_quotes_comments_body_and_multiple_edits(self):
         before = (b"--- \r\npreset: go # language\n# neutral\r\n"

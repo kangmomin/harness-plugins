@@ -46,7 +46,7 @@
 |------|------|
 | be/fe의 `request` (Phase 1) | **Skill tool**로 `/be-harness:request`, `/fe-harness:request` 순차 호출 (대화형이므로 병렬 불가) |
 | be/fe의 `workflow-implementer` (Phase 6) | **Agent tool**로 `subagent_type: be-harness:workflow-implementer` / `fe-harness:workflow-implementer` 병렬 호출 |
-| be/fe의 품질 스킬 (Phase 7) | **Agent tool**(general-purpose)을 만들고 그 안에서 Skill tool로 해당 스킬 호출 |
+| be/fe의 품질 스킬 (Phase 7) | **Agent tool**(general-purpose)을 만들고 그 안에서 Skill tool로 해당 스킬 호출. 예외: `convention-check --lint-only`는 오케스트레이터가 Skill tool로 직접 호출한다 (에이전트를 만들지 않는다) |
 | 리뷰어 (Phase 3, 8) | **Agent tool**로 읽기 전용 호출 |
 
 **특화 하네스 오버레이**: `fullstack-overlays.md`와 `assets/fullstack_overlays.json`을 먼저 Read해 hook별 실제 파일·실행 point·조건·capability·owner를 확정한다. 해당 point 직전에 자료를 도메인 owner에게 전달하고 결과를 기록한다. 요약 문장만 넘기거나 단일 도메인 Phase 번호로 실행하지 않는다.
@@ -249,12 +249,15 @@ TDD 활성 시 **테스트 파일 수정 금지**와 `[TestConflict]` 보고 규
 
 Phase 7 시작 전 `{STATE_FILE}`의 상태를 갱신한다. 각 도메인 루프의 서브 에이전트는 도메인별 실패 심각도에 맞는 model/effort를 Agent 도구 인자로 전달한다.
 
-- **백엔드 루프**: ① build + `{lintCommand}` + `{testCommand}` (BE `quality-loop.md` Phase 8.1 — lint 실패는 범위 안 파일만 수정) ② `/be-harness:simplify-loop` ③ `/be-harness:convention-check` ④ `/be-harness:e2e-test-loop` ⑤ API 계약 변경 + `apiDocsPath` 존재 시 문서 동기화
-- **프론트엔드 루프**: ① build + type-check ② `/fe-harness:simplify-loop` ③ `/fe-harness:convention-check` ④ `/fe-harness:test-loop` ⑤ lint — FE `agent-prompts.md` Phase 7.6 절차 (Bash 직접 실행, 실패 시에만 수정 위임)
+- **백엔드 루프**: ① build + `{lintCommand}` + `{testCommand}` (BE `quality-loop.md` Phase 8.1 — lint 실패는 범위 안 파일만 수정) ② simplify 스캔 — 루프 안에서 실행하지 않는다 (아래 "루프 뒤 simplify 스캔") ③ convention lint — `/be-harness:convention-check --lint-only` (아래) ④ `/be-harness:e2e-test-loop` ⑤ API 계약 변경 + `apiDocsPath` 존재 시 문서 동기화
+- **프론트엔드 루프**: ① build + type-check ② simplify 스캔 — 루프 안에서 실행하지 않는다 ③ convention lint — `/fe-harness:convention-check --lint-only` (아래) ④ `/fe-harness:test-loop` ⑤ lint — FE `agent-prompts.md` Phase 7.6 절차의 lint 부분만 (Bash 직접 실행, 실패 시에만 수정 위임. 7.6 안의 "Convention lint (7.3)" 블록은 실행하지 않는다 — ③이 실행한다)
 
-`STEPS` off(`review-config.md` §5): `simplify=off` → 양쪽 ② = `SKIPPED:CONFIG` · `e2e=off` → BE ④ = `SKIPPED:CONFIG`, FE ④ = `test-loop --unit-only` · `ocr=off` → 아래 OCR 수집 생략.
+**③ convention lint (에이전트 아님)**: ③ 직전에 common 오케스트레이터가 writer 종료 후 자기 collector로 최신 scope를 수집한다 (`--ocr` 없음, `--out`으로 저장 — 그 scope.json의 절대 경로가 `{SCOPE_FILE}`이다). 그 다음 오케스트레이터가 Skill tool로 도메인 스킬을 `--lint-only --scope {SCOPE_FILE} --start-sha {START_SHA}` 인자와 함께 직접 부른다. LLM은 컨벤션을 판정하지 않는다. 반환된 수정 대상 finding을 그 도메인의 소유 경로로 거른 뒤 domain owner 수정에 넘기고, 그 도메인의 수정으로만 센다. 보고만·`pre_existing` 항목은 수정으로 세지 않는다.
+**루프 뒤 simplify 스캔 (② — 1회, 보고 전용)**: 두 도메인 루프가 끝난 뒤 도메인마다 1회 `/be-harness:simplify-loop --dry-run`, `/fe-harness:simplify-loop --dry-run`을 실행한다. 후보는 고치지 않고 Workflow Report에만 남긴다. 탈출 조건의 "수정 0건"에 넣지 않는다.
+
+`STEPS` off(`review-config.md` §5): `simplify=off` → 양쪽 ②(루프 뒤 스캔) = `SKIPPED:CONFIG` · `e2e=off` → BE ④ = `SKIPPED:CONFIG`, FE ④ = `test-loop --unit-only` · `ocr=off` → 아래 OCR 수집 생략.
 품질 루프도 공유 index를 사용하므로 BE → FE 순차 실행한다. 빌드/타입 체크는 명령별 exit code를 판정하며 로그 tail 사용 시 Bash `pipefail`을 적용한다.
-MUST: [ocr-review.md](ocr-review.md)를 읽고 실제 Simplify·Convention 호출 직전에 common 오케스트레이터가 writer 종료 후 자기 collector로 최신 scope를 `--ocr` 수집한다. 각 도메인 러너에는 해당 소유 파일·역할의 검증된 groups와 status/uncovered_paths/진단을 전달하고, 러너는 실제 중첩 스킬의 스캔 입력에 인계한다. 수정이 발생하면 다음 리뷰 전에 새 artifact를 수집한다. 적용 group_id·파일·역할 및 미적용 이유를 기존 Phase 근거에 반환·보존한다. 기존 순서·수정 권한·상한은 그대로이며 OCR 실패는 기존 리뷰로 fallback한다.
+MUST: [ocr-review.md](ocr-review.md)를 읽고 루프 뒤 Simplify 스캔 직전에 common 오케스트레이터가 writer 종료 후 자기 collector로 최신 scope를 `--ocr` 수집한다. 각 도메인 러너에는 해당 소유 파일·역할의 검증된 groups와 status/uncovered_paths/진단을 전달하고, 러너는 실제 중첩 스킬의 스캔 입력에 인계한다. 수정이 발생하면 다음 리뷰 전에 새 artifact를 수집한다. 적용 group_id·파일·역할 및 미적용 이유를 기존 Phase 근거에 반환·보존한다. 기존 순서·수정 권한·상한은 그대로이며 OCR 실패는 기존 리뷰로 fallback한다.
 각 도메인의 테스트 실패는 해당 도메인 `## Test Baseline`과 대조해 `regression` / `pre_existing` / `new_red` / `flaky`로 분류한다 (`fullstack-tdd.md`의 "Phase 7: 도메인별 회귀 대조").
 **공용 계약 테스트의 실패는 도메인 루프가 고치지 않는다** — 오케스트레이터가 원인 도메인을 판정해 배정하고, 계약 자체가 문제면 Phase 2로 복귀한다.
 

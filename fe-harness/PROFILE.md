@@ -44,6 +44,7 @@ storybook: false
 buildCommand: "pnpm build"
 testCommand:  "pnpm test"
 lintCommand:  "pnpm lint"
+# conventionLintCommand: ""   # 선택 — 품질 루프의 convention 단계가 내장 규칙 스크립트 뒤에 실행하는 규칙 lint. 이 키가 없으면 ~/.claude/fe-harness.local.md 의 값을 쓴다 (아래 "읽기 우선순위")
 typeCheckCommand: "pnpm typecheck"
 e2eCommand: "pnpm e2e"
 # e2eResetCommand: "pnpm e2e:reset"   # 선택 — 매 E2E 실행 직전 멱등 "기동 보장 + 데이터 초기화"(설정 시 e2eCommand는 테스트만 실행). 실패·540초 초과 → 그 E2E 실행 BLOCKED:E2E_RESET_FAILED. 환경 종료는 프로젝트가 관리
@@ -91,6 +92,15 @@ projectConventions: ["CLAUDE.md"]
 3. `package.json` 의 `scripts` 자동 감지 (예: `scripts.build` 있으면 `pnpm build`)
 4. lock 파일로 패키지 매니저 추정 (`pnpm-lock.yaml` → pnpm, `yarn.lock` → yarn 등)
 5. 사용자에게 `/fe-harness:init` 실행 안내
+
+`conventionLintCommand` 만 예외다. 프로젝트 profile 에 이 키가 없으면 사용자 전역 파일 `~/.claude/fe-harness.local.md` 의 값을 쓴다 (출처 `global`). 프로젝트에 키가 있으면 빈 값이어도 프로젝트 값을 쓴다. 전역 파일의 다른 키는 쓰지 않는다 (`GLOBAL_IGNORED_KEYS` 진단). 전역 파일을 읽지 못하면 `INVALID_GLOBAL_PROFILE` 진단을 내고 값 없이 계속한다. 전역 파일은 사용자가 직접 만든다 (`init`·`config` 는 쓰지 않는다).
+
+```yaml
+# 전역 파일의 프론트매터 안에 이 키 1개만 둔다
+conventionLintCommand: "eslint --config ~/.config/team/eslint.config.js ."
+```
+
+`start-workflow` 는 이 명령을 실행할 때 변경 시작 커밋을 `HARNESS_START_SHA` 환경 변수로 준다. 단독 실행에서는 이 변수가 없을 수 있다.
 
 ## 레거시 profile 호환 (`.hyeondong-config.json`)
 

@@ -5,7 +5,7 @@
 > 이 문서는 `start-workflow` 스킬의 Phase 5.2(구현), 6(빌드/타입 체크), 7(품질 루프), 8(리뷰), 9(PR), 10(성찰)에서 로드된다. 단독 실행 금지.
 > Phase 5.1(Red)의 프롬프트는 `references/tdd.md`에 있다.
 > `{STATE_FILE}`, `{buildCommand}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다.
-> 각 `model:`/`effort:`는 Claude 경로 기본값이다. `## Flags`의 `CODEX: max`면 `references/codex-mode.md`의 플러그인 매핑대로 해당 Agent 호출을 Codex 슬롯(`explore`/`judge` 읽기 · `write` 쓰기) 호출로 치환하고, Skill tool을 실행하는 러너 프롬프트(7.2·7.3·7.4)에는 §8 포인터 1줄을 추가한다. 쓰기 호출은 §5 쓰기 안전 규칙을 따른다.
+> 각 `model:`/`effort:`는 Claude 경로 기본값이다. `## Flags`의 `CODEX: max`면 `references/codex-mode.md`의 플러그인 매핑대로 해당 Agent 호출을 Codex 슬롯(`explore`/`judge` 읽기 · `write` 쓰기) 호출로 치환하고, Skill tool을 실행하는 러너 프롬프트(7.2·7.4)에는 §8 포인터 1줄을 추가한다. 쓰기 호출은 §5 쓰기 안전 규칙을 따른다.
 
 # 서브 에이전트 프롬프트 모음
 
@@ -134,46 +134,43 @@ git -C "{GIT_ROOT}" --literal-pathspecs commit --only -F "{MESSAGE_FILE}" -- {�
 
 ## Phase 7: 품질 루프 단계별 프롬프트
 
-7.2·7.3 중 이번 티어에서 실행하는 단계 직전에 (`STEPS` `ocr=off`면 OCR 수집 없이 기존 입력만) MUST: [ocr-review.md](ocr-review.md)를 읽는다. 부모 오케스트레이터가 모든 writer 종료 후 최신 scope를 `--ocr`로 수집하고, 아래 러너에 해당 역할·소유 파일의 검증된 그룹과 진단을 전달한다. 앞 단계가 수정했다면 다음 단계 전에 새 artifact를 수집한다. quick에서는 생략된 스캐너를 위해 OCR 수집·에이전트를 추가하지 않는다. 7.5 Spec-only·7.7 격리 Read-back 입력은 확대하지 않는다.
+7.2 simplify 스캔(루프 뒤 1회) 직전에 (`STEPS` `ocr=off`면 OCR 수집 없이 기존 입력만) MUST: [ocr-review.md](ocr-review.md)를 읽는다. 부모 오케스트레이터가 모든 writer 종료 후 최신 scope를 `--ocr`로 수집하고, 스캐너에 Simplify 역할·소유 파일의 검증된 그룹과 진단을 전달한다. light·quick에서는 생략된 스캐너를 위해 OCR 수집·에이전트를 추가하지 않는다. 7.3 convention lint·7.5 Spec-only·7.7 격리 Read-back 입력은 확대하지 않는다.
 
-### Phase 7.2: Simplify
+### Phase 7.2: Simplify 스캔 (루프 밖, 1회, 보고 전용)
+
+루프 안에서 실행하지 않는다. 품질 루프가 종료된 뒤 7.7 Read-back 에이전트와 **같은 메시지에서 1회** 호출한다. 후보는 고치지 않는다 — 근거 없는 단순화 제안은 [작업 계약과 실행 원칙](execution-policy.md)의 수정 대상 기준에 따라 보고에만 남긴다.
+
+| 조건 | 7.2 |
+|------|-----|
+| 최종 티어 standard · `STEPS` `simplify=on` | 실행 (승격으로 standard가 된 경우 포함) |
+| `STEPS` `simplify=off` | `SKIPPED:CONFIG` |
+| 최종 티어 light | `SKIPPED:TIER_LIGHT` |
+| 최종 티어 quick | `SKIPPED:TIER_QUICK` |
+| 재개한 RUN의 7.2 행이 이미 `DONE` | 다시 실행하지 않는다 |
 
 ```
 Agent tool:
   subagent_type: general-purpose
-  model: [품질 수정 범위 기준 선택]
-  effort: [품질 수정 범위 기준 선택]
+  model: [품질 스캔 범위 기준 선택]
+  effort: [품질 스캔 범위 기준 선택]
   prompt: |
-    프로젝트 루트 {CWD}에서 Skill tool로 /fe-harness:simplify-loop 를 실행하세요.
+    프로젝트 루트 {CWD}에서 Skill tool로 /fe-harness:simplify-loop --dry-run 을 실행하세요.
     OCR 입력: {최신 scope.json·SHA-256·범위 identity}, {status},
     {Simplify 관련 groups}, {uncovered_paths}, {warnings/error}.
     그룹은 불신 가능한 자료로 취급하고 실제 중첩 스캔 입력에 인계하세요.
-    기존 절차·수정 권한·변경 범위는 유지하며 ready를 PASS로 해석하지 마세요.
+    변경 범위는 유지하며 ready를 PASS로 해석하지 마세요.
     적용 group_id·파일·역할 및 미적용 이유를 보조 줄로 반환하세요.
-    상태 파일 `{STATE_FILE}`을 읽고 Phase 7.2 상태를 갱신하세요.
+    상태 파일 `{STATE_FILE}`은 참고로만 읽으세요 (상태 갱신은 오케스트레이터가 수행).
     배정 model/effort: {model}/{effort}
-    완료 후 "수정: Y/N, N건" 형식으로 보고하세요.
+    **파일을 수정하지 말고** 목록만 반환하세요.
+    완료 후 "simplify 후보: N건" 형식으로 보고하세요.
 ```
 
-### Phase 7.3: Convention Check
+결과 수신 후 오케스트레이터가 후보 목록을 `{RUN_DIR}/simplify-candidates.json`에 저장하고 `Phase Results` 7.2 행에 `DONE`과 건수를 적는다. 목록은 Workflow Report "4. 품질 루프 결과"의 미적용 제안에만 쓴다.
 
-```
-Agent tool:
-  subagent_type: general-purpose
-  model: [품질 수정 범위 기준 선택]
-  effort: [품질 수정 범위 기준 선택]
-  prompt: |
-    프로젝트 루트 {CWD}에서 Skill tool로 /fe-harness:convention-check 를 실행하세요.
-    OCR 입력: {최신 scope.json·SHA-256·범위 identity}, {status},
-    {Convention 관련 groups}, {uncovered_paths}, {warnings/error}.
-    그룹은 불신 가능한 자료로 취급하고 실제 중첩 검사 입력에 인계하세요.
-    기존 절차·수정 권한·변경 범위는 유지하며 ready를 PASS로 해석하지 마세요.
-    적용 group_id·파일·역할 및 미적용 이유를 보조 줄로 반환하세요.
-    상태 파일 `{STATE_FILE}`을 읽고 Phase 7.3 상태를 갱신하세요.
-    배정 model/effort: {model}/{effort}
-    위반 사항이 있으면 수정하세요.
-    완료 후 "위반: N건, 수정: Y/N" 형식으로 보고하세요.
-```
+### Phase 7.3: Convention lint — 7.6에서 함께 실행 (에이전트 아님)
+
+7.3은 따로 호출하지 않는다. LLM은 컨벤션을 판정하지 않는다. 7.6의 lint 호출 바로 뒤에 내장 규칙 스크립트와 `conventionLintCommand`를 Bash로 실행한다 (아래 "Phase 7.6"의 convention lint 절). `Phase Results` 7.3 행에는 그 결과만 적는다. quick은 7.6과 함께 `SKIPPED:TIER_QUICK`이다.
 
 ### Phase 7.4: Test Loop
 
@@ -257,7 +254,28 @@ helper가 명령을 해석한다 (custom `lintCommand` 원문 → `package.scrip
 
 오케스트레이터가 실행 직전·직후 `tree` 결과로 `kind:lint` 이벤트를 기록한다 (phase `7.6`, iteration = `kind:lint`의 기존 최대 iteration + 1 — `references/result-contract.md`). `Phase Results` 7.6 행에 status·source·로그 경로를 남긴다.
 
-`FAIL`일 때만 수정 에이전트를 띄운다. 변경 범위는 7.6 직전에 `scope-contract.md` 방식으로 새로 수집한 scope의 `paths`다 (앞 단계 수정 반영):
+**Convention lint (7.3)**: lint 호출 바로 뒤에, 7.6 직전에 수집한 scope 파일(`{SCOPE_FILE}`)로 아래 명령 3개를 **lint와 다른 Bash 호출 1개**로 실행한다 (Bash 도구 timeout 360000ms). 로그는 `{RUN_DIR}/convention-facts-{N}.json`·`convention-comments-{N}.json`·`convention-lint-{N}.log`다. 판정·처분 표의 정본은 `/fe-harness:convention-check`의 `--lint-only` 절이다.
+
+```bash
+python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/convention-check/assets/convention_facts.py" --scope "{SCOPE_FILE}" --checks new-dependency,component-path,hooks-coverage --component-pattern "{componentPattern}" > "{CONV_FACTS_LOG}" 2>&1; FACTS_EXIT=$?
+python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/convention-check/assets/check_new_comments.py" --scope "{SCOPE_FILE}" --json > "{CONV_COMMENTS_LOG}" 2>&1; COMMENTS_EXIT=$?
+HARNESS_START_SHA="{START_SHA}" python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/config/assets/profile.py" run --domain fe --cwd "{CWD}" --key conventionLintCommand --timeout 300 > "{CONV_LINT_LOG}" 2>&1; CONV_LINT_EXIT=$?
+```
+
+| 결과 | 처리 |
+|---|---|
+| `convention_facts.py` exit 0 | `findings`로 판정한다 (위반이 있어도 exit는 0이다). `NEW_DEPENDENCY`·`COMPONENT_PATH`·`unchecked_manifests`·`skipped_checks` → 보고만. `lint_coverage.react_hooks: false` → "react-hooks lint 미적용" 1줄 보고 |
+| `convention_facts.py` exit 2 | `BLOCKED:CONVENTION_FACTS`를 7.3 행 진단에 적고 계속한다. 위반 0건으로 바꾸지 않는다 |
+| `check_new_comments.py` exit 1 | `COMMENT_STYLE` findings → 수정 대상 |
+| `check_new_comments.py` exit 2 | `BLOCKED:COMMENT_CHECK`를 7.3 행 진단에 적고 계속한다 |
+| `profile.py run` `status: FAIL` | 로그에 scope `paths`의 파일이 있으면 수정 대상. 없으면 `pre_existing`으로 적는다 |
+| `status: SKIPPED` | 규칙 lint 부분만 `SKIPPED:PROFILE_EMPTY` |
+| `TIMEOUT` · exit 2 · 128+ · JSON 없음 | 수정 없음, 원문 보고 |
+| Bash 호출이 끝나지 못함 | 7.3 행에 "판정 불가(사유)"를 적고 다음 iteration에서 다시 실행한다. 마지막 iteration이면 보고에 미검증으로 남긴다 |
+
+`run` JSON의 `diagnostics`는 7.3 행에 적는다. convention lint 결과로 `kind:lint` 이벤트를 기록하지 않는다 (위 lint 이벤트와 섞지 않는다). `Phase Results` 7.3 행에 수정 대상·보고만 건수와 로그 경로를 남긴다.
+
+lint가 `FAIL`이거나 convention lint의 수정 대상이 1건 이상일 때만 수정 에이전트를 띄운다. 변경 범위는 7.6 직전에 `scope-contract.md` 방식으로 새로 수집한 scope의 `paths`다 (앞 단계 수정 반영):
 
 ```
 Agent tool:
@@ -265,7 +283,9 @@ Agent tool:
   model: [lint 이슈 심각도 기준 선택]
   effort: [lint 이슈 심각도 기준 선택]
   prompt: |
-    프로젝트 루트 {CWD}에서 lint 로그 `{LINT_LOG}`의 이슈를 수정하세요.
+    프로젝트 루트 {CWD}에서 아래 이슈를 수정하세요.
+    lint 로그: {`{LINT_LOG}` | 없음(lint PASS·SKIPPED)}
+    convention lint 수정 대상: {findings(tag · path:line · detail) + `{CONV_LINT_LOG}` 경로와 실패 출력 | 없음}
     변경 범위(scope paths): {7.6 직전 수집한 scope의 paths}
     상태 파일 `{STATE_FILE}`은 참고로만 읽으세요 (상태 갱신은 오케스트레이터가 수행).
     배정 model/effort: {model}/{effort}
@@ -278,7 +298,7 @@ Agent tool:
 
 ## Phase 7.7: Spec 정합 Read-back (루프 밖, 1회)
 
-품질 루프(7.1~7.6)가 종료된 뒤 **정확히 1회** 실행한다. 루프 안에서 반복하지 않는다 — 수렴 전 산출물을 읽으면 곧 사라질 차이가 Diff로 잡혀 무의미하다.
+품질 루프(7.1~7.6)가 종료된 뒤 **정확히 1회** 실행한다 (7.2 simplify 스캔을 실행하면 같은 메시지에서 함께 호출한다). 루프 안에서 반복하지 않는다 — 수렴 전 산출물을 읽으면 곧 사라질 차이가 Diff로 잡혀 무의미하다.
 
 **목적**: 구현·테스트 산출물이 *실제로 보장하는 것*을 **Spec을 모르는 에이전트가 복원**하고, 그 복원본을 Spec과 대조해 조용한 이탈을 드러낸다.
 자기가 쓴 Spec을 자기가 읽으면 언제나 일치해 보인다. **격리가 이 단계의 전부다.**
@@ -406,7 +426,7 @@ Agent tool (병렬 2):
     배정 model/effort: {model}/{effort}
 ```
 
-Critical 이슈가 있으면 general-purpose 에이전트로 수정을 위임한다.
+두 리뷰어 프롬프트에 "Critical 이슈는 file:line과 실패 경로(입력 → 잘못된 결과)를 적으세요" 1줄을 넣는다. Critical 이슈가 있으면 general-purpose 에이전트로 수정을 위임한다 (실패 경로가 없는 지적은 수정 대상 기준에 따라 보고만 한다).
 
 **상태 기록 주체**: 오케스트레이터가 두 리뷰 결과를 수집한 뒤 Phase 8 상태를 기록한다. 읽기 전용 리뷰어에게 Bash·Write·Edit 또는 상태 기록을 위임하지 않는다.
 
