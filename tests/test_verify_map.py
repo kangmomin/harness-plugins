@@ -170,6 +170,19 @@ class VerifyMapTests(unittest.TestCase):
         self.edit('features/list-items.md', '- GET /items', '- {{FILL:진입점}}')
         self.assert_rule(6, 'features/list-items.md')
 
+    def test_rule7_verified_status_needs_a_proven_feature(self):
+        self.edit('SKILL.md', '검증 상태: 초안 (실행 전)', '검증 상태: 실행 확인 2026-12-02 4ca220e')
+        for name in ('list-items.md', 'item detail.md'):
+            self.edit('features/' + name, '- 없음', '- 실행하지 않음')
+        self.assert_rule(7, 'features')
+
+    def test_rule7_one_proven_feature_passes(self):
+        self.edit('SKILL.md', '검증 상태: 초안 (실행 전)', '검증 상태: 실행 확인 2026-12-02 4ca220e')
+        self.edit('features/list-items.md', '- 없음', '- 실행하지 않음')
+        self.edit('features/item detail.md', '- 없음', '```text\n- 실행하지 않음\n```')
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
     def test_missing_directory_is_input_error(self):
         code, out = self.run_check(Path(self.temp.name) / 'nope')
         self.assertEqual((code, out), (2, ''))
