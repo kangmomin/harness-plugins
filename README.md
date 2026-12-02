@@ -8,6 +8,18 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-12-02 실행 검증 스킬 생성기 create-verify-skill
+
+common 0.27.0. 프로젝트마다 다시 실행할 수 있는 검증 절차와 기능 지도를 만드는 스킬을 추가했다.
+
+- `/common:create-verify-skill [앱 이름]`: 프로젝트의 `.claude/skills/verify-{app}/` 에 띄우기·점검·조작·증거·정리 스킬과 `features/` 기능 지도(색인 + 기능 파일 3~5개)를 만든다. 만든 스킬을 1번 끝까지 실행하고 결과를 `검증 상태` 줄에 적는다. 직접 입력할 때만 동작한다. 커밋하지 않는다.
+- 안전: 앱이 여는 외부 연결마다 처리(로컬·일회용 / 끔 / 스텁 / 원격 읽기 전용)를 근거와 함께 정한다. 정할 수 없으면 `BLOCKED:VERIFY_TARGET_UNSAFE`. profile 포트를 쓰지 않고 리슨 PID 를 확인한다. 증거에 토큰·env 값을 저장하지 않는다.
+- 구조 검사 `verify_map.py check --dir`: frontmatter, 절 순서, `검증 상태` 줄, 기능 지도 링크와 파일의 1:1, 기능 파일의 H2, 남은 `{{FILL:` 자리. 내용의 옳고 그름은 실행이 확인한다.
+- 증거 폴더: `harness_store.py resolve` 의 `base` 와 `project` 로 `{base}/verify/{project}/{날짜-시각}/`.
+- 첫 실제 실행의 결과는 PR 에 기록한다.
+- 근거: pstack 의 `create-verification-skill` 구조(실행 절차 5절 + 사용자 관점의 기능 지도 + 1회 실행 증명)를 따랐다. 기존 E2E 는 이번 diff 의 엔드포인트만 조작하고 기능 목록을 저장하지 않는다. `lite-workflow`·`fix-workflow` 는 E2E 를 실행하지 않는다.
+- 남은 한계: 비용·품질의 효과를 재지 않았다. 지도가 낡았는지 점검하는 유지 스킬이 없다. 워크플로우(`start-workflow`·`e2e-test`·`lite-workflow`·`fix-workflow`)가 기능 지도를 읽지 않는다. `.claude/` 를 ignore 하는 저장소에서는 worktree 마다 따로 생긴다.
+
 ## 2026-12-02 근거 있는 지적만 수정, convention lint, fix-workflow
 
 BE 1.18.0 / FE 1.17.0 / common 0.26.0 / minmos 2.9.0. 품질 루프의 에이전트 호출과 반복을 줄였고, 버그 수정용 가벼운 경로를 추가했다.
@@ -371,7 +383,7 @@ Claude Code marketplace 정의는 `.claude-plugin/marketplace.json` 에 있다.
 
 | 플러그인 | 유형 | 설명 |
 |---------|------|------|
-| **common** | 진입점 | 워크플로우 단일 진입점(`start-workflow` — 도메인 판정 + 풀스택 오케스트레이션), 커밋/Push/PR(`commit`, `commit-push`, `commit-pr`, `commit-hard-push`, `merge`), base 최신화 + 버전 범프(`sync-base`), 추론 태그 해소(`resolve-assumption`), 구현 전 요구사항 인터뷰(`ready-for-impl`), 가벼운 구현 경로(`lite-workflow` — 직접 호출 전용), 버그 수정 경로(`fix-workflow` — 직접 호출 전용), 문서 생성(`doc-gen`) |
+| **common** | 진입점 | 워크플로우 단일 진입점(`start-workflow` — 도메인 판정 + 풀스택 오케스트레이션), 커밋/Push/PR(`commit`, `commit-push`, `commit-pr`, `commit-hard-push`, `merge`), base 최신화 + 버전 범프(`sync-base`), 추론 태그 해소(`resolve-assumption`), 구현 전 요구사항 인터뷰(`ready-for-impl`), 가벼운 구현 경로(`lite-workflow` — 직접 호출 전용), 버그 수정 경로(`fix-workflow` — 직접 호출 전용), 실행 검증 스킬 생성(`create-verify-skill` — 직접 호출 전용), 문서 생성(`doc-gen`) |
 | **be-harness** | 베이스 | 범용 백엔드. Go/Node 프리셋과 project profile 기반의 Spec→Plan→Red→Green→품질 루프→PR |
 | **fe-harness** | 베이스 | 범용 프론트엔드. React/Next.js 중심 컴포넌트 생성, lint/a11y, 단위/E2E 테스트, PR |
 | **minmos-harness** | be 오버레이 | Post-Math 백엔드 — Apidog 문서 동기화, gRPC/PubSub E2E, PostgreSQL MCP DB 안전 규칙, Post-Math 컨벤션 |
