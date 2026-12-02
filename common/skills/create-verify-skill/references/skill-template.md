@@ -6,6 +6,7 @@
 - `{{FILL:이름}}` 은 Step 2·3 의 조사 결과로 채운다. 채우지 못한 자리가 남으면 구조 검사가 실패한다.
 - `{이름}` 은 프로세스마다 정하는 짧은 이름이다 (예: `server`, `stub`). 명령에는 실제 이름을 쓴다.
 - `변수` 블록의 이름(`ROOT`, `SCRATCH`, `PORT`, `PIDS`, `EVID_BASE`, `EVID`)은 바꾸지 않는다. 한 셸 호출 안에서만 쓰는 임시 변수는 써도 된다.
+- `SCRATCH` 는 저장소 밖의 고정 경로다. 에이전트 세션의 scratch 폴더를 스킬에 쓰지 않는다. 그 폴더는 세션이 끝나면 없어진다.
 - 비밀값(토큰, 비밀번호)을 담는 변수는 같은 셸 호출 안에서 정하고 `unset` 한다. 파일에 쓰지 않는다.
 - 절 이름(H2)과 `검증 상태: ` 줄은 바꾸지 않는다. 구조 검사가 이 이름을 본다.
 - 필수 절 5개의 항목이 필요 없으면 지우지 말고 "없음" 과 이유를 적는다. `도우미` 절은 선택이다.
@@ -26,12 +27,12 @@ description: "{{FILL:앱 이름}} 을 로컬에서 띄우고 기능 1개를 조�
 
 ```bash
 ROOT={{FILL:프로젝트 루트 절대 경로}}
-SCRATCH={{FILL:저장소 밖의 scratch 폴더 절대 경로}}
+SCRATCH="${TMPDIR:-/tmp}/verify-{{FILL:app}}"
 PORT={{FILL:HTTP 포트}}
 {{FILL:다른 포트 변수. 없으면 이 줄을 지운다}}
 PIDS="$SCRATCH/pids"
 EVID_BASE="${HARNESS_PLUGIN_HOME:-$HOME/.harness-plugin}/verify/{{FILL:project}}"
-mkdir -p "$PIDS"
+mkdir -p "$SCRATCH" "$PIDS"
 ```
 
 규칙:
@@ -59,11 +60,15 @@ mkdir -p "$PIDS"
 
 - 허용 목록 (원격 읽기 전용으로 사용자가 고른 주소만): {{FILL:주소 목록 또는 "없음"}}
 
-스키마 확인 (필수, 시작 명령 전): 적용된 마이그레이션과 저장소의 마이그레이션을 도구의 식별자로 대조한다 (Liquibase 는 changeset id). 저장소에 있고 DB 에 적용되지 않은 것이 있으면 아무것도 시작하지 않는다. 마이그레이션을 실행하지 않는다. 그 목록을 적고 `BLOCKED:VERIFY_LAUNCH_FAILED` 로 멈춘다. DB 에만 있는 것은 막지 않고 보고에 적는다.
+스키마 확인 (필수, 시작 명령 전): 적용된 마이그레이션과 저장소의 마이그레이션을 도구의 전체 식별자로 대조한다. Liquibase 는 id + author + 파일 경로다 (`databasechangelog` 의 `id`·`author`·`filename`). id 만으로 대조하지 않는다. 저장소에 있고 DB 에 적용되지 않은 것이 있으면 아무것도 시작하지 않는다. 마이그레이션을 실행하지 않는다. 그 목록을 적고 `BLOCKED:VERIFY_LAUNCH_FAILED` 로 멈춘다. DB 에만 있는 것은 막지 않고 보고에 적는다.
 
 ```bash
 {{FILL:대조 명령. DB 가 없으면 "없음"과 근거}}
 ```
+
+- 이전 실행의 `$PIDS/*.pid` 가 남아 있으면 먼저 `정리` 절을 실행한다. 남은 PID 파일 위에서 시작하지 않는다.
+- 빌드가 필요하면 시작 명령 앞의 별도 블록에 둔다. 바이너리는 `$SCRATCH` 아래에 쓴다 (예: `go build -o "$SCRATCH/{이름}" ./cmd/{이름}`).
+- 프로세스가 여러 개이면 시작 명령을 프로세스마다 1번씩 반복한다. 의존 대상을 먼저 시작한다. 프로세스마다 `{이름}.pid` 를 따로 쓴다.
 
 시작 명령 (원격을 가리키는 기본값은 env 로 덮는다). `cd` 는 따로 한 줄에 둔다. `cd X && cmd &` 처럼 `&&` 뒤에 `&` 를 쓰면 `$!` 가 서버가 아니라 서브셸의 PID 가 된다:
 
@@ -75,15 +80,17 @@ echo $! > "$PIDS/{이름}.pid"
 
 ## 점검
 
-- 리슨 PID 가 `$PIDS` 의 PID 인지 확인한다: {{FILL:리슨 PID 확인 명령}}
+- 리슨 PID 가 `$PIDS` 의 PID 인지 확인한다. 이 스킬의 프로세스와 포트를 모두 본다: {{FILL:포트마다의 리슨 PID 확인 명령}}
+- 리슨 주소: 서버가 loopback 밖의 주소(예: `*:포트`, `0.0.0.0:포트`)에 리슨하면 보고한다. 앱에 옵션이 있으면 loopback 에 묶는다. 옵션이 없으면 이 스킬의 참고에 적는다. 막지는 않는다.
 - 준비 확인: {{FILL:준비 확인 명령}}
 - 기대 결과: {{FILL:정상일 때 보이는 출력}}
 - 최대 대기: {{FILL:초}}. 그 안에 준비되지 않으면 `정리` 절을 실행하고 실패로 보고한다.
 - 응답 200 만으로는 내 서버라는 증거가 아니다. 리슨 PID 확인과 함께 본다.
-- 나가는 연결 (기동 직후): 아래 명령의 상대 주소가 loopback 이거나 허용 목록 안이어야 한다.
+- 나가는 연결 (기동 직후): `$PIDS` 의 모든 PID 를 본다. 아래 명령은 loopback 과 허용 목록 밖의 상대 주소만 출력한다. 출력이 비어 있어야 통과다. 줄이 1개라도 있으면 실패다.
 
 ```bash
-{{FILL:내 PID 의 연결 상대 주소를 보는 명령. 예: ss -tnp 를 PID 파일의 PID 로 거른다}}
+for f in "$PIDS"/*.pid; do ss -tnpH | grep "pid=$(cat "$f"),"; done | awk '{print $5}' \
+  | grep -v -e '^127\.' -e '^\[::1\]:' -e '^\[::ffff:127\.' {{FILL:허용 주소마다 -e '^주소:포트$'. 없으면 지운다}}
 ```
 
 ## 조작
@@ -108,10 +115,19 @@ EVID="$EVID_BASE/$(date +%Y%m%d-%H%M%S)"; mkdir -p "$EVID"; echo "$EVID" > "$SCR
 
 ## 정리
 
+PID 파일마다 끄고, 끝날 때까지 최대 10초 기다린다. 끝나면 PID 파일을 지운다. 아직 살아 있으면 파일을 남기고 PID 를 출력한다:
+
 ```bash
-for f in "$PIDS"/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; done
+for f in "$PIDS"/*.pid; do
+  [ -f "$f" ] || continue
+  pid=$(cat "$f")
+  kill "$pid" 2>/dev/null
+  for i in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+  if kill -0 "$pid" 2>/dev/null; then echo "아직 살아 있음: PID $pid ($f)"; else rm -f "$f"; fi
+done
 ```
 
+- 남은 PID 파일은 다음 실행이 다른 프로세스의 PID 를 끄게 만든다. 끝난 프로세스의 파일은 반드시 지운다.
 - 증거 폴더는 지우지 않는다.
 - 일회용 데이터와 임시 파일은 {{FILL:지우는 명령 또는 "없음"}}.
 - 대장: {{FILL:대장의 규칙이 닫는 절차를 정하면 그 절차. 정하지 않으면 "닫는 절차 없음". 대장이 없으면 "대장 없음"}}
@@ -122,12 +138,19 @@ for f in "$PIDS"/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; done
 for p in $PORT {{FILL:다른 포트 변수. 없으면 지운다}}; do ss -tlnpH "sport = :$p"; done
 ```
 
-줄이 있으면 그 소켓의 `pid=` 값을 본다. 그 PID 가 `$PIDS` 에 기록한 PID 의 자손이면 끈다. 아니면 끄지 않고 보고한다:
+줄이 있으면 아래 블록을 실행한다. 리슨 PID 가 `$PIDS` 에 기록한 PID 의 자손이면 끈다. 아니면 끄지 않고 보고한다:
 
 ```bash
-mine() { p=$1; while [ "${p:-0}" -gt 1 ]; do cat "$PIDS"/*.pid | grep -qx "$p" && return 0; p=$(ps -o ppid= -p "$p" | tr -d ' '); done; return 1; }
-mine {리슨 PID} && kill {리슨 PID}
+mine() { local q=$1; while [ "${q:-0}" -gt 1 ]; do cat "$PIDS"/*.pid 2>/dev/null | grep -qx "$q" && return 0; q=$(ps -o ppid= -p "$q" | tr -d ' '); done; return 1; }
+for p in $PORT {{FILL:다른 포트 변수. 없으면 지운다}}; do
+  for lp in $(ss -tlnpH "sport = :$p" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
+    if mine "$lp"; then kill "$lp"; echo "끔: 포트 $p PID $lp"; else echo "보고: 포트 $p PID $lp 는 이 스킬의 자손이 아니다"; fi
+  done
+done
 ```
+
+- 한계: 기록한 부모가 이미 끝난 고아 프로세스는 자손으로 확인할 수 없다. 끄지 않고 보고한다.
+- `pid=` 가 보이지 않는 줄(다른 사용자의 프로세스)은 끄지 않고 보고한다.
 
 ## 도우미
 
