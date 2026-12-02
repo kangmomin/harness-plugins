@@ -10,7 +10,7 @@ Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 
 
 ## 2026-12-02 ponytail 규칙 적용
 
-be-harness 1.19.0, fe-harness 1.18.0, common 0.28.1. [ponytail](https://github.com/DietrichGebert/ponytail) 의 규칙 중 하네스에 없던 4가지를 넣었다.
+BE 1.19.0, FE 1.18.0, common 0.28.1. [ponytail](https://github.com/DietrichGebert/ponytail) 의 규칙 중 하네스에 없던 4가지를 넣었다.
 
 - 실행 원칙(`execution-policy.md`): 요구를 완전히 충족하는 첫 대안을 고른다 (기존 코드·패턴 → 표준 라이브러리·플랫폼 기능 → 이미 설치된 의존성 → 새 코드). 이 변경이 깨는 호출자·테스트·fixture 는 그 워크플로우의 수정 권한 안에서 같이 끝낸다.
 - 줄이지 않는 것: 신뢰 경계의 입력 검증, 데이터 손실을 막는 에러 처리, 보안, 접근성은 Spec 이 정한 것과 옮기는 코드에 이미 있는 것을 빼지 않는다. Spec 에 없는 관측 동작(새 거부 조건·새 응답)은 더하지 않고 `[Assumption]` 으로 보고한다. ponytail 원문("절대 줄이지 않는다")보다 좁다. Spec 이 상한이기 때문이다.
