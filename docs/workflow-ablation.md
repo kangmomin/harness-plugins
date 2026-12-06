@@ -27,7 +27,8 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 
 - `pre` = 워크플로우 밖. `{mode}:pre` = 상태 파일이 생기기 전(BE Phase 1~4). 이 구간의 main 은 Phase 로 나눌 수 없다. 에이전트는 표 1의 `description` 으로 구분한다.
 - 한 세션에서 워크플로우를 여러 번 실행하면 `be`, `be#2` 로 나뉜다.
-- Phase 표시가 `-` 인 에이전트는 프롬프트에 `현재 Phase:` 줄이 없다. main 칸과 `agentType`, `description` 으로 구분한다.
+- Phase 표시는 프롬프트의 `현재 Phase:` 줄에서 읽고, 없으면 `description` 의 시작(`Phase 8.4 …`)에서 읽는다. 둘 다 없으면 `-` 다. main 칸과 `agentType`, `description` 으로 구분한다. main 칸은 프롬프트의 줄로만 바뀐다.
+- "에이전트 인자" 와 "Phase 표시가 있는 에이전트" = 스킬 규칙이 지켜진 수. 분모는 main 이 직접 부른 에이전트 중 main 칸이 `pre` 가 아닌 것이다. 하위 에이전트와 다른 스킬이 내부에서 만든 에이전트는 뺀다. 워크플로우가 끝난 뒤 같은 세션에서 main 이 부른 에이전트는 분모에 들어간다.
 - `배정` = Agent 도구 호출에 넣은 `model`/`effort` 인자. `-` 는 인자를 넣지 않았다는 뜻이다 (세션 모델과 설정의 effort 를 상속한다). `실행` = 에이전트 로그에 기록된 값. 값이 여럿이면 요청 수가 많은 순서로 `+` 로 잇는다.
 - `<synthetic>` 행(호스트가 만든 응답)은 `요청` 수에는 들어가고 `실행` 에는 들어가지 않는다. main 의 실행 값은 "합계와 한계"에 1줄로 나온다.
 - 로그에 없는 것: Claude 밖 모델(Codex 등)의 토큰, assistant 행이 없는 요청(compaction 등). 출력의 "로그가 덮는 비율" 로 크기를 확인한다.
