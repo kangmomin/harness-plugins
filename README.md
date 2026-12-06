@@ -8,6 +8,15 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-12-06 테스트 실패 요약의 잘림 표시와 빈 메시지 처리
+
+BE 1.19.1, FE 1.18.1. `test_failures.py` 의 Playwright 진단 문장 2가지를 고쳤다.
+
+- 잘림 표시: 진단 문장 4곳이 80자·120자에서 표시 없이 잘렸다. 이제 잘린 문장 끝에 `…` 를 붙인다 (`clip()`). 시그니처 표시(`display()`)는 전과 같다.
+- 빈 메시지: Playwright JSON 의 최상위 `errors` 항목에 `message` 가 없거나 비어 있으면 파서가 예외로 끝났다. 이제 `Playwright 전역 오류: (메시지 없음)` 을 적는다.
+- 근거: 2026-12-06 하네스 감사에서 찾았다. 빈 메시지 4종(`""`, `None`, 키 없음, 빈 문자열 항목)으로 예외를 재현했다. 테스트 사례 1개를 추가했다.
+- 남은 한계: 실제 Playwright 실행에서 `message` 가 없는 오류가 나오는 빈도는 재지 않았다.
+
 ## 2026-12-02 ponytail 규칙 적용
 
 BE 1.19.0, FE 1.18.0, common 0.28.1. [ponytail](https://github.com/DietrichGebert/ponytail) 의 규칙 중 하네스에 없던 4가지를 넣었다.
