@@ -70,9 +70,13 @@ def normalize(msg):
     return s
 
 
+def clip(text, limit):
+    return text[:limit] + ("…" if len(text) > limit else "")
+
+
 def display(sig):
     h = hashlib.sha1(sig.encode("utf-8")).hexdigest()[:8]
-    return (sig[:120] + ("…" if len(sig) > 120 else "")) + " #" + h
+    return clip(sig, 120) + " #" + h
 
 
 def cell_escape(s):
@@ -545,7 +549,8 @@ def parse_playwright_json(value):
         completed = False
         notes.append("Playwright JSON 관측 testcase 수와 stats 합 불일치")
     for e in value.get("errors") or []:
-        notes.append("Playwright 전역 오류: " + ANSI.sub("", (e or {}).get("message", "") if isinstance(e, dict) else str(e)).splitlines()[0][:120])
+        lines = ANSI.sub("", str((e.get("message") if isinstance(e, dict) else e) or "")).splitlines()
+        notes.append("Playwright 전역 오류: " + clip(lines[0] if lines else "(메시지 없음)", 120))
     passed = stats.get("expected") if isinstance(stats.get("expected"), int) else None
     return dict(completed=completed, reason="" if completed else "Playwright 실행 미완료(interrupted·did not run·수 불일치)",
                 passed=passed, failed=failed, total=count, notes=notes, passed_ids=set(pass_list),
@@ -567,7 +572,7 @@ def parse_playwright_list(lines):
             text = re.sub(r" \(retry #\d+\)$", "", text)
             lm = PW_LOCATION.match(text)
             if not lm:
-                notes.append("Playwright 행 식별 불가: " + text[:80])
+                notes.append("Playwright 행 식별 불가: " + clip(text, 80))
                 continue
             key = (lm.group("project") or "", lm.group("file"), lm.group("line"), lm.group("col"), lm.group("titles"))
             if key not in cases:
@@ -620,14 +625,14 @@ def parse_playwright_list(lines):
                 if h == k[4] or h == core or h.startswith(core + " › ") or h.startswith(core + " @"):
                     cands.append(k)
         if len(cands) != 1 or cands[0] in block_of:
-            notes.append("Playwright 실패 상세 연결 불가: " + d["header"][:80])
+            notes.append("Playwright 실패 상세 연결 불가: " + clip(d["header"], 80))
             continue
         block_of[cands[0]] = d["lines"]
     listed = {}
     for name, items in lists.items():
         for item in items:
             if item not in by_text:
-                notes.append("Playwright 요약 목록 항목 식별 불가: " + item[:80])
+                notes.append("Playwright 요약 목록 항목 식별 불가: " + clip(item, 80))
                 continue
             listed[by_text[item]] = name
 
