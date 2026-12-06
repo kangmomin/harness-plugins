@@ -8,6 +8,16 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-12-06 에이전트 model·effort 인자와 Phase 표시의 규칙 문장
+
+BE 1.19.2, FE 1.18.2, common 0.28.2. `start-workflow` 의 Agent 호출에 `model`·`effort` 인자와 Phase 표시가 들어가도록 규칙 문장을 고치고, 지켜진 수를 집계에 더했다.
+
+- Model / Effort 선택 규칙(BE·FE·풀스택): "작업 복잡도에 맞춰 정한다" 를 "이 스킬은 모든 Agent 호출에 표의 `model`과 `effort`를 요구한다" 로 바꿨다. `effort` 인자는 호스트 Agent 도구에 그 인자가 없을 때만 생략한다. 프롬프트의 `배정 model/effort` 줄은 인자를 대신하지 않는다. 등급표의 값은 그대로다.
+- Agent 호출의 `description` 은 `Phase {번호}` 로 시작한다. Plan 검증 루프 패널의 지시문(`codex-mode.md`)에도 인자와 `description` 규칙을 넣었다.
+- `scripts/phase_cost.py`: 에이전트 행의 Phase 를 프롬프트에 없으면 `description` 의 시작에서 읽는다. "합계와 한계" 에 `에이전트 인자: model N/M · effort N/M` 과 `Phase 표시가 있는 에이전트: N/M` 을 더했다 (`--json` 은 `agentArgs`). 분모는 main 이 직접 부른 에이전트 중 main 칸이 `pre` 가 아닌 것이다.
+- 근거: 2026-12-01 ~ 12-06 의 실제 BE 세션에서 규칙이 있는 버전(1.16.0 ~ 1.19.0)의 Agent 호출 97개 중 `effort` 인자는 15개, `model` 인자는 83개, Phase 표시는 3개였다. 넣은 `effort` 15개는 모두 그대로 실행됐다. 13개 호출은 프롬프트에 `배정 model/effort` 를 쓰고 인자는 뺐다. Plan 리뷰 패널 호출 53개 중 `effort` 인자는 2개였다.
+- 남은 한계: 이 변경도 문장을 바꾼다. 2026-11-30 의 문장 변경 뒤에도 전달률은 15% 였다. 새 문장으로 전달률이 오르는지는 재지 않았다. 다음 실제 실행의 요약 2줄로 확인한다. 인자가 지켜지면 opus 에이전트는 medium 에서 high·xhigh 로 올라 비용이 늘 수 있다. 프롬프트 템플릿의 `model:`·`effort:` 자리는 바꾸지 않았다. Codex 위임 호출에는 `description` 이 없다.
+
 ## 2026-12-06 테스트 실패 요약의 잘림 표시와 빈 메시지 처리
 
 BE 1.19.1, FE 1.18.1. `test_failures.py` 의 Playwright 진단 문장 2가지를 고쳤다.

@@ -89,6 +89,7 @@
 신규 실행의 Phase 5에서만 `{STATE_FILE}`을 만들고 (검증된 재개는 덮어쓰기 금지), Phase 진입/완료 때마다 갱신한다 (템플릿: `contract-templates.md`).
 에이전트 생성 전 `IN_PROGRESS`, 완료 후 `DONE` / `SKIPPED:{사유}` / `BLOCKED:{사유}`와 결과를 기록한다.
 모든 에이전트 프롬프트에 상태 파일 경로, 현재 Phase, 남은 Phase, 배정 model/effort를 포함한다.
+Agent 호출의 `description`은 `Phase {번호}`로 시작한다 (예: `Phase 4.4 plan review`) — 진행 표시와 `scripts/phase_cost.py`가 이 값을 읽는다.
 
 ### Model / Effort 선택 규칙
 
@@ -99,7 +100,7 @@
 | Complex | 다중 API, shared artifact, 상태/DB/권한 영향 | opus | high |
 | Critical | 대규모 계약 변경, 보안/데이터 마이그레이션, 릴리즈 위험 | opus | xhigh |
 
-배정한 `model`과 `effort`는 Agent 도구의 `model`·`effort` 인자로 전달한다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다).
+이 스킬은 모든 Agent 호출에 위 등급표의 `model`과 `effort`를 요구한다(리뷰 패널·탐색 에이전트 포함). 등급은 아래 규칙으로 산정한 값으로 정하고, 그 행의 두 값을 Agent 도구의 `model`·`effort` 인자에 넣는다. 프롬프트 템플릿의 `[… 기준 선택]`·`[동일 기준]`·`난이도 기준`은 등급을 고르는 기준이고, 값은 표에서 가져온다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). `effort` 인자는 호스트 Agent 도구에 그 인자가 없을 때만 생략한다 — 프롬프트의 `배정 model/effort` 줄은 인자를 대신하지 않는다. 생략하면 서브에이전트는 에이전트 frontmatter의 `effort:`, 없으면 세션 effort를 상속한다.
 FE/BE 구현 에이전트는 각 도메인의 작업량으로 등급을 따로 산정한다.
 통합 계약 리뷰와 contract drift 판정은 기본 `Complex` 이상.
 등급표는 Claude 경로에만 적용한다 — `codexMode: max`의 실행 주체·모델(Codex 슬롯 — 기본 OpenAI luna·sol)과 리뷰어 effort는 `codex-mode.md`가 정의한다 (첫 리뷰어/위임 dispatch 직전 1회 Read).

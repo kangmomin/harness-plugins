@@ -126,7 +126,7 @@
 
 - **`Plan` 타입 읽기 전용 에이전트**: `subagent_type: Plan`으로 실행한다 (시작 컨텍스트가 `general-purpose`보다 작다). 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 그 실행의 남은 `Plan` 타입 호출도 `general-purpose`로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. Plan 리뷰(Plan 보강 · Plan 검증 루프 패널) 프롬프트에는 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). Plan 리뷰 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
   - 사망 재시도: 이 타입의 에이전트가 사망 규약에 걸리면 1차·2차 재시도는 타입만 `general-purpose`로 바꿔 실행한다 (model·effort는 사망 규약 그대로). 그 호출에만 적용한다.
-- **Plan 검증 루프 패널**: Logic / Architecture / Edge Cases 3관점 Plan 리뷰 에이전트 병렬 (난이도 ≤ 6 sonnet, ≥ 7 opus, effort는 등급표). 입력·출력 형식·판정 이후 처리(CONCERN/REJECT·상한·카운터·티어)는 기존 루프와 동일하다.
+- **Plan 검증 루프 패널**: Logic / Architecture / Edge Cases 3관점 Plan 리뷰 에이전트 병렬 (난이도 ≤ 6 sonnet, ≥ 7 opus, effort는 등급표 — 두 값을 Agent 도구의 `model`·`effort` 인자에 넣고 `description`은 `Phase {번호}`로 시작한다). 입력·출력 형식·판정 이후 처리(CONCERN/REJECT·상한·카운터·티어)는 기존 루프와 동일하다.
   - 슬롯 사망 → 사망 규약(동일 조건 → 강등 재시도) → 그래도 없으면 오케스트레이터가 그 관점을 축소 수행(`degraded_fallback`) → 세션 한계로 불가하면 슬롯 무효. 응답은 왔지만 verdict 누락·범위 밖(APPROVE/CONCERN/REJECT 외)도 슬롯 사망과 동일하게 처리한다.
   - 종합 (우선순위): ① 유효 REJECT ≥ 1 → **REJECT** ② 유효 verdict 3개 전원 APPROVE → **APPROVE** ③ 유효 3개·REJECT 없음 → **CONCERN** ④ REJECT 없이 유효 3개 미달 → **패널 실패 = `CODEX-UNAVAILABLE`** (light 승격 ⑤는 이때만 발동).
 - **특화 하네스 품질 리뷰 패널**: `general-purpose` 1개 (리뷰 관점 전체를 한 프롬프트로). 유효 verdict 1개 = 최종값. 사망·무효 verdict → 사망 규약 → `degraded_fallback` (오케스트레이터 축소 리뷰 — 읽기 전용 작업이라 항상 verdict를 낸다). 기존 Verdict 처리·상한 불변.
