@@ -60,11 +60,12 @@ user-invocable: true
 - 에이전트 생성 전: 해당 Phase를 `IN_PROGRESS`로 갱신
 - 완료 후: `DONE` / `SKIPPED:{사유}` / `BLOCKED:{사유}` 와 결과 기록
 - 모든 에이전트 프롬프트에 상태 파일 경로, 현재 Phase, 남은 Phase, 배정 model/effort 포함
+- Agent 호출의 `description`은 `Phase {번호}`로 시작한다 (예: `Phase 7.5 scope review`) — 진행 표시와 `scripts/phase_cost.py`가 이 값을 읽는다
 - `## Flags`(MODE·HARD_MODE·TDD·REFLECT·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)는 컨텍스트 요약·세션 재개로 CLI 인자를 잃은 뒤 이어갈 때 **유일한 기준** — CLI 인자와 충돌하면 기록값 우선 + 고지. `run-lifecycle.md`의 재개 검증 성공이 선행 조건이며, `RUN_ID`는 Pre-flight에서 한 번만 생성한다.
 
 ### Model / Effort 선택 규칙
 
-Agent 생성 시 작업 복잡도·난이도·작업량에 맞춰 `model`과 `effort`를 정하고 Agent 도구의 `model`·`effort` 인자로 전달한다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). 호스트 Agent 도구가 `effort` 인자를 받지 않고 에이전트 frontmatter에도 `effort:`가 없으면 서브에이전트는 세션 effort를 상속한다 — 이때 `effort`는 배정 기록이지 적용값이 아니며, `CLAUDE_CODE_EFFORT_LEVEL` 환경변수는 `/model`·`/effort` 선택보다 우선해 값을 고정한다.
+이 스킬은 모든 Agent 호출에 아래 등급표의 `model`과 `effort`를 요구한다(리뷰 패널·탐색 에이전트 포함). 등급은 Plan 단계에서 동결한 종합 난이도와 표 아래의 조정 규칙으로 정하고, 그 행의 두 값을 Agent 도구의 `model`·`effort` 인자에 넣는다. 프롬프트 템플릿의 `[… 기준 선택]`·`[동일 기준]`·`난이도 기준`은 등급을 고르는 기준이고, 값은 표에서 가져온다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). `effort` 인자는 호스트 Agent 도구에 그 인자가 없을 때만 생략한다 — 프롬프트의 `배정 model/effort` 줄은 인자를 대신하지 않는다. 생략하면 서브에이전트는 에이전트 frontmatter의 `effort:`, 없으면 세션 effort를 상속한다. `CLAUDE_CODE_EFFORT_LEVEL` 환경변수는 `/model`·`/effort` 선택보다 우선해 값을 고정한다.
 환경별 모델명이 다르면 같은 등급의 사용 가능한 최신 모델로 치환한다.
 
 | 등급 | 기준 | model | effort |
