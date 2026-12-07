@@ -8,6 +8,17 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-12-07 push 전 Assumption Gate 를 hook 으로 강제
+
+common 0.30.0. 이슈 #46.
+
+- common 이 `PreToolUse` 명령 hook(`hooks/push_gate.py`)을 설치한다. Bash 의 `git push` 만 검사한다.
+- 브랜치에 미해결 `[Assumption]` 태그가 있으면 push 를 거부하고, 태그 목록과 `/common:commit-push` Step 3 안내를 돌려준다.
+- 검사는 `git_checks.py assumptions` 와 같다. base 는 `origin/HEAD`, 메시지 범위는 `@{upstream}` (없으면 base).
+- 스킬의 Gate 가 PASS 하면 head SHA 를 git dir 의 `harness-assumption-pass` 에 기록한다. 같은 HEAD 면 hook 이 push 를 허용한다 (검토한 리터럴 태그용).
+- mod 의 `tool.call` 은 쓰지 않는다. Bash 의 백그라운드 전환이 유지된다.
+- 남은 한계: `origin/HEAD` 가 없거나 git 저장소가 아니면 검사하지 않는다. `git -C dir push` 의 dir 은 보지 않고 hook 의 cwd 로 검사한다. hook 의 `if` 필드를 무시하는 빌드에서는 모든 Bash 호출마다 python 이 1번 실행된다.
+
 ## 2026-12-07 E2E 리포트: 검증 인프라 수정은 "수정 후 통과"에서 뺀다
 
 BE 1.20.1. 이슈 #51.
