@@ -237,6 +237,26 @@ class ResultsTest(unittest.TestCase):
         data['fixes'][0]['case_id'] = 'UNKNOWN'
         self.assertIn('unknown or duplicate fix', self.render(data, 2))
 
+    def test_infra_only_fix_does_not_count_as_fixed_pass(self):
+        data = fixture()
+        target(data, 'A')
+        data['events'][0].update(verdict='FAIL', actual='404')
+        data['fixes'].append({'domain': 'be', 'phase': '8.6', 'iteration': 1, 'case_id': 'A',
+            'cause': 'wrong seed', 'change': 'scripts/seed.sh:3 fix id', 'attribution': '검증 인프라', 'rebuild': 'rebuilt'})
+        retry = copy.deepcopy(data['events'][0])
+        retry.update(iteration=2, verdict='PASS', actual='OK')
+        data['events'].append(retry)
+        _, report = self.render(data)
+        self.assertIn('PASS (after 1 infra fixes)', report)
+        self.assertIn('| PASS (after fixes) | 0 |', report)
+        self.assertIn('| PASS (after infra fixes) | 1 |', report)
+        self.assertIn('verdict: "예"', report)
+        self.assertIn('검증 인프라 수정 후 통과 1건', report)
+        data['fixes'][0]['attribution'] = '본 변경 코드'
+        _, report = self.render(data)
+        self.assertIn('| PASS (after fixes) | 1 |', report)
+        self.assertIn('verdict: "조건부 예"', report)
+
     def test_conflicting_and_stale_evidence_is_rejected(self):
         data = fixture()
         target(data, 'health')
