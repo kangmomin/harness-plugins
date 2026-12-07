@@ -22,9 +22,11 @@ legacy Markdown 입력 계약 ({RUN_REPORT} 고정 구조만 사용 — 여기�
   마지막 시도 기준 — 마커 → 그 verdict / FAIL+수정 블록+후속 시도 없음 → INCONCLUSIVE(수정 후 재검증 기록 없음) / FAIL → FAIL
   / PASS·시도 1개 → CLEAN PASS / PASS·선행 FAIL 중 수정 없는 것 있음 → INCONCLUSIVE(수정 없이 재시도 통과)
   / PASS·선행이 INCONCLUSIVE·PARTIAL뿐 → INCONCLUSIVE(선행 시도 판정 불확정) / 그 외 PASS → PASS (after F fixes), F = 귀속 수정 블록 수.
+  PASS (after F fixes) 중 모든 수정의 귀속이 `검증 인프라` → PASS (after F infra fixes) (수정 후 통과와 따로 센다).
 귀속: `- 귀속:` 줄 우선. 없으면 `- 수정:` 경로 — 테스트·mock·fixture·env·docker·헬퍼·scripts → 검증 인프라, 그 외 → 본 변경 코드, 혼재 → 혼합(수정 줄 인용), 수정 줄 없음 → 미분류.
 직답 "아무 의심 없이 성공인가?": 경성 결함(FAIL·INCONCLUSIVE·PARTIAL TC·UNCOVERED·미해결·미호출 엔드포인트·필수 입력 결여) 0
   ∧ 수정 후 통과 0 ∧ SMOKE_OMITTED 0 ∧ 상태 DONE → 예 / 경성 0 ∧ DONE ∧ (수정 후 통과>0 ∨ SMOKE_OMITTED>0) → 조건부 예 / 그 외 아니오.
+  수정 후 통과 = 제품 코드 수정(본 변경 코드·혼합·미분류 귀속 포함)이 있는 TC. 검증 인프라 수정 후 통과는 직답을 낮추지 않고 사유에만 적는다.
   --level smoke 면 최대 `조건부 예 (smoke 범위)`.
 """
 import argparse
@@ -415,6 +417,9 @@ def render_main():
             tc["attr"], tc["attr_basis"] = attrs[0], fixes[0]["attr_basis"]
         else:
             tc["attr"], tc["attr_basis"] = "혼합", "수정 블록 귀속 상이: " + ", ".join(attrs)
+        if tc["class"] == "PASS (after fixes)" and attrs == ["검증 인프라"]:
+            tc["verdict"] = tc["verdict"].replace(" fixes)", " infra fixes)")
+            tc["class"] = "PASS (after infra fixes)"
 
     # 케이스 연속성 검증
     iters = sorted(set(a["iter"] for a in attempts))
@@ -448,7 +453,7 @@ def render_main():
     uncalled = [t for t in targets if (t[0], norm_path(t[1])) not in called]
 
     # 집계
-    counts = {"CLEAN PASS": 0, "PASS (after fixes)": 0, "FAIL": 0, "INCONCLUSIVE": 0, "PARTIAL": 0}
+    counts = {"CLEAN PASS": 0, "PASS (after fixes)": 0, "PASS (after infra fixes)": 0, "FAIL": 0, "INCONCLUSIVE": 0, "PARTIAL": 0}
     for tc in tcs:
         counts[tc["class"]] += 1
     hard = list(diags)
@@ -469,14 +474,17 @@ def render_main():
     if not tcs:
         hard.append("실행된 케이스 0건")
     fixed_pass = counts["PASS (after fixes)"]
+    infra_pass = counts["PASS (after infra fixes)"]
+    infra_note = ["검증 인프라 수정 후 통과 %d건 (제품 코드 수정 없음)" % infra_pass] if infra_pass else []
     if not hard and fixed_pass == 0 and not smoke_omitted and args.status == "DONE":
-        answer, why = "예", ["경성 결함 0건, 수정 후 통과 0건, SMOKE_OMITTED 0건, 종료 DONE"]
+        answer, why = "예", ["경성 결함 0건, 수정 후 통과 0건, SMOKE_OMITTED 0건, 종료 DONE"] + infra_note
     elif not hard and args.status == "DONE":
         answer, why = "조건부 예", []
         if fixed_pass:
-            why.append("수정 후 통과 %d건 (1차 시도 실패 이력)" % fixed_pass)
+            why.append("수정 후 통과 %d건 (제품 코드 수정 이력)" % fixed_pass)
         if smoke_omitted:
             why.append("SMOKE_OMITTED %d건 (범용 시나리오 미실행)" % len(smoke_omitted))
+        why.extend(infra_note)
     else:
         answer, why = "아니오", list(hard)
         if args.status != "DONE":
@@ -531,7 +539,7 @@ def render_main():
     out.append("")
     out.append("| verdict | 건수 |")
     out.append("|---------|------|")
-    for k in ("CLEAN PASS", "PASS (after fixes)", "FAIL", "INCONCLUSIVE", "PARTIAL"):
+    for k in ("CLEAN PASS", "PASS (after fixes)", "PASS (after infra fixes)", "FAIL", "INCONCLUSIVE", "PARTIAL"):
         out.append("| %s | %d |" % (k, counts[k]))
     out.append("")
     out.append("- 대상 엔드포인트 %d건 / 호출 %d건 / 미호출 %d건" % (len(targets), len(targets) - len(uncalled), len(uncalled)))

@@ -8,6 +8,14 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-12-07 E2E 리포트: 검증 인프라 수정은 "수정 후 통과"에서 뺀다
+
+BE 1.18.1. 이슈 #51.
+
+- `render_e2e_report.py`: 모든 수정의 귀속이 `검증 인프라` 인 TC 는 `PASS (after N infra fixes)` 로 따로 센다.
+- 직답의 "수정 후 통과" 는 제품 코드 수정(본 변경 코드·혼합·미분류)이 있는 TC 만 센다. 검증 인프라 수정 후 통과는 직답을 낮추지 않고 사유 줄에만 적는다.
+- 바꾸지 않은 것: 경성 결함 규칙(`INCONCLUSIVE(수정 없이 재시도 통과)` 등)은 그대로다.
+
 ## 2026-12-02 verify 스킬 유지와 lite·fix 의 실행 확인
 
 common 0.28.0. 만든 verify 스킬을 낡지 않게 유지하는 스킬을 추가했다. `lite-workflow`·`fix-workflow` 가 verify 스킬로 바뀐 기능 1개를 실행해서 확인한다.
