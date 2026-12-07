@@ -23,7 +23,7 @@ user-invocable: true
 - `{STATE_FILE}` = `{RUN_DIR}/workflow-state.md` · `{IMPL_NOTES}` = `{RUN_DIR}/implementation-notes.md`
 - `{REPORT_DIR}` = run-lifecycle create/resume 출력의 `REPORT_DIR` (위치는 helper가 profile `reportDir`로 정함)
 - `{WORK_REPORT}` = `{RUN_DIR}/workflow-report.md`
-- `{PLAN_MAX}` = Phase 3.3 상한 (Plan 깊이 P 기준: standard 5 / light 3 / quick 0) · `{QL_MAX}` = Phase 7 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
+- `{PLAN_MAX}` = Phase 3.3 상한 (Plan 깊이 P 기준: standard 3 / light 2 / quick 0) · `{QL_MAX}` = Phase 7 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
 - `{CWD}` = 현재 작업 디렉토리 (프로젝트 루트)
 - `{buildCommand}` 등 profile 변수 = `.claude/fe-harness.local.md`에서 로드
 
@@ -226,16 +226,14 @@ for iteration in 1..{PLAN_MAX}:
 | ② 3·4 충족 | **PROCEED** → Phase 3.4 |
 | 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
 | Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
-| `{PLAN_MAX}`회 도달, 미수렴 | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 5로 계속) |
+| `{PLAN_MAX}`회 도달, 미수렴 | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 3으로 계속) |
 
 `{PLAN_MAX}`회 도달 시 선택지:
 > "Plan 검증 루프가 {PLAN_MAX}회에 도달했습니다. 미해결 이슈: {요약}
 > 1. 현재 Plan으로 진행 — 잔존 이슈를 상태 파일에 기록하고 Phase 3.4로
-> 2. 루프 계속 — 5회 추가 반복
-> 3. 중단 — 워크플로우 종료"
+> 2. 중단 — 워크플로우 종료"
 
 안전장치:
-- **동일 이슈 3회 반복 지적** → 사용자에게 보고하고 판단 위임 (응답 후 재개/종료)
 - **변경 0건 iteration 발생** → 즉시 중단하고 사용자에게 보고 (무한 핑퐁 방지)
 
 ### Phase 3.4: Plan 확정
@@ -331,7 +329,7 @@ for iteration in 1..{QL_MAX}:
 ```
 
 **light**: 7.2 = `SKIPPED:TIER_LIGHT`, 7.4 = `test-loop --smoke`, 7.7 = `SKIPPED:TIER_LIGHT`. 승격 ③·⑥·⑦(회귀 · E2E 실패 잔존 · 재판정)은 `references/verification-tier.md` §5 — 티어 전환은 아래 종료 조건 평가보다 먼저 적용하고, ⑥·⑦은 새 티어 iteration을 최소 1회 추가한다. 각 iteration 종료 시(T < standard) ⑦을 재판정한다.
-**`STEPS` off** (티어 생략이 우선): `simplify=off` → 7.2 = `SKIPPED:CONFIG` · `e2e=off` → 7.4 = `test-loop --unit-only` (E2E 부분 `SKIPPED:CONFIG`).
+**`STEPS` off** (티어 생략이 우선): `simplify=off` → 7.2 = `SKIPPED:CONFIG` · `e2e=off` → 7.4 = `test-loop --unit-only` (E2E 부분 `SKIPPED:CONFIG`, `--max-iter`는 티어 값 그대로 넘긴다).
 **quick**: 7.2·7.3·7.6·7.7 = `SKIPPED:TIER_QUICK`, 7.4 = `test-loop --unit-only`. `## Quick Test Evidence`가 있으면(승격 후에도 유지) 7.4에 Evidence 종료 증거 게이트, 7.5에 Evidence 대응 확인을 더한다 (`references/verification-tier.md` §4.1).
 `codexMode: max`: 7.5 scope-reviewer는 Codex `judge` 슬롯, 7.7 복원은 `explore` 슬롯, 7.1·7.6 수정과 7.4 러너 내부의 수정 리프는 `write` 슬롯으로 위임한다 (7.2·7.4 러너는 항상 Claude — 러너 프롬프트에 §8 포인터 1줄 — `references/codex-mode.md`).
 

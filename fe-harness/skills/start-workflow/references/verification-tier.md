@@ -112,7 +112,7 @@ Plan 보강(3.2)·검증 루프(3.3)의 깊이다. §2의 같은 사실로 판�
 - **대응 요소** (그 금지 조건이 이 실행에 해당할 때만, 아래 것만 뺀다): Breaking change ← B `Props 계약` / 디자인 시스템·전역 레이아웃·전역 스토어 계약 변경 ← B `공유 컴포넌트·디자인 시스템`·`전역·서버 상태 계약`·`라우팅·레이아웃` / 외부 서비스 연동 변경 ← A `API 연동`. 인증·개인정보·결제·공유 훅에는 대응 요소가 없다. 뺀 요소는 `Plan 깊이` 줄에 `제외: {요소}←{금지 항목}`으로 적는다.
 - **P2의 Q-e**: API 응답 필드를 화면에 표시하는 추가도 기존 요소·동작이 그대로면 충족으로 본다(P 판정에만 적용 — T의 Q-e·quick 의무는 그대로).
 - **P = min(T, P_calc)** — 선언은 Plan 깊이의 상한이다. 금지 조건이 있으면 C는 standard이고, 없으면 P2·P3는 quick·light 조건의 부분 조건이므로 P_calc ≤ C다. 미선언이면 P = P_calc다.
-- 깊이: standard = 3.2 3에이전트(리뷰어가 패널이면 `SKIPPED:PLAN_PANEL` — 실행 조건은 SKILL.md 3.2) · `{PLAN_MAX}` 5 / light = 1에이전트 3관점(리뷰어가 패널이면 `SKIPPED:PLAN_PANEL`) · 3 / quick = 3.2·3.3 `SKIPPED:PLAN_QUICK` · 0.
+- 깊이: standard = 3.2 3에이전트(리뷰어가 패널이면 `SKIPPED:PLAN_PANEL` — 실행 조건은 SKILL.md 3.2) · `{PLAN_MAX}` 3 / light = 1에이전트 3관점(리뷰어가 패널이면 `SKIPPED:PLAN_PANEL`) · 2 / quick = 3.2·3.3 `SKIPPED:PLAN_QUICK` · 0.
 - **반복 묶음 상한**: 아래를 **모두** 충족하면 3.1·3.4 모두 `P_calc := min(P_calc, light)`로 둔다(3.4는 상한을 적용한 P_calc′로 아래 식을 쓴다). 확인할 수 없으면 부적격이고, 3.4에서 적격을 잃으면 상한 없이 다시 계산한다(상향). P1·승격 ①·⑤가 상한보다 우선하고 T는 바뀌지 않는다.
   ① Spec 작업 계약에 `묶음: {n/N} · 선행 묶음: {선행 Workflow Report 경로}`(n ≥ 2) ② 선행 보고서 부록 B(상태 파일 전문, 헤딩 1단계 강등)의 `### Spec`이 같은 Spec 원문 경로(작업 계약 `기준`)이고 `Plan Verification Summary`가 PROCEED ③ **구조 대응표**: 이번 Plan의 파일·컴포넌트·상태·API 항목이 모두 선행 Plan(부록 B `### Plan`)의 같은 역할 항목에 대응(대응 없는 새 구조가 1개라도 있으면 부적격) ④ 금지 조건 없음 ⑤ 새 `UNKNOWN` 없음, A·B 요소 밴드가 선행 R0 이하.
   기록: `Plan 깊이` 줄에 `반복 묶음 상한({경로})`, 대응표는 Plan에 첨부한다.
@@ -138,7 +138,7 @@ Plan 보강(3.2)·검증 루프(3.3)의 깊이다. §2의 같은 사실로 판�
 |------|----------|-------|-------|
 | 1 Spec | request 또는 직접 | 동일 | 선언 quick: request 생략 — 직접 Spec 분기 계약 + quick 의무 EC |
 | 3.2 Plan 보강 — **P 기준**(§2.1) | 3에이전트 (실행 조건은 SKILL.md 3.2) | **1에이전트 3관점**(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로 — 실행 조건은 SKILL.md 3.2) | `SKIPPED:PLAN_QUICK` |
-| 3.3 `{PLAN_MAX}` — **P 기준** | 5 | **3** (소진 시 승격 ①) | 0 — `SKIPPED:PLAN_QUICK` |
+| 3.3 `{PLAN_MAX}` — **P 기준** | 3 | **2** (소진 시 승격 ①) | 0 — `SKIPPED:PLAN_QUICK` |
 | 4 baseline | unit + E2E | 동일 | unit만 — E2E baseline `SKIPPED:TIER_QUICK` |
 | 5.1 Red | 실행 | 실행 | `SKIPPED:TIER_QUICK` |
 | 5.2 구현 | 구현 | 구현 | **구현 + 신규 테스트 1 dispatch** (§4.1) |
@@ -146,7 +146,7 @@ Plan 보강(3.2)·검증 루프(3.3)의 깊이다. §2의 같은 사실로 판�
 | 7 `{QL_MAX}` | 3 | **2** | **2** (이슈가 없으면 1회에 탈출) |
 | 7.2 simplify | 루프 종료 뒤 1회 스캔 (보고 전용 — 후보를 고치지 않는다) | `SKIPPED:TIER_LIGHT` | `SKIPPED:TIER_QUICK` |
 | 7.3 convention | lint 실행 (7.6의 Bash — 내장 규칙 스크립트 + `conventionLintCommand`) | 동일 | `SKIPPED:TIER_QUICK` |
-| 7.4 test-loop | full | `test-loop --smoke` (단위 테스트 무변경, E2E는 `## Related E2E Specs` 범위) | `test-loop --unit-only` (E2E 미실행) |
+| 7.4 test-loop | full, `--max-iter 3` | `test-loop --smoke --max-iter 2` (단위 테스트 무변경, E2E는 `## Related E2E Specs` 범위) | `test-loop --unit-only --max-iter 2` (E2E 미실행) |
 | 7.5 scope | 실행 | 실행 | 실행 + §4.1 대응 확인 |
 | 7.6 lint | 실행 | 실행 | `SKIPPED:TIER_QUICK` |
 | 7.7 Read-back | 1회 | `SKIPPED:TIER_LIGHT` | `SKIPPED:TIER_QUICK` |
@@ -203,12 +203,12 @@ TDD SKIP이면 5.2는 구현만 하고 이 절은 적용하지 않는다.
 
 | # | 시점 | 트리거 | 효과 |
 |---|------|--------|------|
-| ① | 3.3 (P light) | SKILL.md 3.3 ② 수렴 규칙상 미수렴으로 light 상한 3회 소진 — Low만 남은 CONCERN은 수렴이라 미발동 (상한 평가 전에 판정 — 승인 전 선언 하향으로 줄어든 상한은 제외, §3) | P·T standard, `{PLAN_MAX}` = 5 복원, 카운터 승계(다음 회차부터). 3.2 재실행 없음 |
+| ① | 3.3 (P light) | SKILL.md 3.3 ② 수렴 규칙상 미수렴으로 light 상한 2회 소진 — Low만 남은 CONCERN은 수렴이라 미발동 (상한 평가 전에 판정 — 승인 전 선언 하향으로 줄어든 상한은 제외, §3) | P·T standard, `{PLAN_MAX}` = 3 복원, 카운터 승계(다음 회차부터). 3.2 재실행 없음 |
 | ② | 5.2 완료 직후, Phase 6 전 | 재판정 C′ > T (집계 규칙: 아래) | 새 티어로 Phase 6·7 |
 | ③ | 7.4 회귀 대조 | test-loop **관측 누적**의 `regression` ≥ 1, 또는 판정 불가(러너 완주 N / `unparsed` 잔존을 오케스트레이터도 분류 못 함) | standard, `{QL_MAX}` = 3 복원. 다음 iteration은 standard 단계 전부(7.6+7.3 · 7.4 full)이고, 루프 뒤에 7.2 스캔을 실행한다. 관측된 regression은 수정됐으면 `modified == true`, 남았으면 FAIL이라 다음 iteration이 보장되며, 복원 상한에서도 미PASS면 `BLOCKED:TEST_NOT_GREEN`. 루프 후 7.7·Phase 8(component + a11y) 실행 |
 | ④ | 4 baseline 수집 | R0에 없던 TDD SKIP, 또는 수집 실패(`regression 판정 불가` 선택) | standard. 자율 실행 전이므로 Phase 4의 남은 baseline(E2E 포함)과 5.1(TDD 활성 시)을 새 티어대로 실행한다 |
 | ⑤ | 3.3 (P light) | `CODEX-UNAVAILABLE` = Claude 패널 실패 (유효 verdict 3개 미달 — `references/codex-mode.md` §6) | T standard 기록 후 기존 규칙대로. Codex 호출 실패의 패널 폴백(§7)은 리뷰 수행으로 간주(승격 아님) |
-| ⑥ | 7.4 test-loop (light) | 최종 상태 `UNRESOLVED`에 E2E 실패 잔존 (`full(smoke 미적용: …)`은 관련 spec 부재일 뿐이므로 기록만) | standard + 현재 iteration 종료 후 standard iteration 최소 1회 추가 (탈출 평가는 그 뒤부터) |
+| ⑥ | 7.4 test-loop (light) | 최종 상태 `UNRESOLVED`에 E2E 실패 잔존 (E2E 수정의 재검증 미실행 포함. `full(smoke 미적용: …)`은 관련 spec 부재일 뿐이므로 기록만) | standard + 현재 iteration 종료 후 standard iteration 최소 1회 추가 (탈출 평가는 그 뒤부터) |
 | ⑦ | 각 iteration 종료 시 + Phase 9 진입 직전 + finalization 반영 직전 — T < standard인 동안 | 재판정 C′ > T | 새 티어 + 새 티어 iteration 최소 1회 추가. Phase 9 직전이면 Phase 7을 **새 티어 루프로 재진입** (새 루프, 상한 = 새 티어 `{QL_MAX}`, 종료 조건 동일, 미PASS → `BLOCKED:TEST_NOT_GREEN`)하고 이어서 7.7·Phase 8을 새 티어대로 실행한 뒤 돌아온다. 이력 `⑦: Phase 7 재진입`, 재진입 루프 종료 시 `검증 트리: {git rev-parse HEAD} (dirty: Y/N)` 기록 |
 
 **②·⑦ 집계 규칙**
@@ -237,6 +237,6 @@ TDD SKIP이면 5.2는 구현만 하고 이 절은 적용하지 않는다.
 
 ## 6. smoke E2E (light)
 
-- 7.4는 `test-loop --smoke`로 호출한다. 단위 테스트·frozen 모드·루프 상한은 그대로이고 E2E 범위만 `## Related E2E Specs`(Plan 3.1 목록)로 줄어든다.
+- 7.4는 `test-loop --smoke`로 호출한다. 단위 테스트·frozen 모드는 그대로이고 E2E 범위만 `## Related E2E Specs`(Plan 3.1 목록)로 줄어든다. 루프 상한은 §4 표의 값이다.
 - 목록이 `없음`·섹션 부재·파일 미존재·custom `e2eCommand`면 test-loop이 전체 실행으로 폴백하고 `full(smoke 미적용: {사유})`·`full-command`를 보고한다 — 관련 spec 부재일 뿐이므로 기록만 한다(⑥ 아님).
 - test-loop 종료 출력의 `E2E 실행 수준`·최종 상태를 `Phase Results` 7.4 행에 기록한다.

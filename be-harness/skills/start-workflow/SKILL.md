@@ -20,7 +20,7 @@ user-invocable: true
 - `{RUN_DIR}`·`{RUN_ID}` = `references/run-lifecycle.md`의 생성·재개 검증 결과
 - `{STATE_FILE}` = `{RUN_DIR}/workflow-state.md` · `{IMPL_NOTES}` = `{RUN_DIR}/implementation-notes.md`
 - `{REPORT_DIR}` = run-lifecycle create/resume 출력의 `REPORT_DIR` (위치는 helper가 profile `reportDir`로 정함) · `{WORK_REPORT}` = `{RUN_DIR}/workflow-report.md`
-- `{PLAN_MAX}` = Phase 4.3 상한 (Plan 깊이 P 기준: standard 5 / light 3 / quick 0) · `{QL_MAX}` = Phase 8 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
+- `{PLAN_MAX}` = Phase 4.3 상한 (Plan 깊이 P 기준: standard 3 / light 2 / quick 0) · `{QL_MAX}` = Phase 8 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
 - `{CWD}` = 현재 작업 디렉토리 (프로젝트 루트) · `{buildCommand}` 등 profile 변수 = Pre-flight에서 로드
 
 ## 진입 검사 (모든 모드)
@@ -289,12 +289,11 @@ for iteration in 1..{PLAN_MAX}:
 | 리뷰어 `APPROVE` | **PROCEED** → Phase 4.4 |
 | 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
 | Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
-| `{PLAN_MAX}`회 도달, 미APPROVE | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 5로 계속) |
+| `{PLAN_MAX}`회 도달, 미APPROVE | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 3으로 계속) |
 
-`{PLAN_MAX}`회 도달 시 선택지: "Plan 검증 루프가 {PLAN_MAX}회에 도달했습니다. 미해결 이슈: {요약} — 1. 현재 Plan으로 진행(잔존 이슈를 상태 파일에 기록하고 Phase 4.4로) 2. 루프 계속(5회 추가 반복) 3. 중단(워크플로우 종료)"
+`{PLAN_MAX}`회 도달 시 선택지: "Plan 검증 루프가 {PLAN_MAX}회에 도달했습니다. 미해결 이슈: {요약} — 1. 현재 Plan으로 진행(잔존 이슈를 상태 파일에 기록하고 Phase 4.4로) 2. 중단(워크플로우 종료)"
 
 안전장치:
-- **동일 이슈 3회 반복 지적** → 사용자에게 보고하고 판단 위임 (응답 후 재개/종료)
 - **변경 0건 iteration 발생** → 즉시 중단하고 사용자에게 보고 (무한 핑퐁 방지)
 
 ### Phase 4.4: Plan 확정

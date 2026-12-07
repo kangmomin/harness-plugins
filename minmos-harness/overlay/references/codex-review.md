@@ -33,11 +33,11 @@ Spec·Plan 대비 구현 누락 / 비즈니스 로직 결함 / 레이어 구조 
 
 | 티어 | 총 리뷰 횟수 `{REVIEW_MAX}` | REJECT 재리뷰 | quota 폴백 패널 |
 |------|---------------------------|--------------|----------------|
-| standard | 4 (초회 + 재리뷰 3회) | 최대 3회 | `general-purpose` 1 에이전트 (아래 리뷰 관점 전체) |
+| standard | 3 (초회 + 재리뷰 2회) | 최대 2회 | `general-purpose` 1 에이전트 (아래 리뷰 관점 전체) |
 | light | **2** (초회 + 재리뷰 1회) | 최대 1회 | 동일 (1 에이전트) |
 | quick | 0 — `SKIPPED:TIER_QUICK` (호출 없음) | — | — |
 
-마지막 리뷰도 REJECT면 `BLOCKED:CODEX_REVIEW`. 승격으로 티어가 오르면 새 티어 상한을 쓴다 — quick 출신(사용 0회)은 새 티어 상한으로 최초 실행하고, light → standard는 사용 횟수를 승계한다(잔여 = 4 − 사용). 베이스 승격 ⑦로 Phase 8을 재진입한 뒤의 재리뷰는 그 티어 상한의 **잔여 횟수**만 쓴다 (`overlay/start-workflow.md` §검증 티어 연동).
+마지막 리뷰도 REJECT면 `BLOCKED:CODEX_REVIEW`. 승격으로 티어가 오르면 새 티어 상한을 쓴다 — quick 출신(사용 0회)은 새 티어 상한으로 최초 실행하고, light → standard는 사용 횟수를 승계한다(잔여 = 3 − 사용). 베이스 승격 ⑦로 Phase 8을 재진입한 뒤의 재리뷰는 그 티어 상한의 **잔여 횟수**만 쓴다 (`overlay/start-workflow.md` §검증 티어 연동).
 
 ## Codex 호출 실패 처리
 
@@ -54,7 +54,7 @@ Spec·Plan 대비 구현 누락 / 비즈니스 로직 결함 / 레이어 구조 
 
 **대체 패널 구성**: Plan 검증 루프의 3관점 패널이 아니라 위 "리뷰 관점"을 그대로 사용하는 `general-purpose` 에이전트 **1개**로 대체한다. 상한·선택지는 아래 Phase 8+ 고유값(티어별 `{REVIEW_MAX}` · `BLOCKED:CODEX_REVIEW`)을 그대로 유지한다. 유효 verdict 1개 = 최종값이며, 사망·무효 verdict는 사망 규약 → `degraded_fallback`(베이스 `codexMode` 계약 §6).
 
-## 결과 처리 (REJECT 재리뷰는 티어별 상한까지 — standard 3회 / light 1회)
+## 결과 처리 (REJECT 재리뷰는 티어별 상한까지 — standard 2회 / light 1회)
 
 | Verdict | 처리 |
 |---------|------|
@@ -66,8 +66,7 @@ Spec·Plan 대비 구현 누락 / 비즈니스 로직 결함 / 레이어 구조 
 상한 도달 시 선택지:
 > "Codex 품질 리뷰가 상한({REVIEW_MAX}회)까지 REJECT입니다. 미해결 이슈: {요약}
 > 1. 현재 상태로 진행 — 잔존 이슈를 보고서에 기록하고 다음 Phase로
-> 2. 리뷰 계속 — 3회 추가
-> 3. 중단 — 워크플로우 종료"
+> 2. 중단 — 워크플로우 종료"
 
 `BLOCKED:CODEX_REVIEW` 여도 **자율 실행은 멈추지 않는다.** 선택지 제시는 베이스의 최종 보고 Phase로 이연한다.
 

@@ -19,7 +19,7 @@
 | mm.plan-review | Phase 4.4 | Codex 사용 시 실패 폴백 기록, 리뷰 상한 승계 |
 | mm.conventions | Phase 6/7 BE | 구현에 Post-Math 컨벤션 적용. Phase 7의 convention lint는 스크립트만 실행하므로 산문 컨벤션 검사는 `mm.quality-review`가 본다 |
 | mm.e2e | Phase 7 BE E2E | Post-Math 시드/정리·gRPC 확장, DB 작업 전 db-safety 조건도 충족 |
-| mm.quality-review | Phase 7 BE 루프 직후 | standard 리뷰 상한 4회; advisor 결과만 반환 |
+| mm.quality-review | Phase 7 BE 루프 직후 | standard 리뷰 상한 3회; advisor 결과만 반환 |
 | mm.doc-sync | Phase 7 BE 문서 동기화 | API 변경이면 Apidog로 **치환**. `apiDocsPath` 존재 조건을 사용하지 않음. 생성/수정/삭제 분기는 doc-sync 역할 파일을 따름 |
 
 `mm.quality-review` 실행 주체는 `## Flags` `REVIEW`의 `quality`(`review-config.md` §2)다. `STEPS` `ocr=off`면 아래 OCR 수집을 생략한다. 실제 dispatch 직전에 common 부모 오케스트레이터는 MUST: [ocr-review.md](ocr-review.md)를 읽고 자기 collector로 최신 `--ocr` scope를 준비한다. 현재 scope·규칙 snapshot과 맞는 artifact가 없으면 미사용 시도 디렉터리에 새로 수집하고, advisor에게 BE 소유 파일의 코드 품질 groups·scope identity·두 diff·status/uncovered_paths/진단을 전달한다. advisor가 적용 group_id·파일·미적용 이유를 기존 hook 결과에 함께 반환하도록 프롬프트에 명시한다. minmos overlay에 다른 플러그인의 직접 파일 경로를 요구하지 않는다. OCR 실패는 기존 hook 리뷰로 fallback하며 리뷰 capability·판정·상한·tested_tree 유효 범위는 바꾸지 않는다. Plan hook과 격리 Read-back에는 이 입력을 전달하지 않는다.
