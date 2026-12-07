@@ -1,2 +1,6 @@
 # claude plugin eval 실행 결과 (모델 실행마다 달라진다)
 */evals/results/
+
+# Python 바이트코드
+__pycache__/
+*.pyc
