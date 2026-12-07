@@ -16,12 +16,21 @@ class ModTests(unittest.TestCase):
         for name in MOD_PLUGINS:
             with self.subTest(plugin=name):
                 hooks = json.loads(read(f'{name}/hooks/hooks.json'))
-                # command hook 은 mod 로 옮겼다. 모듈 형식만 남는다.
-                self.assertEqual(set(hooks), {'modules'})
+                # command hook 은 mod 로 옮겼다. 예외: common 의 push Gate (#46, tool.call 은 백그라운드 전환을 끈다).
+                self.assertEqual(set(hooks), {'modules', 'hooks'} if name == 'common' else {'modules'})
                 for module in hooks['modules']:
                     self.assertTrue((ROOT / name / 'hooks' / module).is_file(), module)
                 manifest = json.loads(read(f'{name}/.claude-plugin/plugin.json'))
                 self.assertTrue((ROOT / name / manifest['types']).is_file())
+
+    def test_common_command_hook_is_only_the_push_gate(self):
+        hooks = json.loads(read('common/hooks/hooks.json'))['hooks']
+        self.assertEqual(list(hooks), ['PreToolUse'])
+        [entry] = hooks['PreToolUse']
+        [hook] = entry['hooks']
+        self.assertEqual('Bash', entry['matcher'])
+        self.assertIn('${CLAUDE_PLUGIN_ROOT}/hooks/push_gate.py', hook['command'])
+        self.assertTrue((ROOT / 'common/hooks/push_gate.py').is_file())
 
     def test_be_and_fe_profile_mods_differ_only_in_domain_block(self):
         # 두 파일은 복사본이다. 도메인 블록·atom plugin 이름 외에 어긋나면 한쪽만 고친 것이다.

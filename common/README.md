@@ -157,6 +157,16 @@ work-log mod 도 같은 블록을 넣는다. 이름이 같으면 한 번만 들�
 - be·fe·풀스택·Analyze·Verify 모두 같은 band 1개로 표시한다. 스킬 문서는 바꾸지 않는다.
 - `tool.call` 은 hook 하지 않는다 (도구의 백그라운드 전환을 끄기 때문). Code Mode 한계: [docs/codeact-review.md](../docs/codeact-review.md).
 
+### push 전 Assumption Gate hook (#46)
+
+mod 가 아닌 일반 `PreToolUse` 명령 hook 이다 (`hooks/push_gate.py`). `tool.call` 을 쓰지 않으므로 Bash 의 백그라운드 전환이 유지된다.
+
+- 대상: Bash 의 `git push` 만 (`if: Bash(git push*)` + 스크립트 정규식).
+- 검사: `git_checks.py assumptions` 와 같다. base 는 `origin/HEAD`, 메시지 범위는 `@{upstream}` (없으면 base).
+- 결과: 태그가 있으면 push 를 deny 하고 목록과 `/common:commit-push` Step 3 안내를 돌려준다.
+- 통과: 같은 HEAD 로 스킬의 Gate(`--literal-tags` 포함)가 PASS 하면 push 를 막지 않는다. PASS 는 git dir 의 `harness-assumption-pass` 에 기록된다.
+- 한계: `origin/HEAD` 가 없거나 git 저장소가 아니면 검사하지 않는다. hook 의 cwd 로 검사한다 (`git -C dir push` 의 dir 은 보지 않는다).
+
 ### 커밋 단위 사용량 측정 (#29)
 
 목적: 어떤 방식(스킬 변경, 설정, 습관)을 적용하기 전과 후를 숫자로 비교한다.

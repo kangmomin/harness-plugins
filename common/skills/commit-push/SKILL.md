@@ -112,6 +112,7 @@ python3 -I -B "{COMMON_ROOT}/skills/commit/assets/git_checks.py" assumptions \
   --cwd "{CWD}" --base-ref "{BASE_REF}" --message-base "{UPSTREAM_OR_BASE_REF}"
 ```
 
+- PASS면 helper가 git dir의 `harness-assumption-pass`에 head SHA를 기록한다. common의 `PreToolUse` hook(`hooks/push_gate.py`)은 이 기록이 현재 HEAD와 같거나 자체 검사가 PASS일 때만 `git push`를 허용한다.
 - helper exit 0 + status PASS일 때만 통과한다. exit 1은 태그 발견, exit 2는 Git/파싱 실패다. 파이프라인 마지막 grep의 종료 코드로 판정하지 않는다.
 - 실제 diff hunk의 추가 내용만 검사하므로 파일명/header의 `[Assumption]`은 태그가 아니다. 코드와 미push 메시지 범위를 구분하고 결과의 head SHA를 저장한다.
 - 브랜치가 만들지 않은 레거시 라인은 대상이 아니다. 이미 push된 메시지는 WARN이며 재작성하지 않는다.
