@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only root/base resolution and fail-closed Assumption scanning."""
+"""Root/base resolution and fail-closed Assumption scanning (writes only the PASS marker in the git dir)."""
 import argparse
 import hashlib
 import fnmatch
@@ -150,6 +150,18 @@ def assumption_gate(cwd, base_ref, message_base, literals=()):
                 code_tags=code_tags, message_tags=message_tags, literal_tags=excluded)
 
 
+def marker(root):
+    return Path(root) / os.fsdecode(git(root, 'rev-parse', '--git-path', 'harness-assumption-pass').rstrip(b'\n'))
+
+
+def passed(root):
+    """HEAD SHA of the last Gate PASS in this worktree, or None. hooks/push_gate.py reads it."""
+    try:
+        return marker(root).read_text(encoding='ascii').strip()
+    except (OSError, ValueError):
+        return None
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('action', choices=('base', 'assumptions', 'worktree'))
@@ -175,6 +187,9 @@ def main():
             if not args.message_base:
                 raise ValueError('message-base is required; absence is not an empty commit range')
             result = assumption_gate(args.cwd, args.base_ref, args.message_base, literals)
+            if result['status'] == 'PASS':
+                # Why: the push hook knows no literal-tag review; a PASS for this HEAD lets its push go.
+                marker(result['root']).write_text(result['head'] + '\n', encoding='ascii')
         print(json.dumps(result, ensure_ascii=True, indent=2))
         return 0 if result.get('status', 'PASS') in ('PASS', 'DONE') else 1
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
