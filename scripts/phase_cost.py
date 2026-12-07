@@ -9,6 +9,7 @@
     배정 = Agent 도구 호출에 넣은 `model`·`effort` 인자. 실행 = 에이전트 로그의 assistant 행에 기록된 값. 없는 쪽은 `-`.
   표 2 main 칸 — main 요청을 `{mode}:{phase}` 칸으로 나눈다. Phase 표시 전은 `pre`.
   표 3 도구 사용 — 종류별 호출 수와 결과 크기(bytes). `skills/` 문서는 문서별·방법별(read, bash, body)로 센다.
+  합계 — 에이전트 인자와 Phase 표시의 수. 분모 = main 이 직접 부른 에이전트 중 main 칸이 `pre` 가 아닌 것.
 한계:   main 의 Phase 귀속은 근사값이다. USD 는 계산하지 않는다.
         Claude 밖 모델(Codex 등)의 토큰과 assistant 행이 없는 요청(compaction 등)은 로그에 없다.
         로그에 `cost-state` 행이 있으면 그 누적값과의 차이와 로그가 덮는 비율을 함께 출력한다.
@@ -29,6 +30,8 @@ STATE_FILE = "workflow-state.md"
 RUN_CALL = re.compile(r"workflow_run\.py\S*\s+(create|resume)\b")
 RUN_MODE = re.compile(r"--mode[\s=]+(\w+)")
 AGENT_PHASE = re.compile(r"현재 Phase:\s*(?:Phase\s+)?([\w.]+)")
+# Why: common/hooks/register.tsx 의 DESCRIPTION_PHASE 와 같은 규칙이다. 스킬 규칙대로 시작에 고정하고, ASCII 로 읽어 `Phase 8.4리뷰` 를 8.4 로 읽는다.
+DESCRIPTION_PHASE = re.compile(r"\s*Phase\s+(\d[\w.+]*|[AV]\d+)", re.ASCII)
 STATE_HEADING = re.compile(r"## Current Phase\s+(?:Phase\s+)?([\w.]+)")
 STATE_LINE = re.compile(r"Phase\s+([\w.]+)\s+-\s")
 SKILL_DOC = re.compile(r"(?:skills/[\w.-]+/)?(?:references/[\w.-]+|SKILL)\.md")
@@ -292,6 +295,10 @@ def analyze(path):
         except (OSError, ValueError):
             pass
         usage, phase, uses = scan_agent(log, tools)
+        # Why: main 칸 전환(scan_main)에는 쓰지 않는다. 다른 스킬의 `Phase 3 …` description 이 main 칸을 바꾸지 않게 한다.
+        found = DESCRIPTION_PHASE.match(meta.get("description") or "") if phase == "-" else None
+        if found:
+            phase = clean(found.group(1))
         agent = {"id": os.path.basename(log)[len("agent-"):-len(".jsonl")], "toolUseId": meta.get("toolUseId"),
                  "agentType": meta.get("agentType") or "-", "description": meta.get("description") or "-",
                  "phase": phase, "assigned": "-/-", "ran": usage.ran_text(),
@@ -311,6 +318,13 @@ def analyze(path):
         agent["bucket"], agent["order"] = dispatched.get(parent["toolUseId"], ("-", 0))
     last = len(agents) + 1
     agents.sort(key=lambda agent: (agent["order"] or last, agent["id"]))
+
+    # Why: main 이 직접 부른 에이전트는 부모의 Phase 를 받지 않는다. 여기서 `phase` 는 자기 프롬프트·description 의 값이다.
+    counted = [agent for agent in agents if agent["toolUseId"] in dispatched and agent["bucket"] != "pre"]
+    agent_args = {"agents": len(counted),
+                  "model": sum(not agent["assigned"].startswith("-/") for agent in counted),
+                  "effort": sum(not agent["assigned"].endswith("/-") for agent in counted),
+                  "phase": sum(agent["phase"] != "-" for agent in counted)}
 
     sub_total = zero()
     for agent in agents:
@@ -332,7 +346,7 @@ def analyze(path):
         "total": {"main": main.total(), "sub": sub_total, "all": total}, "mainRan": main.ran_text(),
         "outsideWorkflowShare": round(outside / grand, 4) if grand else 0.0,
         "unattributedShare": round(lost / grand, 4) if grand else 0.0,
-        "costStateDiff": None, "costStateCoverage": None,
+        "agentArgs": agent_args, "costStateDiff": None, "costStateCoverage": None,
     }
     if cost:
         diff, coverage = {}, {}
@@ -377,7 +391,9 @@ def render(result):
             "- 열 순서: %s" % heads,
             "- main 실행 model/effort: %s" % result["mainRan"],
             "- 워크플로우 밖 비율(`pre`): %.1f%%" % (100.0 * result["outsideWorkflowShare"]),
-            "- Phase 로 나누지 못한 비율(main `{mode}:pre`, 에이전트 `-`): %.1f%%" % (100.0 * result["unattributedShare"])]
+            "- Phase 로 나누지 못한 비율(main `{mode}:pre`, 에이전트 `-`): %.1f%%" % (100.0 * result["unattributedShare"]),
+            "- 에이전트 인자(main 이 직접 부른 에이전트, `pre` 칸 제외): model %(model)d/%(agents)d · effort %(effort)d/%(agents)d" % result["agentArgs"],
+            "- Phase 표시가 있는 에이전트: %(phase)d/%(agents)d" % result["agentArgs"]]
     if result["costStateDiff"] is not None:
         covered = " | ".join("-" if value is None else "%.0f%%" % (100.0 * value)
                              for value in (result["costStateCoverage"][name] for name, _ in FIELDS))

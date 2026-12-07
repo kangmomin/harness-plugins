@@ -178,6 +178,40 @@ class PhaseCostTests(unittest.TestCase):
         self.assertIn('| sonnet/low | sonnet-5-5/low+haiku-5-5/low | 4 |', rendered)
         self.assertIn('- main 실행 model/effort: opus-5-5/medium', rendered)
 
+    def test_agent_argument_and_phase_counts_use_main_dispatches_inside_a_run(self):
+        def asked(use_id, text='x', **arguments):
+            return (use_id, 'Agent', {'subagent_type': 'general-purpose', 'prompt': text, **arguments})
+
+        def log(use_id, description, uses=()):
+            return (use_id, {'toolUseId': use_id, 'description': description}, [prompt('x'), assistant(usage(1, 1), uses, message_id=use_id)])
+
+        analyzed = phase_cost.analyze(self.session(
+            [
+                assistant(usage(1, 1), [asked('p1', model='opus', effort='high')], message_id='a'),
+                assistant(usage(1, 1), [bash('t1', 'python3 x/workflow_run.py create --cwd /w --mode be')], message_id='b'),
+                assistant(usage(1, 1), [asked('t2', model='sonnet', effort='low', description='Phase 8.2+8.3 quality scan.'),
+                                        asked('t3', model='opus'), asked('t4'), asked('t6')], message_id='c'),
+                assistant(usage(1, 1), [asked('t5', '현재 Phase: Phase 6.2')], message_id='d'),
+                assistant(usage(1, 1), message_id='e'),
+            ],
+            agents=[
+                log('p1', 'Phase 9 워크플로우 밖'),
+                log('t2', 'Phase 8.2+8.3 quality scan.', [asked('n1', model='opus', effort='max')]),
+                log('n1', 'Phase 3 sweep for gaps'),
+                log('t3', ' Phase V3 검증'),
+                log('t4', 'Phase tracking notes'),
+                ('t5', {'toolUseId': 't5', 'description': 'Phase 8.4리뷰'}, [prompt('현재 Phase: Phase 6.2'), assistant(usage(1, 1), message_id='t5')]),
+                log('t6', 'review of Phase 8.4리뷰'),
+            ]))
+        self.assertEqual({row['id']: row['phase'] for row in analyzed['agents']}, {
+            'p1': '9', 't2': '8.2+8.3', 'n1': '3', 't3': 'V3', 't4': '-', 't5': '6.2', 't6': '-'})
+        # Why: main 칸은 프롬프트의 `현재 Phase:` 줄로만 바뀐다. description 은 에이전트 행에만 쓴다.
+        self.assertEqual({bucket: entry['requests'] for bucket, entry in self.buckets(analyzed).items()}, {'pre': 2, 'be:pre': 2, 'be:6.2': 1})
+        self.assertEqual(analyzed['agentArgs'], {'agents': 5, 'model': 2, 'effort': 1, 'phase': 3})
+        rendered = phase_cost.render(analyzed)
+        self.assertIn('model 2/5 · effort 1/5', rendered)
+        self.assertIn('- Phase 표시가 있는 에이전트: 3/5', rendered)
+
     def test_tool_table_counts_skill_documents_by_method(self):
         tdd = PLUGIN + '/references/tdd.md'
         body = 'Base directory for this skill: %s\n\n# Start Workflow' % PLUGIN
@@ -226,6 +260,7 @@ class PhaseCostTests(unittest.TestCase):
             self.assertEqual(phase_cost.main([empty, '--json']), 0)
         parsed = json.loads(out.getvalue())
         self.assertEqual((parsed[0]['main'], parsed[0]['agents'], parsed[0]['unattributedShare'], parsed[0]['costStateDiff']), ([], [], 0.0, None))
+        self.assertEqual(parsed[0]['agentArgs'], {'agents': 0, 'model': 0, 'effort': 0, 'phase': 0})
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             self.assertEqual(phase_cost.main([empty]), 0)

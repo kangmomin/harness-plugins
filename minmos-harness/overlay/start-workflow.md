@@ -91,12 +91,12 @@ E2E 테스트가 **검증해야 할 핵심 시나리오**를 사용자에게 직
 | Phase 1+ E2E 메인 플로우 수집 | 선언 quick: 질문 없이 `자동 도출` 보관 | 동일 (항상 확보, 재질문 없음) | 동일 |
 | Phase 4 Plan 검증 루프 보강 — **Plan 깊이 P 기준** (베이스 §2.1) | 해당 없음 (4.3 `SKIPPED:PLAN_QUICK`) | quota 폴백 패널 그대로 — 패널 대체는 리뷰 수행으로 간주(베이스 승격 ⑤ 아님) | 동일 |
 | Phase 8 내부 e2e-test / e2e-test-loop | 미호출 (8.6 `SKIPPED:TIER_QUICK`) | `--smoke` 실효 수준에 따라 `overlay/e2e-test.md` §smoke 분기 | 동일 (삽입 전부) |
-| Phase 8+ Codex 품질 리뷰 | **SKIP** (`SKIPPED:TIER_QUICK`, 사용 0회) | **총 2회** (초회 + 재리뷰 1회), quota 폴백 패널 1 에이전트 | 총 4회 (초회 + 재리뷰 3회) |
+| Phase 8+ Codex 품질 리뷰 | **SKIP** (`SKIPPED:TIER_QUICK`, 사용 0회) | **총 2회** (초회 + 재리뷰 1회), quota 폴백 패널 1 에이전트 | 총 3회 (초회 + 재리뷰 2회) |
 | Phase 9 Apidog 동기화 | E2E 결과 없으면 `SKIPPED:DOC_SYNC_DEFERRED` → Phase 12 결정 | 기존 | 기존 |
 
-리뷰 사용 횟수는 `## Verification Tier`에 `- minmos 리뷰 사용: {N}회`로 기록한다 (구 상태면 `Phase Results`의 8+ 행 수로 복원). 승격으로 티어가 오르면 quick 출신(사용 0회)은 새 티어 상한으로 최초 실행하고, light → standard는 사용 횟수를 승계한다(잔여 = 4 − 사용).
+리뷰 사용 횟수는 `## Verification Tier`에 `- minmos 리뷰 사용: {N}회`로 기록한다 (구 상태면 `Phase Results`의 8+ 행 수로 복원). 승격으로 티어가 오르면 quick 출신(사용 0회)은 새 티어 상한으로 최초 실행하고, light → standard는 사용 횟수를 승계한다(잔여 = 3 − 사용).
 
-베이스 승격 ⑦(Phase 10 진입 직전 재판정)로 Phase 8을 새 티어 루프로 재진입한 경우: 재진입 루프에서 파일이 1회라도 수정됐으면(`modified == true`) Codex 품질 리뷰를 그 검증 트리에 대해 **1회 재실행**한다 — 새 티어 규칙(REJECT 시 `codex-review.md`의 수정·재검증·재리뷰)을 따르되 그 티어 상한의 **잔여 횟수**만 쓰고, 잔여 0이면 `BLOCKED:CODEX_REVIEW`. 수정이 없었으면 기존 APPROVE가 유효하다. quick 출신이라 리뷰 이력이 없으면 수정 여부와 무관하게 1회 실행한다.
+베이스 승격 ⑦(Phase 10 진입 직전 재판정)로 Phase 8을 새 티어 루프로 재진입한 경우: 재진입 루프에서 파일이 1회라도 수정됐으면(`modified == true`) Codex 품질 리뷰를 그 검증 트리에 대해 **1회 재실행**한다 — 새 티어 규칙(REJECT 시 `codex-review.md`의 수정·재검증·재리뷰)을 따르되 그 티어 상한의 **잔여 횟수**만 쓰고, 잔여가 0 이하이면 `BLOCKED:CODEX_REVIEW`. 수정이 없었으면 기존 APPROVE가 유효하다. quick 출신이라 리뷰 이력이 없으면 수정 여부와 무관하게 1회 실행한다.
 
 ## quick 문서 동기화 이연 (Phase 12)
 

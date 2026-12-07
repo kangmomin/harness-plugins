@@ -537,6 +537,13 @@ class PlaywrightTests(unittest.TestCase):
         self.assertTrue(any('전역 오류' in u for u in result['unparsed']))
         self.assertTrue(self.analyze('import-error-list.log')['unparsed'])
 
+    def test_global_error_without_message_and_long_message(self):
+        for error in ({'message': ''}, {'message': None}, {}, ''):
+            result = parser.parse_playwright_json({'suites': [], 'stats': {'expected': 0}, 'errors': [error]})
+            self.assertIn('Playwright 전역 오류: (메시지 없음)', result['notes'])
+        result = parser.parse_playwright_json({'suites': [], 'stats': {'expected': 0}, 'errors': [{'message': 'x' * 200}]})
+        self.assertEqual(result['notes'][-1], 'Playwright 전역 오류: ' + 'x' * 120 + '…')
+
     def test_added_soft_error_changes_signature(self):
         for name in ('list.log', 'report.json'):
             current = self.analyze(name)

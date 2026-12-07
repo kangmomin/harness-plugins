@@ -5,7 +5,7 @@
   1) 새 주석 블록은 연속 N줄 이하다 (기본 2 — COMMENT_MAX_BLOCK_LINES 또는 --max-block).
      `/*`·`/**`·`*/` 만 있는 줄은 세지 않고 블록도 끊지 않는다 (빈 `//` 줄은 센다). 지시문(//go:·//nolint·// eslint-… 등)은 블록을 끊는다.
   2) 주석에 Spec 추적 ID(AC-nn·EC-nn·RC-nn)를 쓰지 않는다 — 테스트 이름에 둔다.
-  3) 새 주석 단위(`/* */` 하나, 연속된 `//` 줄 묶음, 줄 끝 주석)의 첫 본문은 `Why:` 또는 `[Assumption]` 으로 시작한다.
+  3) 새 주석 단위(`/* */` 하나, 연속된 `//` 줄 묶음, 줄 끝 주석)의 첫 본문은 `Why:`, `[Assumption]`, `shortcut:` 중 하나로 시작한다.
      "코드로 알 수 없는 이유인가"를 접두사로 고정해 LLM 판정을 없앤다. 단위당 1건, 그 단위의 첫 새 줄에 보고한다.
      예외: Go exported 선언 바로 위에서 그 이름으로 시작하는 문서 주석(`// Load ...`).
 입력: --base REF  = git merge-base(REF, HEAD) → 작업 트리 diff (레포 설치·CI·pre-commit 용)
@@ -37,11 +37,11 @@ DIRECTIVE = re.compile(r'^(?:go:|nolint|export |line |extern |/\s*<reference)'
                        r'|nolint|\+build|lint:ignore|lint:file-ignore|#nosec|#?(?:end)?region\b'
                        r'|@type\b|@vitest-environment|@jest-environment|@flow\b|@license|@preserve)')
 SPEC_ID = re.compile(r'(?<![A-Za-z])(?:AC|EC|RC)-\d')
-REASON_PREFIX = re.compile(r'^(?:Why:|\[Assumption\])')
+REASON_PREFIX = re.compile(r'^(?:Why:|\[Assumption\]|shortcut:)')
 GO_EXPORTED_DECL = re.compile(r'^(?:func\s+(?:\([^)]*\)\s*)?|type\s+|var\s+|const\s+)([A-Z]\w*)')
 MSG_BLOCK = '주석 블록은 {max}줄 이하다 — 이유만 남기고 나머지는 코드·테스트로 옮긴다'
 MSG_SPEC_ID = '주석에 Spec 추적 ID 를 쓰지 않는다 — 테스트 이름에 둔다'
-MSG_REASON = '새 주석은 Why: 또는 [Assumption] 으로 시작한다 — 코드로 알 수 없는 이유만 남긴다'
+MSG_REASON = '새 주석은 Why:, [Assumption], shortcut: 중 하나로 시작한다 — 코드로 알 수 없는 이유만 남긴다'
 
 
 class CheckError(ValueError):
@@ -139,7 +139,7 @@ def go_doc_comment(unit, body, lines):
 
 
 def reason_violations(path, units, numbers, lines):
-    """규칙 3: 새 본문 줄이 있는 주석 단위는 첫 본문이 Why:·[Assumption] 이어야 한다. 단위당 1건."""
+    """규칙 3: 새 본문 줄이 있는 주석 단위는 첫 본문이 Why:·[Assumption]·shortcut: 이어야 한다. 단위당 1건."""
     found = []
     for unit in units:
         bodies = [(n, strip_body(piece)) for n, piece in unit['texts'] if strip_body(piece)]

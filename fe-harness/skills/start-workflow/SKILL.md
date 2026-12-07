@@ -23,7 +23,7 @@ user-invocable: true
 - `{STATE_FILE}` = `{RUN_DIR}/workflow-state.md` · `{IMPL_NOTES}` = `{RUN_DIR}/implementation-notes.md`
 - `{REPORT_DIR}` = run-lifecycle create/resume 출력의 `REPORT_DIR` (위치는 helper가 profile `reportDir`로 정함)
 - `{WORK_REPORT}` = `{RUN_DIR}/workflow-report.md`
-- `{PLAN_MAX}` = Phase 3.3 상한 (Plan 깊이 P 기준: standard 5 / light 3 / quick 0) · `{QL_MAX}` = Phase 7 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
+- `{PLAN_MAX}` = Phase 3.3 상한 (Plan 깊이 P 기준: standard 3 / light 2 / quick 0) · `{QL_MAX}` = Phase 7 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
 - `{CWD}` = 현재 작업 디렉토리 (프로젝트 루트)
 - `{buildCommand}` 등 profile 변수 = `.claude/fe-harness.local.md`에서 로드
 
@@ -60,11 +60,12 @@ user-invocable: true
 - 에이전트 생성 전: 해당 Phase를 `IN_PROGRESS`로 갱신
 - 완료 후: `DONE` / `SKIPPED:{사유}` / `BLOCKED:{사유}` 와 결과 기록
 - 모든 에이전트 프롬프트에 상태 파일 경로, 현재 Phase, 남은 Phase, 배정 model/effort 포함
+- Agent 호출의 `description`은 `Phase {번호}`로 시작한다 (예: `Phase 7.5 scope review`) — 진행 표시와 `scripts/phase_cost.py`가 이 값을 읽는다
 - `## Flags`(MODE·HARD_MODE·TDD·REFLECT·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)는 컨텍스트 요약·세션 재개로 CLI 인자를 잃은 뒤 이어갈 때 **유일한 기준** — CLI 인자와 충돌하면 기록값 우선 + 고지. `run-lifecycle.md`의 재개 검증 성공이 선행 조건이며, `RUN_ID`는 Pre-flight에서 한 번만 생성한다.
 
 ### Model / Effort 선택 규칙
 
-Agent 생성 시 작업 복잡도·난이도·작업량에 맞춰 `model`과 `effort`를 정하고 Agent 도구의 `model`·`effort` 인자로 전달한다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). 호스트 Agent 도구가 `effort` 인자를 받지 않고 에이전트 frontmatter에도 `effort:`가 없으면 서브에이전트는 세션 effort를 상속한다 — 이때 `effort`는 배정 기록이지 적용값이 아니며, `CLAUDE_CODE_EFFORT_LEVEL` 환경변수는 `/model`·`/effort` 선택보다 우선해 값을 고정한다.
+이 스킬은 모든 Agent 호출에 아래 등급표의 `model`과 `effort`를 요구한다(리뷰 패널·탐색 에이전트 포함). 등급은 Plan 단계에서 동결한 종합 난이도와 표 아래의 조정 규칙으로 정하고, 그 행의 두 값을 Agent 도구의 `model`·`effort` 인자에 넣는다. 프롬프트 템플릿의 `[… 기준 선택]`·`[동일 기준]`·`난이도 기준`은 등급을 고르는 기준이고, 값은 표에서 가져온다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). `effort` 인자는 호스트 Agent 도구에 그 인자가 없을 때만 생략한다 — 프롬프트의 `배정 model/effort` 줄은 인자를 대신하지 않는다. 생략하면 서브에이전트는 에이전트 frontmatter의 `effort:`, 없으면 세션 effort를 상속한다. `CLAUDE_CODE_EFFORT_LEVEL` 환경변수는 `/model`·`/effort` 선택보다 우선해 값을 고정한다.
 환경별 모델명이 다르면 같은 등급의 사용 가능한 최신 모델로 치환한다.
 
 | 등급 | 기준 | model | effort |
@@ -225,16 +226,14 @@ for iteration in 1..{PLAN_MAX}:
 | ② 3·4 충족 | **PROCEED** → Phase 3.4 |
 | 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
 | Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
-| `{PLAN_MAX}`회 도달, 미수렴 | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 5로 계속) |
+| `{PLAN_MAX}`회 도달, 미수렴 | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 3으로 계속) |
 
 `{PLAN_MAX}`회 도달 시 선택지:
 > "Plan 검증 루프가 {PLAN_MAX}회에 도달했습니다. 미해결 이슈: {요약}
 > 1. 현재 Plan으로 진행 — 잔존 이슈를 상태 파일에 기록하고 Phase 3.4로
-> 2. 루프 계속 — 5회 추가 반복
-> 3. 중단 — 워크플로우 종료"
+> 2. 중단 — 워크플로우 종료"
 
 안전장치:
-- **동일 이슈 3회 반복 지적** → 사용자에게 보고하고 판단 위임 (응답 후 재개/종료)
 - **변경 0건 iteration 발생** → 즉시 중단하고 사용자에게 보고 (무한 핑퐁 방지)
 
 ### Phase 3.4: Plan 확정
@@ -330,7 +329,7 @@ for iteration in 1..{QL_MAX}:
 ```
 
 **light**: 7.2 = `SKIPPED:TIER_LIGHT`, 7.4 = `test-loop --smoke`, 7.7 = `SKIPPED:TIER_LIGHT`. 승격 ③·⑥·⑦(회귀 · E2E 실패 잔존 · 재판정)은 `references/verification-tier.md` §5 — 티어 전환은 아래 종료 조건 평가보다 먼저 적용하고, ⑥·⑦은 새 티어 iteration을 최소 1회 추가한다. 각 iteration 종료 시(T < standard) ⑦을 재판정한다.
-**`STEPS` off** (티어 생략이 우선): `simplify=off` → 7.2 = `SKIPPED:CONFIG` · `e2e=off` → 7.4 = `test-loop --unit-only` (E2E 부분 `SKIPPED:CONFIG`).
+**`STEPS` off** (티어 생략이 우선): `simplify=off` → 7.2 = `SKIPPED:CONFIG` · `e2e=off` → 7.4 = `test-loop --unit-only` (E2E 부분 `SKIPPED:CONFIG`, `--max-iter`는 티어 값 그대로 넘긴다).
 **quick**: 7.2·7.3·7.6·7.7 = `SKIPPED:TIER_QUICK`, 7.4 = `test-loop --unit-only`. `## Quick Test Evidence`가 있으면(승격 후에도 유지) 7.4에 Evidence 종료 증거 게이트, 7.5에 Evidence 대응 확인을 더한다 (`references/verification-tier.md` §4.1).
 `codexMode: max`: 7.5 scope-reviewer는 Codex `judge` 슬롯, 7.7 복원은 `explore` 슬롯, 7.1·7.6 수정과 7.4 러너 내부의 수정 리프는 `write` 슬롯으로 위임한다 (7.2·7.4 러너는 항상 Claude — 러너 프롬프트에 §8 포인터 1줄 — `references/codex-mode.md`).
 

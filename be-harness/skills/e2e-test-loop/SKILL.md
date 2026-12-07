@@ -3,7 +3,7 @@ name: e2e-test-loop
 description: "E2E 테스트 → 수정 → 재테스트를 최대 5회 반복한다. 'E2E 돌려줘', '테스트 통과할 때까지 고쳐줘' 요청 시 사용."
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, Skill
 user-invocable: true
-argument-hint: "[--skip-doctor] [--smoke]"
+argument-hint: "[--skip-doctor] [--smoke] [--max-iter N]"
 ---
 
 > **Project Overrides**: 실행 전 `.claude/be-harness/common.md`와 `.claude/be-harness/skills/e2e-test-loop.md`를 Read.
@@ -21,7 +21,7 @@ argument-hint: "[--skip-doctor] [--smoke]"
 - `{RUN_REPORT}` = `{E2E_RUN_DIR}/e2e-run-report.md` (루프 중 누적하는 원시 기록)
 - `{REPORT_DIR}` = 워크플로우 안에서는 전달받은 `{REPORT_DIR}`(run-lifecycle 출력), 단독 실행이면 `run-context.md`의 `harness_store.py report-dir` 출력 `reportDir`
 - `{EXECUTED_ITERATIONS}` = 실제 케이스를 실행하고 기록한 회차 수 (신규 실행은 0, 재개 시 기존 기록에서 복원). 하위 호출 횟수와 구분한다.
-- `{MAX_ITER}` = 5 (`--smoke` 시 3)
+- `{MAX_ITER}` = `--max-iter N`이 있으면 N, 없으면 5 (`--smoke` 시 3)
 - `{RENDERER}` = `${CLAUDE_PLUGIN_ROOT}/skills/e2e-test-loop/assets/render_e2e_report.py`
 - `{CWD}` = 현재 작업 디렉토리 (프로젝트 루트)
 
@@ -32,7 +32,8 @@ argument-hint: "[--skip-doctor] [--smoke]"
 | `--skip-doctor` | `-sd` | 루프 진입 전 환경 probe를 건너뛴다 (사용자 책임) |
 | `--skip-server` | `-ss` | 하위 `e2e-test`에 전달. 외부 서버의 수정 반영 확인은 Step 3 참조 |
 | `--no-lock` | | 하위 `e2e-test` 에 그대로 전달해 실행 락을 건너뛴다 (단독 실행/디버깅 전용) |
-| `--smoke` | | 하위 `e2e-test --smoke` 전달(`BASE-01` + `EC-*` 전수만) + `{MAX_ITER}` = 3. 실효 수준은 e2e-test가 Step 2에서 확정한다 (0건·EC 표 없음이면 full 폴백) |
+| `--smoke` | | 하위 `e2e-test --smoke` 전달(`BASE-01` + `EC-*` 전수만) + `{MAX_ITER}` 기본 3. 실효 수준은 e2e-test가 Step 2에서 확정한다 (0건·EC 표 없음이면 full 폴백) |
+| `--max-iter N` | | `{MAX_ITER}` 재정의 (`--smoke`보다 우선). N이 양의 정수가 아니면 기본값 유지 |
 
 **Language**: 유저와의 모든 대화는 profile의 `language` 값(기본 `ko`, 한국어)을 따른다.
 
