@@ -8,6 +8,28 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-12-07 루프 상한을 난이도별 최대 3회로
+
+BE 1.20.0, FE 1.19.0, common 0.29.0, minmos 2.10.0. `start-workflow` 안의 루프 상한을 티어(하 = quick, 중 = light, 상 = standard)로 나누고 3회를 넘지 않게 했다.
+
+| 루프 | quick | light | standard | 전 값 |
+|---|---|---|---|---|
+| Plan 검증 `{PLAN_MAX}` (BE 4.3, FE 3.3) | 0 | 2 | 3 | 0 / 3 / 5 |
+| 풀스택 Plan 검증 (4.4) | — | — | 3 | 5 |
+| 품질 루프 `{QL_MAX}` | 2 | 2 | 3 | 같음 |
+| BE 8.6 `e2e-test-loop` (워크플로우 안) | 생략 | 2 | 3 | 생략 / 3 / 5 |
+| FE 7.4 `test-loop` (워크플로우 안) | 2 | 2 | 3 | 5 / 5 / 5 |
+| minmos 품질 리뷰 `{REVIEW_MAX}` | 생략 | 2 | 3 | 생략 / 2 / 4 |
+
+- 상한 도달 뒤의 "N회 추가" 선택지를 지웠다 (BE 4.3, FE 3.3, 풀스택 4.4, minmos 품질 리뷰). 선택지는 "현재 상태로 진행 / 중단" 2개다.
+- Plan 검증 루프의 "동일 이슈 3회 반복 지적" 안전장치를 지웠다. 상한 3회에서는 항상 상한 회차와 같은 시점이고, "응답 후 재개"가 상한을 넘는 경로가 된다.
+- `/be-harness:e2e-test-loop`, `/fe-harness:test-loop`: 새 플래그 `--max-iter N`. 워크플로우가 티어 값을 넘긴다 (`e2e=off` 에서도 넘긴다). 단독 실행의 기본값(5회, BE `--smoke` 3회)은 그대로다.
+- `/fe-harness:test-loop`: 마지막 회차에서 수정했으면 재검증 미실행을 기록하고 `UNRESOLVED` 로 끝낸다. FE 승격 ⑥ 이 이 상태를 포함한다.
+- 풀스택: 승인 화면에서 통신 계약을 "수정"한 뒤의 4.4 재진입은 새 루프다 (상한 3회를 새로 센다). 전에는 상한을 공유했다.
+- 승격 ①: light 상한 2회 소진 → standard, `{PLAN_MAX}` = 3, 카운터 승계 (1회 추가). minmos 리뷰의 승격 뒤 잔여 = 3 − 사용.
+- 근거: 사용자 결정 (2026-12-07). [FreeHand](https://github.com/microsoft/FreeHand) 검토 뒤에 루프 상한을 유지하되 줄이기로 했다. 2026-11 실측에서 `start-workflow` 의 비용은 플러그인 없는 조건의 8.8배였다.
+- 남은 한계: 이 변경의 비용·품질 효과를 재지 않았다. light Plan 이 2회 안에 APPROVE 를 받지 못하면 승격 ① 로 T 도 standard 가 된다 (전보다 자주 일어난다). 프로젝트에 복사한 옛 minmos 오버레이는 다시 init 하기 전까지 옛 값을 쓴다. 변경 전에 시작한 run 은 다음 회차부터 새 표를 쓴다. standard 에서 E2E 가 상한까지 실패해도 품질 루프에 BLOCKED 코드가 없는 기존 문제는 고치지 않았다. Codex 리뷰를 쓰지 못해서 Claude 패널 3관점으로 검토했다.
+
 ## 2026-12-06 에이전트 model·effort 인자와 Phase 표시의 규칙 문장
 
 BE 1.19.2, FE 1.18.2, common 0.28.2. `start-workflow` 의 Agent 호출에 `model`·`effort` 인자와 Phase 표시가 들어가도록 규칙 문장을 고치고, 지켜진 수를 집계에 더했다.

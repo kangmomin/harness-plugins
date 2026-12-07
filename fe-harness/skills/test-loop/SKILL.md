@@ -3,7 +3,7 @@ name: test-loop
 description: "단위 테스트와 E2E 테스트를 실행하고, 실패하면 수정 후 재실행을 최대 5회 반복한다. '테스트 통과할 때까지 고쳐줘' 요청 시 사용."
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion
 user-invocable: true
-argument-hint: "[--smoke] [--unit-only] [--no-lock]"
+argument-hint: "[--smoke] [--unit-only] [--no-lock] [--max-iter N]"
 ---
 
 > **Project Overrides**: 실행 전 `.claude/fe-harness/common.md`와 `.claude/fe-harness/skills/test-loop.md`를 Read.
@@ -16,7 +16,7 @@ argument-hint: "[--smoke] [--unit-only] [--no-lock]"
 # Test Loop
 
 단위 테스트와 E2E 테스트를 실행하고, 실패 시 코드를 수정한 후 재실행한다.
-최대 5회 반복하며, 모든 테스트가 통과하면 조기 종료한다.
+최대 `{MAX_ITER}`회(기본 5, `--max-iter N`이 있으면 N) 반복하며, 모든 테스트가 통과하면 조기 종료한다.
 
 **Language**: 유저와의 모든 대화는 profile의 `language` 값(기본 `ko`, 한국어)을 따른다.
 
@@ -57,7 +57,8 @@ frozen 모드에서는 테스트 파일(케이스·단언·fixture·스냅샷)�
 |--------|------|
 | `--no-lock` | E2E 단계(Step 2)의 실행 락을 건너뛴다. 단독 실행/디버깅 전용 — 다른 에이전트와 동시에 돌면 dev 서버 포트가 충돌한다 |
 | `--unit-only` | Step 1(단위 테스트, runner fallback 포함)만 실행하고 Step 2(E2E)는 run-context·락·실행 모두 건너뛴다. `--smoke`보다 우선한다. `E2E 실행 수준: SKIPPED:UNIT_ONLY`로 보고하며, 이 SKIP은 `ALL PASS`를 막지 않는다 |
-| `--smoke` | E2E 범위만 축소한다 — 전달받은 상태 파일의 `## Related E2E Specs` 목록 파일만 실행. 단위 테스트·루프 상한 5·frozen 모드는 무변경. 목록이 `없음`·섹션 부재·파일 미존재·custom `e2eCommand`면 전체 실행(fail-safe) |
+| `--smoke` | E2E 범위만 축소한다 — 전달받은 상태 파일의 `## Related E2E Specs` 목록 파일만 실행. 단위 테스트·루프 상한·frozen 모드는 무변경. 목록이 `없음`·섹션 부재·파일 미존재·custom `e2eCommand`면 전체 실행(fail-safe) |
+| `--max-iter N` | `{MAX_ITER}` 재정의. N이 양의 정수가 아니면 기본값 유지 |
 
 ---
 
@@ -66,7 +67,7 @@ frozen 모드에서는 테스트 파일(케이스·단언·fixture·스냅샷)�
 실패마다 요구·기준 문서에서 기대 동작을 확인하고 구현 오류 / 테스트 오류 / 환경 문제를 구분한다. 테스트 오류는 기존 `[TestConflict]`·수정 권한 계약을 따르며, 현재 응답에 맞추어 기대값을 완화하거나 테스트를 삭제하지 않는다. 필수 검증 완료 후 추가 반복에는 새 근거·미검증 가설·수정 영향이 필요하다.
 
 ```
-for iteration in 1..5:
+for iteration in 1..{MAX_ITER}:
   1. 단위 테스트 실행
   2. 실패 시 → 원인 분석 → 코드 수정 → modified = true
   3. E2E 테스트 실행 (e2eRunner가 none이 아니고 `--unit-only`가 아닌 경우)
@@ -158,7 +159,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/config/assets/profile.py" run --domain fe 
 
 - `modified == false` → 루프 탈출. 실행한 테스트의 실제 결과로 판정하며 E2E SKIP/BLOCKED가 있으면 전체 `ALL PASS`로 표시하지 않는다 (`SKIPPED:UNIT_ONLY`는 호출자가 요청한 범위이므로 예외 — 단위 테스트 결과로 판정)
 - `modified == true` → 수정사항 있음, 다음 iteration
-- 5회 도달 → 미해결 사항 보고 후 강제 탈출 (마지막 E2E가 축소 실행이면 `E2E 실행 수준: reduced` — 최종 트리의 full 결과가 없으므로 `ALL PASS` 금지)
+- `{MAX_ITER}`회 도달 → 미해결 사항 보고 후 강제 탈출. 마지막 회차에서 수정했으면 재검증 미실행을 기록하고 `UNRESOLVED`로 끝낸다 (마지막 E2E가 축소 실행이면 `E2E 실행 수준: reduced` — 최종 트리의 full 결과가 없으므로 `ALL PASS` 금지)
 
 ---
 

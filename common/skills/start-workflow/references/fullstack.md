@@ -168,14 +168,14 @@ Plan 규칙:
 - 프론트는 계약 확정 전 mock shape를 임의로 만들지 않는다.
 - 백엔드는 프론트 화면 로직을 추측해서 응답 필드를 늘리지 않는다.
 
-### Phase 4.4: Plan Verification Loop (최대 5회)
+### Phase 4.4: Plan Verification Loop (최대 3회)
 
 설치 overlay의 `phase4.review` hook을 적용하고 폴백 기록/상한을 동일 iteration에 반영한다.
 
 통신 계약 + BE/FE/공용 Plan에 대해 검증 루프를 통과해야 확정된다. **리뷰어 = `REVIEW`의 `plan`** (`review-config.md` §2 — `codex`: Codex `review` 슬롯(`$CODEX_MODELS` — 기본 effort 티어링: Simple·Standard → xhigh / Complex·Critical → max), `gemini`: gemini CLI(§3), `claude`: Claude 3관점 패널(`codex-mode.md` §6)).
 
 ```
-for iteration in 1..5:
+for iteration in 1..3:
   ① Plan 리뷰 (Architect 관점, 리뷰어 = REVIEW plan) — stateless 보완을 위해 매회 전달:
      Spec / 통신 계약 v최신 / BE·FE·공용 Plan v최신
      / (N≥2) 이전 iteration Diff 요약 + 기각 피드백·사유
@@ -191,15 +191,15 @@ for iteration in 1..5:
 | 리뷰어 `APPROVE` | **PROCEED** → 통신 계약·Plan 승인(아래) → ExitPlanMode로 Plan 확정 |
 | 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
 | Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유 기록 후 진행. Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
-| 5회 도달, 미APPROVE | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 |
+| 3회 도달, 미APPROVE | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 |
 
-5회 도달 시 선택지:
-> "Plan 검증 루프가 5회에 도달했습니다. 미해결 이슈: {요약}
-> 1. 현재 Plan으로 진행 2. 루프 계속 (5회 추가) 3. 중단"
+3회 도달 시 선택지:
+> "Plan 검증 루프가 3회에 도달했습니다. 미해결 이슈: {요약}
+> 1. 현재 Plan으로 진행 2. 중단"
 
-안전장치: 동일 이슈 3회 반복 지적 → 사용자 판단 위임 / 변경 0건 iteration → 즉시 중단·보고.
+안전장치: 변경 0건 iteration → 즉시 중단·보고.
 
-루프 종료 후 `ExitPlanMode` 전의 승인 화면에서 **통신 계약을 별도 항목으로 먼저** 보여 준다: 최종 Integration Contract(`CT-nn` 표)의 승인 / 수정 / 중단을 받는다 (Plan 승인과 같은 절차 — 따로 한 번 더 묻지 않는다). 수정이면 No Silent Contract Drift대로 Phase 2(해당 조항만) → 3 → 4.1~4.3(영향받는 Plan) → 4.4 루프를 다시 거치고, 바뀐 조항만 재승인받는다. 이 재진입은 4.4 루프 상한·안전장치를 공유한다. 승인 시각은 Plan과 함께 보관했다가 Phase 5에서 `Plan Verification Summary`에 기록한다. FE를 같은 실행에서 구현하므로 FE 레포 이슈는 만들지 않는다 (BE 단일 도메인 Phase 4.5와 다른 점).
+루프 종료 후 `ExitPlanMode` 전의 승인 화면에서 **통신 계약을 별도 항목으로 먼저** 보여 준다: 최종 Integration Contract(`CT-nn` 표)의 승인 / 수정 / 중단을 받는다 (Plan 승인과 같은 절차 — 따로 한 번 더 묻지 않는다). 수정이면 No Silent Contract Drift대로 Phase 2(해당 조항만) → 3 → 4.1~4.3(영향받는 Plan) → 4.4 루프를 다시 거치고, 바뀐 조항만 재승인받는다. 이 재진입은 바뀐 조항에 대한 새 4.4 루프다 (상한 3회를 새로 센다). 승인 시각은 Plan과 함께 보관했다가 Phase 5에서 `Plan Verification Summary`에 기록한다. FE를 같은 실행에서 구현하므로 FE 레포 이슈는 만들지 않는다 (BE 단일 도메인 Phase 4.5와 다른 점).
 이어서 완료 조건·티어·원격 효과를 포함한 Plan을 공유한다. 같은 Spec·Plan·대상·효과의 기존 승인을 재사용하고 미승인 변경만 구체적으로 승인받는다. `ExitPlanMode`로 Plan을 확정하며 호스트 필수 승인은 따른다. 상태 파일에 `Plan Verification Summary`(Total Iterations / Convergence / 잔존 이슈)를 기록한다.
 
 ## Phase 5: 브랜치 + 상태 파일
@@ -250,13 +250,13 @@ TDD 활성 시 **테스트 파일 수정 금지**와 `[TestConflict]` 보고 규
 
 Phase 7 시작 전 `{STATE_FILE}`의 상태를 갱신한다. 각 도메인 루프의 서브 에이전트는 도메인별 실패 심각도에 맞는 model/effort를 Agent 도구 인자로 전달한다.
 
-- **백엔드 루프**: ① build + `{lintCommand}` + `{testCommand}` (BE `quality-loop.md` Phase 8.1 — lint 실패는 범위 안 파일만 수정) ② simplify 스캔 — 루프 안에서 실행하지 않는다 (아래 "루프 뒤 simplify 스캔") ③ convention lint — `/be-harness:convention-check --lint-only` (아래) ④ `/be-harness:e2e-test-loop` ⑤ API 계약 변경 + `apiDocsPath` 존재 시 문서 동기화
-- **프론트엔드 루프**: ① build + type-check ② simplify 스캔 — 루프 안에서 실행하지 않는다 ③ convention lint — `/fe-harness:convention-check --lint-only` (아래) ④ `/fe-harness:test-loop` ⑤ lint — FE `agent-prompts.md` Phase 7.6 절차의 lint 부분만 (Bash 직접 실행, 실패 시에만 수정 위임. 7.6 안의 "Convention lint (7.3)" 블록은 실행하지 않는다 — ③이 실행한다)
+- **백엔드 루프**: ① build + `{lintCommand}` + `{testCommand}` (BE `quality-loop.md` Phase 8.1 — lint 실패는 범위 안 파일만 수정) ② simplify 스캔 — 루프 안에서 실행하지 않는다 (아래 "루프 뒤 simplify 스캔") ③ convention lint — `/be-harness:convention-check --lint-only` (아래) ④ `/be-harness:e2e-test-loop --max-iter 3` ⑤ API 계약 변경 + `apiDocsPath` 존재 시 문서 동기화
+- **프론트엔드 루프**: ① build + type-check ② simplify 스캔 — 루프 안에서 실행하지 않는다 ③ convention lint — `/fe-harness:convention-check --lint-only` (아래) ④ `/fe-harness:test-loop --max-iter 3` ⑤ lint — FE `agent-prompts.md` Phase 7.6 절차의 lint 부분만 (Bash 직접 실행, 실패 시에만 수정 위임. 7.6 안의 "Convention lint (7.3)" 블록은 실행하지 않는다 — ③이 실행한다)
 
 **③ convention lint (에이전트 아님)**: ③ 직전에 common 오케스트레이터가 writer 종료 후 자기 collector로 최신 scope를 수집한다 (`--ocr` 없음, `--out`으로 저장 — 그 scope.json의 절대 경로가 `{SCOPE_FILE}`이다). 그 다음 오케스트레이터가 Skill tool로 도메인 스킬을 `--lint-only --scope {SCOPE_FILE} --start-sha {START_SHA}` 인자와 함께 직접 부른다. LLM은 컨벤션을 판정하지 않는다. 반환된 수정 대상 finding을 그 도메인의 소유 경로로 거른 뒤 domain owner 수정에 넘기고, 그 도메인의 수정으로만 센다. 보고만·`pre_existing` 항목은 수정으로 세지 않는다.
 **루프 뒤 simplify 스캔 (② — 1회, 보고 전용)**: 두 도메인 루프가 끝난 뒤 도메인마다 1회 `/be-harness:simplify-loop --dry-run`, `/fe-harness:simplify-loop --dry-run`을 실행한다. 후보는 고치지 않고 Workflow Report에만 남긴다. 탈출 조건의 "수정 0건"에 넣지 않는다.
 
-`STEPS` off(`review-config.md` §5): `simplify=off` → 양쪽 ②(루프 뒤 스캔) = `SKIPPED:CONFIG` · `e2e=off` → BE ④ = `SKIPPED:CONFIG`, FE ④ = `test-loop --unit-only` · `ocr=off` → 아래 OCR 수집 생략.
+`STEPS` off(`review-config.md` §5): `simplify=off` → 양쪽 ②(루프 뒤 스캔) = `SKIPPED:CONFIG` · `e2e=off` → BE ④ = `SKIPPED:CONFIG`, FE ④ = `test-loop --unit-only --max-iter 3` · `ocr=off` → 아래 OCR 수집 생략.
 품질 루프도 공유 index를 사용하므로 BE → FE 순차 실행한다. 빌드/타입 체크는 명령별 exit code를 판정하며 로그 tail 사용 시 Bash `pipefail`을 적용한다.
 MUST: [ocr-review.md](ocr-review.md)를 읽고 루프 뒤 Simplify 스캔 직전에 common 오케스트레이터가 writer 종료 후 자기 collector로 최신 scope를 `--ocr` 수집한다. 각 도메인 러너에는 해당 소유 파일·역할의 검증된 groups와 status/uncovered_paths/진단을 전달하고, 러너는 실제 중첩 스킬의 스캔 입력에 인계한다. 수정이 발생하면 다음 리뷰 전에 새 artifact를 수집한다. 적용 group_id·파일·역할 및 미적용 이유를 기존 Phase 근거에 반환·보존한다. 기존 순서·수정 권한·상한은 그대로이며 OCR 실패는 기존 리뷰로 fallback한다.
 각 도메인의 테스트 실패는 해당 도메인 `## Test Baseline`과 대조해 `regression` / `pre_existing` / `new_red` / `flaky`로 분류한다 (`fullstack-tdd.md`의 "Phase 7: 도메인별 회귀 대조").

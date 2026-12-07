@@ -180,7 +180,7 @@ Agent tool:
   model: [테스트 실패 심각도 기준 선택]
   effort: [테스트 실패 심각도 기준 선택]
   prompt: |
-    프로젝트 루트 {CWD}에서 Skill tool로 /fe-harness:test-loop {TIER = light면 `--smoke` · quick이면 `--unit-only`} 를 실행하세요.
+    프로젝트 루트 {CWD}에서 Skill tool로 /fe-harness:test-loop {TIER = light면 `--smoke` · quick이면 `--unit-only`} --max-iter {TIER = standard면 3, 그 외 2} 를 실행하세요.
     상태 파일 `{STATE_FILE}`을 읽고 Phase 7.4 상태를 갱신하세요.
     배정 model/effort: {model}/{effort}
 
