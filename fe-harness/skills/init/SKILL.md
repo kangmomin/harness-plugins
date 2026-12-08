@@ -14,10 +14,6 @@ user-invocable: true
 
 플러그인에서 사용하는 모든 환경 설정을 한 번에 세팅한다.
 
-## 생성 기능의 지원 범위
-
-framework·typescript·testRunner·uiLibrary 선택을 함께 검증한다. component SKILL.md Step 1의 조합 표를 먼저 읽는다. Nuxt는 Vue SFC를 생성하고 JavaScript는 TS 문법을 생성하지 않는다. Nuxt+Jest나 Vue+React 전용 UI를 선택하면 기본 generator 미지원임을 설정 저장 전에 알린다. 기존 프로젝트에서 그 조합을 사용하는 profile을 임의 React/Vitest로 바꾸지 않으며, 검증된 프로젝트 템플릿이 없으면 생성 작업은 BLOCKED다. Vitest globals 설정을 true로 바꾸는 작업은 요구하지 않는다.
-
 **Language**: 유저와의 모든 대화는 profile의 `language` 값(기본 `ko`, 한국어)을 따른다.
 
 ---
@@ -26,8 +22,8 @@ framework·typescript·testRunner·uiLibrary 선택을 함께 검증한다. comp
 
 | # | 항목 | 관련 스킬 |
 |---|------|----------|
-| 1 | 프레임워크 선택 | component, request, start-workflow |
-| 2 | UI 라이브러리 선택 | component, default-conventions |
+| 1 | 프레임워크 선택 | start-workflow |
+| 2 | UI 라이브러리 선택 | default-conventions |
 | 3 | 상태관리 라이브러리 선택 | default-conventions |
 | 4 | 테스트 러너 선택 | unit-test, test-loop |
 | 5 | E2E 러너 선택 | e2e-test, test-loop |
@@ -35,7 +31,7 @@ framework·typescript·testRunner·uiLibrary 선택을 함께 검증한다. comp
 | 7 | TypeScript 설정 확인 | lint-check, convention-check |
 | 8 | ESLint/Prettier 확인 | lint-check |
 | 9 | 컨벤션 선택 | convention-check |
-| 10 | Storybook 사용 여부 | component |
+| 10 | Storybook 사용 여부 | doctor |
 | 11 | 새 주석 검사 설치 (선택) | convention-check |
 
 ---
@@ -138,7 +134,7 @@ framework·typescript·testRunner·uiLibrary 선택을 함께 검증한다. comp
 #### 3.7 Storybook
 
 > "Storybook을 사용하나요?"
-> 1. `true` — 사용 (컴포넌트 생성 시 .stories.tsx 자동 생성)
+> 1. `true` — 사용
 > 2. `false` — 사용 안 함 (기본값)
 
 #### 3.8 Codex 사용 모드
@@ -243,7 +239,7 @@ mkdir -p .claude/fe-harness/skills .claude/fe-harness/agents
 - `skills/{skill-name}.md` — 특정 스킬 전용
 - `agents/{agent-name}.md` — 특정 에이전트 전용
 
-파일은 전부 선택. start-workflow Phase 11 의 보완점이 자동으로 append 된다.
+파일은 전부 선택.
 ```
 
 ### Step 5: 새 주석 검사 설치 (선택)

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """실행별 경로 생성과 명시적 재개 검증. 소스/상태 본문은 변경하지 않는다.
 
-create --cwd DIR --mode be|fe|fs|analyze|verify [--report-dir V]
+create --cwd DIR --mode be|fe|fs [--report-dir V]
 resume --cwd DIR --mode MODE --state STATE_FILE
-save-verify-commands --cwd DIR --mode verify --state STATE_FILE --commands JSON
 성공 시 절대 경로/실행 ID JSON 출력, 검증 실패 시 exit 2, 경로·profile·git 오류는 exit 1 BLOCKED:STORE_CONFIG.
 REPORT_DIR·RUN_DIR 위치는 같은 폴더의 harness_store.py가 profile reportDir로 정한다.
 """
@@ -16,8 +15,6 @@ import sys
 import tempfile
 import uuid
 
-
-VERIFY_COMMAND_KEYS = {'lintCommand', 'buildCommand', 'typeCheckCommand', 'testCommand'}
 _STORE_SPEC = importlib.util.spec_from_file_location('harness_store', Path(__file__).with_name('harness_store.py'))
 store = importlib.util.module_from_spec(_STORE_SPEC)
 _STORE_SPEC.loader.exec_module(store)
@@ -44,37 +41,6 @@ def load_json(path):
     return json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=unique)
 
 
-def verify_commands(data, record):
-    if not isinstance(data, dict) or type(data.get('schema_version')) is not int or data['schema_version'] != 1:
-        raise ValueError('invalid verify commands snapshot version')
-    if data.get('run_id') != record['run_id'] or data.get('cwd') != record['cwd']:
-        raise ValueError('verify commands snapshot belongs to another run or cwd')
-    commands = data.get('commands')
-    if not isinstance(commands, dict) or set(commands) != VERIFY_COMMAND_KEYS or not all(isinstance(value, str) for value in commands.values()):
-        raise ValueError('verify commands snapshot requires four resolved command strings')
-    if not isinstance(data.get('profile_path'), str) or not Path(data['profile_path']).is_absolute():
-        raise ValueError('verify commands snapshot requires an absolute profile_path')
-    if not isinstance(data.get('profile_sha256'), str) or not re.fullmatch(r'[0-9a-f]{64}', data['profile_sha256']):
-        raise ValueError('verify commands snapshot requires profile_sha256')
-    return data
-
-
-def save_verify_commands(cwd, state, source):
-    state = Path(state)
-    if not state.is_absolute() or state.name != 'workflow-state.md':
-        raise ValueError('verify commands require the absolute STATE_FILE path')
-    directory = state.parent.resolve(strict=True)
-    record = load_json(directory / 'run.json')
-    if not isinstance(record, dict) or record.get('cwd') != str(cwd) or record.get('mode') != 'verify' or not re.fullmatch(r'[0-9a-f]{32}', str(record.get('run_id', ''))):
-        raise ValueError('verify commands run identity mismatch')
-    data = verify_commands(load_json(source), record)
-    destination = directory / 'verify-commands.json'
-    with destination.open('x', encoding='utf-8') as stream:
-        json.dump(data, stream, ensure_ascii=False, indent=2)
-        stream.write('\n')
-    return {'VERIFY_COMMANDS_FILE': str(destination), 'VERIFY_COMMANDS': data}
-
-
 def run_paths(directory, record):
     paths = {
         "CWD": record["cwd"], "MODE": record["mode"], "RUN_ID": record["run_id"],
@@ -86,8 +52,6 @@ def run_paths(directory, record):
     }
     if 'report_dir' in record:
         paths['REPORT_DIR'] = record['report_dir']
-    if record['mode'] == 'verify':
-        paths['VERIFY_COMMANDS_FILE'] = str(directory / 'verify-commands.json')
     return paths
 
 
@@ -139,19 +103,16 @@ def resume(cwd, mode, state):
         raise ValueError("재개 대상의 Remaining Phases가 없거나 중복됨")
     if remaining[0].strip() in ("없음", "- 없음"):
         raise ValueError("완료된 실행은 재개하지 않음 — create로 새 실행 시작")
-    if mode == 'verify':
-        paths['VERIFY_COMMANDS'] = verify_commands(load_json(paths['VERIFY_COMMANDS_FILE']), record)
     paths['warnings'] = warnings
     return paths
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("create", "resume", "save-verify-commands"))
+    parser.add_argument("action", choices=("create", "resume"))
     parser.add_argument("--cwd", required=True)
-    parser.add_argument("--mode", required=True, choices=("be", "fe", "fs", "analyze", "verify"))
+    parser.add_argument("--mode", required=True, choices=("be", "fe", "fs"))
     parser.add_argument("--state")
-    parser.add_argument("--commands", help='Resolved Verify commands JSON; saved once before execution')
     parser.add_argument("--report-dir", help="profile reportDir 대신 쓸 값 (테스트·수동용)")
     args = parser.parse_args()
     try:
@@ -164,18 +125,11 @@ def main():
             raise ValueError("create는 기존 상태 파일을 받지 않음")
         if args.report_dir is not None and args.action != "create":
             raise ValueError("--report-dir는 create에만 씀")
-        if args.action == 'save-verify-commands':
-            if args.mode != 'verify' or not args.state or not args.commands:
-                raise ValueError('save-verify-commands requires verify mode, --state and --commands')
-            result = save_verify_commands(cwd, args.state, args.commands)
+        if args.action == "create":
+            value = args.report_dir if args.report_dir is not None else profile_value(cwd, args.mode)
+            result = create(cwd, args.mode, value)
         else:
-            if args.commands:
-                raise ValueError('--commands is only valid for save-verify-commands')
-            if args.action == "create":
-                value = args.report_dir if args.report_dir is not None else profile_value(cwd, args.mode)
-                result = create(cwd, args.mode, value)
-            else:
-                result = resume(cwd, args.mode, args.state)
+            result = resume(cwd, args.mode, args.state)
     except store.ConfigError as error:
         print("BLOCKED:STORE_CONFIG — %s" % error, file=sys.stderr)
         return 1

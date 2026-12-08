@@ -19,7 +19,7 @@ Spec이 정의한 검증(추적 ID 테스트, scope-reviewer, 빌드, 단위·�
 - **결과**: `$TIER_DECLARED` = `quick|light|standard|none`과 출처(CLI·대화). 비인정 표현은 Phase 2 출력에 `선언: 없음`으로 고지한다. 상태 파일 생성 전(Phase 1~4)에는 Spec 작업 계약에 `티어 선언: {값}({출처})` 한 줄로 보존한다.
 - **선언 없음**: 묻지 않고 자동 판정한다(§2). 바꾸려면 `--tier`나 `작업 난이도:`로 선언한다. 전역 지침의 난이도 질문은 하네스 실행에 적용하지 않는다.
 - **비대화형**: 인정 선언은 그대로 쓴다. §3의 금지 조건 질문을 할 수 없으면 C로 올리고 고지한다(묵시적 수용·선언 삭제 금지).
-- **무시**: Analyze/Verify 모드(Build 전용). 풀스택 전환(`--fs`·Phase 3 fullstack)은 항상 standard이며 선언을 `무시됨(FS)`으로 기록하고 standard로 인계한다.
+- **무시**: 풀스택 전환(`--fs`·Phase 3 fullstack)은 항상 standard이며 선언을 `무시됨(FS)`으로 기록하고 standard로 인계한다.
 
 ## 2. 산정·판정 (Phase 4.1 Plan 초안 직후 1회 · 4.4 재판정)
 
@@ -137,7 +137,7 @@ Plan 보강(4.2)·검증 루프(4.3)의 깊이다. §2의 같은 사실로 판�
 | 단계 | standard | light | quick |
 |------|----------|-------|-------|
 | Pre-flight E2E 전용 누락 | 선택지 | 선택지 | 선언 quick: 선택지 대신 1줄 고지 + 4.4 동의(§3). 미선언은 선택지(티어 미정) |
-| 1 Spec | request 또는 직접 | 동일 | 선언 quick: request 생략 — 직접 Spec 분기 계약 + quick 의무 EC + 디버깅 `RC-nn` 표 |
+| 1 Spec | 직접 정리 (SKILL.md Phase 1) | 동일 | 동일 + quick 의무 EC |
 | 4.2 Plan 보강 — **P 기준**(§2.1) | 3에이전트 (실행 조건은 SKILL.md 4.2) | **1에이전트 3관점**(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로 — 실행 조건은 SKILL.md 4.2) | `SKIPPED:PLAN_QUICK` |
 | 4.3 `{PLAN_MAX}` — **P 기준** | 3 | **2** (소진 시 승격 ①) | 0 — `SKIPPED:PLAN_QUICK` |
 | 5 baseline | unit + integration | 동일 | 동일 |

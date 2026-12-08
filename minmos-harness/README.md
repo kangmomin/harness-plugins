@@ -10,7 +10,6 @@ Post-Math 백엔드 개발을 위한 **be-harness 오버레이 플러그인**.
 
 - **`be-harness` (필수)** — 워크플로우·Spec·컨벤션·E2E·단순화 절차의 베이스. 없으면 minmos-harness 는 동작하지 않는다.
 - `common` (권장) — 커밋/PR 워크플로우(`commit`, `commit-push`, `commit-pr`, `merge`), `doc-gen`, 풀스택 진입점(`start-workflow --fs`).
-- `db-tools` (선택) — `db-gen-committed` 가 호출.
 
 ## 설치
 
@@ -43,7 +42,6 @@ Post-Math 특화 규칙은 `overlay/` 에 있고, 두 경로로 적용된다 (�
 |---------|----------|
 | `overlay/common.md` | Pre-flight 추가(`secret/.env` · Apidog MCP · PostgreSQL MCP), 로컬 DB 전용 원칙 |
 | `overlay/start-workflow.md` | `Phase 1` 직후 **E2E 메인 플로우 수집** / `Phase 8` 직후 **Codex 품질 리뷰** / `Phase 9` → **Apidog 동기화** 치환 / Codex 실패 폴백 기록 (`SKIPPED:CODEX_*` — 리뷰어는 베이스 `codexMode` none/mix/max를 따름) |
-| `overlay/request.md` | Post-Math 계층 매핑 확정, Go 특화 상태 함수 탐색, 구현 체크리스트 |
 | `overlay/e2e-test.md` | 프로토콜 분류(REST/gRPC/MIXED), gRPC 환경, status code 정합성, DB 시드·정리 |
 | `overlay/e2e-test-loop.md` | 환경 probe 보강 |
 | `overlay/convention-check.md` | 기본 컨벤션에 `pagenation` + Post-Math 컨벤션 추가 |
@@ -72,9 +70,7 @@ Post-Math 특화 규칙은 `overlay/` 에 있고, 두 경로로 적용된다 (�
 |------|------|------|
 | **apidog-schema-gen** | `/minmos-harness:apidog-schema-gen` | Apidog OAS에서 flat JSON 스키마 추출 + 코드 교차 검증. Push 시 엔드포인트 status(`x-apidog-status`)를 함께 기입하며, 삭제 불가한 API 는 `deprecated` push 로 대체 (`--status`) |
 | **e2e-apidog-schema-gen** | `/minmos-harness:e2e-apidog-schema-gen` | E2E 실측 결과 기반 Apidog 응답 케이스 추가 + 스키마 보정. 전 케이스 통과 시 status `tested`, 실패 시 `testing` 으로 push (릴리즈·지원중단 엔드포인트는 다운그레이드하지 않음) |
-| **db-gen-committed** | `/minmos-harness:db-gen-committed` | Liquibase migration 파일 생성 (committed 상태) |
 | **pagenation** | `/minmos-harness:pagenation` | 커서 기반 페이지네이션 구현 컨벤션 |
-| **api-share-note** | `/minmos-harness:api-share-note` | 기간 내 API 변경을 대체·동작 변경·신규·미머지로 분류해 Apidog 링크와 함께 공유용 요약 생성 |
 
 ### 에이전트
 
@@ -82,7 +78,7 @@ Post-Math 특화 규칙은 `overlay/` 에 있고, 두 경로로 적용된다 (�
 |---------|------|
 | **workflow-doc-sync** | E2E 테스트 결과 기반 Apidog 스키마 동기화 (start-workflow Phase 9 치환에서 자동 호출) |
 
-그 외 `scope-reviewer`, `workflow-implementer`, `workflow-pr`, `workflow-reflection`, `code-analyzer`, `code-verifier`, `edge-case-analyzer` 는 [`be-harness`](../be-harness/README.md) 의 것을 사용한다.
+그 외 `scope-reviewer`, `workflow-implementer`, `workflow-pr`, `code-verifier` 는 [`be-harness`](../be-harness/README.md) 의 것을 사용한다.
 
 ## 의존성 상태 mod (Claude Code 전용)
 
@@ -91,7 +87,7 @@ Post-Math 특화 규칙은 `overlay/` 에 있고, 두 경로로 적용된다 (�
 | 항목 | 점검 |
 |------|------|
 | `APIDOG_ACCESS_TOKEN` · `APIDOG_PROJECT_ID` | 설정 여부만 (값은 표시하지 않음). 선택 항목이라 경고 수·toast 에 넣지 않음 |
-| `secret/.env` · `.conventions.json` · `infra/flyway/migrations` | 존재 |
+| `secret/.env` · `.conventions.json` | 존재 |
 | Apidog MCP · PostgreSQL MCP | 세션 도구 목록에 이름이 있는지 |
 
 - status line: `minmos: ✓` 또는 `minmos: ⚠n`. 누락이 있으면 toast 1회.
@@ -106,21 +102,19 @@ be-harness Phase 구성에 오버레이 델타가 얹힌 실행 흐름:
 
 ```
 Pre-flight: profile 점검 (be) + .env / Apidog MCP / PostgreSQL MCP (오버레이)
-Phase 1 : Spec 수집 (/be-harness:request + request 오버레이, Plan 모드)
+Phase 1 : Spec 정리 (Plan 모드)
 Phase 1+: E2E 메인 플로우 수집                          ← 오버레이 삽입
 Phase 2 : 티어 선언 확인 (--tier · 작업 난이도 — 산정·판정은 Phase 4.1 끝)
 Phase 3 : 실행 전략 판정 (sequential / parallel-slices / fullstack)
 Phase 4 : Plan 작성 → 난이도·티어·Plan 깊이 판정 → Claude 다관점 보강 → Codex 검증 루프  (quota 시 Claude 패널 대체 ← 오버레이, Plan 깊이 quick은 보강·루프 SKIP)
 Phase 5 : 브랜치 + 상태 파일 + implementation-notes + 회귀 baseline → 자율 실행 시작
-Phase 6~11: 자율 실행 (묻지 않고 완주)
+Phase 6~10: 자율 실행 (묻지 않고 완주)
   6 TDD 구현 → 7 빌드 체크 → 8 품질 루프(E2E 포함 — light는 축소·smoke, quick은 E2E 없음)
   8+ Codex 품질 리뷰 (quick SKIP)                       ← 오버레이 삽입
   9 Apidog 문서 동기화 (workflow-doc-sync — quick은 Phase 12 결정으로 이연) ← 오버레이 치환
-  10 PR → 11 성찰 (`--reflect` 시에만)
+  10 PR
 Phase 12: 최종 보고 (quick 이연 문서 동기화 결정 ← 오버레이 삽입) → md Workflow Report 아카이브 (workflow_archive.py)
 ```
-
-> `--analyze` / `--verify` 모드는 be-harness 의 `references/analyze-verify-modes.md` 를 그대로 따른다.
 
 ### 풀스택 (`/common:start-workflow --fs`)
 
@@ -129,7 +123,7 @@ Phase 12: 최종 보고 (quick 이연 문서 동기화 결정 ← 오버레이 �
 ### 수동 실행 (개별 스킬)
 
 ```
-/be-harness:request                    # 1. 작업 정의 (minmos 오버레이 적용하려면 경로 B 설치)
+/common:ready-for-impl                 # 1. 작업 정의 (인터뷰로 Spec 작성)
   ↓ (구현)
 /be-harness:simplify-loop              # 2. 4관점 리뷰 기반 단순화
   ↓
@@ -148,7 +142,7 @@ Phase 12: 최종 보고 (quick 이연 문서 동기화 결정 ← 오버레이 �
 |------------|----------|
 | `/minmos-harness:start-workflow-mm` | `/minmos-harness:start-workflow` |
 | `/minmos-harness:start-workflow-fs` | `/common:start-workflow --fs` |
-| `/minmos-harness:request-mm` | `/be-harness:request` (+ `overlay/request.md`) |
+| `/minmos-harness:request-mm` | 삭제 — `/common:ready-for-impl` 또는 start-workflow Phase 1 의 직접 정리 |
 | `/minmos-harness:e2e-test-mm` | `/be-harness:e2e-test` (+ `overlay/e2e-test.md`) |
 | `/minmos-harness:e2e-test-loop-mm` | `/be-harness:e2e-test-loop` (+ `overlay/e2e-test-loop.md`) |
 | `/minmos-harness:convention-check-mm` | `/be-harness:convention-check` (+ `overlay/convention-check.md`) |
@@ -158,7 +152,7 @@ Phase 12: 최종 보고 (quick 이연 문서 동기화 결정 ← 오버레이 �
 | `/minmos-harness:minmo-doctor-mm` | `/minmos-harness:doctor` |
 | `/minmos-harness:apidog-schema-gen-mm` | `/minmos-harness:apidog-schema-gen` |
 | `/minmos-harness:e2e-apidog-schema-gen-mm` | `/minmos-harness:e2e-apidog-schema-gen` |
-| `/minmos-harness:db-gen-committed-mm` | `/minmos-harness:db-gen-committed` |
+| `/minmos-harness:db-gen-committed-mm` | 삭제 — `/db-tools:db-gen` 을 직접 쓴다 |
 | `/minmos-harness:pagenation-mm` | `/minmos-harness:pagenation` |
 
 **기능 손실은 없다.** 삭제된 스킬의 Post-Math 특화 절차는 `overlay/references/` 로 이관되었고, 범용 절차(4관점 simplify 루프, E2E 자기 점검 md 리포트, Implementation Notes)는 be-harness 베이스로 승격되어 be-harness 단독 사용자도 쓸 수 있게 되었다.

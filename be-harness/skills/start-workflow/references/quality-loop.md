@@ -2,7 +2,7 @@
 
 > 이 문서는 `start-workflow` 스킬의 Phase 8(품질 루프)에서 로드된다. 단독 실행 금지.
 > `{STATE_FILE}`, `{buildCommand}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다.
-> 각 프롬프트의 "남은 Phase" 목록은 예시다 — 실제 값은 상태 파일 `Remaining Phases` 기준으로 치환한다 (예: `--reflect` 미지정 시 Phase 11 제외).
+> 각 프롬프트의 "남은 Phase" 목록은 예시다 — 실제 값은 상태 파일 `Remaining Phases` 기준으로 치환한다.
 > `## Flags`의 `CODEX: max`면 읽기 전용 단계(8.2 simplify 스캐너 · 8.4)는 Codex `judge` 슬롯, 8.8 Read-back 복원은 `explore` 슬롯, 수정 단계(8.5 · 8.7)는 `write` 슬롯으로 위임하고 러너(8.6)에는 §8 포인터 1줄을 추가한다 — 매핑·호출 계약: `references/codex-mode.md`.
 > `subagent_type: Plan` 에이전트(8.8 Read-back)는 호스트가 타입을 거부하면 `general-purpose`로 바꾸고, 사망 재시도도 `general-purpose`로 실행한다 (`references/codex-mode.md` §6).
 
@@ -113,7 +113,7 @@ Agent tool:
     누락 자료와 evidence_complete를 코드 판정과 별도로 반환하세요.
     {`## Quick Test Evidence`가 있으면} 그 각 테스트가 대응 Spec ID의 입력·단언(file:line)으로 그 요구를 실제 검증하는지 확인하고, 필수 ID(추적 ID 전체 + 기본 동작 EC − 수용된 deferred_e2e)의 누락·잘못된 대응을 scope 이슈로 보고하세요.
     현재 Phase: Phase 8.4
-    남은 Phase: Phase 8.5~8.8, 9, 10, 11, 12
+    남은 Phase: Phase 8.5~8.8, 9, 10, 12
     배정 model/effort: {model}/{effort}
     누락/불일치 항목과 근거 완료·부족 상태를 반환하고 파일은 수정하지 마세요.
 ```
@@ -130,7 +130,7 @@ Agent tool:
   prompt: |
     프로젝트 루트 {CWD}에서 아래 이슈 목록을 순서대로 수정하세요.
     상태 파일 `{STATE_FILE}`을 읽고 Phase 8.5 상태를 갱신하세요.
-    남은 Phase: Phase 8.6, 8.7, 8.8, 9, 10, 11, 12
+    남은 Phase: Phase 8.6, 8.7, 8.8, 9, 10, 12
     배정 model/effort: {model}/{effort}
 
     ## 규칙
@@ -178,7 +178,7 @@ Agent tool:
     프로젝트 루트 {CWD}에서 /be-harness:e2e-test-loop {TIER = light면 `--smoke`} --max-iter {TIER = standard면 3, light면 2} 를 실행하세요.
     워크플로우 경로: RUN_DIR=`{RUN_DIR}`, REPORT_DIR=`{REPORT_DIR}` (e2e-test-loop의 `{RUN_DIR}`·`{REPORT_DIR}`로 그대로 사용)
     상태 파일 `{STATE_FILE}`을 읽고 Phase 8.6 상태를 갱신하세요.
-    남은 Phase: Phase 8.7, 8.8, 9, 10, 11, 12
+    남은 Phase: Phase 8.7, 8.8, 9, 10, 12
     배정 model/effort: {model}/{effort}
     결과가 `SKIPPED:*`이면 스킵 사유를 그대로 보고하세요.
     완료 후 "이슈: N건, 수정: Y/N, 종료 상태: {DONE|BLOCKED:*|SKIPPED:*}, 실행 수준: {smoke|full|full(smoke 미적용: 사유)}, E2E 리포트: {경로|없음 (SKIPPED:사유)}" 형식으로

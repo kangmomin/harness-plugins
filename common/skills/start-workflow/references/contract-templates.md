@@ -115,12 +115,11 @@ Write tool로 `{STATE_FILE}`을 작성한다:
 - PUBLISH_POLICY: {pr|local} — entry-contract.md의 유효값
 - ROUTE_TARGET: {be|fe|mm|hd|fs} — entry-contract.md의 확정 경로
 - TDD: {true|false}
-- REFLECT: {true|false}
 - TIER: standard(고정) — 티어 선언(`--tier`·티어 이름 지시·`작업 난이도`)이 있었으면 `선언: 무시됨(FS)`을 덧붙인다
 - CODEX: {none|mix|max}
 - CODEX_MODELS: {review={provider}/{model}@{effort},explore=…,judge=…,write=… | N/A} — 4슬롯 고정 순서·확정 effort(`-` = 키 생략), `CODEX: none`이면 `N/A` (`codex-mode.md` §2.1)
 - REVIEW: plan={codex|gemini|claude},quality={codex|gemini|claude} — 공통 설정 resolve 결과 (`review-config.md` §1)
-- STEPS: ocr={on|off},e2e={on|off},simplify={on|off},reflect={on|off}
+- STEPS: ocr={on|off},e2e={on|off},simplify={on|off}
 - GEMINI_MODEL: {model | -} — `REVIEW`에 gemini가 있을 때만
 - RUN_ID: {RUN_ID}
 - START_SHA: {START_SHA}
@@ -147,7 +146,7 @@ Phase 5 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 ## Phase Assignments
 | Phase | Agent | Model | Effort | Status |
 |-------|-------|-------|--------|--------|
-| 1 | orchestrator + be/fe request | 현재 세션 | 현재 세션 | DONE |
+| 1 | orchestrator | 현재 세션 | 현재 세션 | DONE |
 | 2 | orchestrator | 현재 세션 | 현재 세션 | DONE |
 | 3 | contract review agents | 계약 복잡도 기준 | 계약 복잡도 기준 | DONE |
 | 4 | orchestrator | 현재 세션 | 현재 세션 | DONE |
@@ -157,7 +156,6 @@ Phase 5 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 | 7 | BE/FE quality agents | 도메인별 기준 | 도메인별 기준 | PENDING |
 | 8 | integration review agents | 계약 복잡도 기준 | 계약 복잡도 기준 | PENDING |
 | 9 | orchestrator + PR skill | PR 복잡도 기준 | PR 복잡도 기준 | PENDING |
-| 10 | workflow-reflection | 변경량 기준 | 변경량 기준 | PENDING (`--reflect` 미지정 시 SKIPPED:REFLECT_NOT_REQUESTED) |
 | 11 | orchestrator | 현재 세션 | 현재 세션 | PENDING |
 
 ## Remaining Phases
@@ -166,7 +164,6 @@ Phase 5 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 - Phase 7: 도메인별 품질 루프
 - Phase 8: 통합 검증
 - Phase 9: 커밋/PR
-- Phase 10: 회고 (`--reflect` 미지정 시 목록에서 제외)
 - Phase 11: 최종 보고 + 정리
 
 ## Test Baseline (도메인별)
@@ -220,8 +217,6 @@ Phase 5 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 ## Artifacts
 - workflow-report: {아카이브 경로 | 미생성}
 ```
-
-`--reflect` 미지정 시(기본): 생성 시점에 Phase 10 행의 Status를 `SKIPPED:REFLECT_NOT_REQUESTED`로 기록하고, `Remaining Phases`에서 "Phase 10: 회고"를 제외한다.
 
 ## Phase 9: PR 본문 순서
 
@@ -278,12 +273,8 @@ Phase 5 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 ### 5. Status
 - Verification: ...
 - Cleanup: ...
-
-### 6. 회고
-- [Phase 10 DONE: 보완점 항목 — 도메인 분류 · 반영 방식 결정 · submit-feedback PR URL / SKIP 사유. 없으면 "없음"]
-- [그 외: SKIPPED:REFLECT_NOT_REQUESTED]
 ```
 
-머리글 1~6은 Phase 11 아카이브의 `--require-headings` 검증 대상이다 — 이름을 바꾸지 않는다. `### 6. 회고`는 회고를 건너뛴 경우에도 반드시 존재해야 한다 (회고 결과의 유무가 md 기록에서 누락되지 않게).
+머리글 1~5는 Phase 11 아카이브의 `--require-headings` 검증 대상이다 — 이름을 바꾸지 않는다.
 
 Claude 또는 Codex 교차 리뷰를 실제로 수행할 수 없는 환경이면 그 사실을 적고, 누락을 숨기지 않는다.

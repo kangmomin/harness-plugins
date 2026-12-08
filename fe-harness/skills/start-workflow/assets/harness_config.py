@@ -3,7 +3,7 @@
 
 be/fe/common start-workflow 가 Pre-flight 에서 1회 실행한다. 읽기 전용이며 파일을 쓰지 않는다.
   python3 harness_config.py resolve --cwd DIR --codex-mode MODE --codex-source SOURCE \
-      [--e2e-enabled true|false] [--reflect]
+      [--e2e-enabled true|false]
 우선순위: CLI 플래그 > harness.config.json > profile > 기본값.
 """
 import argparse
@@ -26,7 +26,7 @@ SCHEMA = {
         'points': {'plan': 'bool', 'quality': 'bool'},
         'gemini': {'model': 'model'},
     },
-    'steps': {'ocr': 'bool', 'e2e': 'bool', 'simplifyLoop': 'bool', 'reflect': 'bool'},
+    'steps': {'ocr': 'bool', 'e2e': 'bool', 'simplifyLoop': 'bool'},
 }
 
 
@@ -77,7 +77,7 @@ def load(cwd):
     return flat, diagnostics, str(path)
 
 
-def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False):
+def resolve(cwd, codex_mode, codex_source, e2e_enabled=None):
     flat, diagnostics, path = load(cwd)
     values, sources = {}, {}
 
@@ -113,9 +113,6 @@ def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False)
     pick('steps.e2e', 'steps.e2e', True if e2e_enabled is None else e2e_enabled,
          'default' if e2e_enabled is None else 'profile')
     pick('steps.simplifyLoop', 'steps.simplifyLoop', True, 'default')
-    pick('steps.reflect', 'steps.reflect', False, 'default')
-    if reflect_flag:
-        values['steps.reflect'], sources['steps.reflect'] = True, 'flag'
 
     # 리뷰 off = 건너뛰기가 아니라 Claude 패널. 지점별 실행 주체를 확정한다.
     reviewers = {}
@@ -126,9 +123,8 @@ def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False)
     on_off = lambda flag: 'on' if flag else 'off'
     flags = {
         'REVIEW': 'plan={plan},quality={quality}'.format(**reviewers),
-        'STEPS': 'ocr={},e2e={},simplify={},reflect={}'.format(
-            on_off(values['steps.ocr']), on_off(values['steps.e2e']),
-            on_off(values['steps.simplifyLoop']), on_off(values['steps.reflect'])),
+        'STEPS': 'ocr={},e2e={},simplify={}'.format(
+            on_off(values['steps.ocr']), on_off(values['steps.e2e']), on_off(values['steps.simplifyLoop'])),
     }
     if 'gemini' in reviewers.values():
         flags['GEMINI_MODEL'] = values['review.gemini.model'] or '-'
@@ -156,9 +152,8 @@ def main(argv=None):
     r.add_argument('--codex-mode', required=True, choices=CODEX_MODES)
     r.add_argument('--codex-source', default='default', choices=('flag', 'profile', 'default'))
     r.add_argument('--e2e-enabled', type=parse_bool)
-    r.add_argument('--reflect', action='store_true')
     args = parser.parse_args(argv)
-    result = resolve(args.cwd, args.codex_mode, args.codex_source, args.e2e_enabled, args.reflect)
+    result = resolve(args.cwd, args.codex_mode, args.codex_source, args.e2e_enabled)
     json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write('\n')
     return 0

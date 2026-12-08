@@ -1,9 +1,9 @@
 ---
 name: start-workflow
-description: "개발 워크플로우의 단일 진입점. 백엔드/프론트엔드/풀스택을 판정해 위임하거나 풀스택을 직접 진행한다. '워크플로우 시작', '기능 구현해줘', '코드 분석/검증해줘' 요청 시 사용."
+description: "개발 워크플로우의 단일 진입점. 백엔드/프론트엔드/풀스택을 판정해 위임하거나 풀스택을 직접 진행한다. '워크플로우 시작', '기능 구현해줘' 요청 시 사용."
 user-invocable: true
 allowed-tools: AskUserQuestion, Read, Write, Edit, Glob, Grep, Bash, Agent, EnterPlanMode, ExitPlanMode, Skill
-argument-hint: "[--be|--fe|--fs] <작업 설명> | --analyze [경로] | --verify [경로]"
+argument-hint: "[--be|--fe|--fs] <작업 설명>"
 ---
 
 > **Project Overrides**: 실행 전 `.claude/common/common.md`와 `.claude/common/skills/start-workflow.md`를 Read.
@@ -29,7 +29,7 @@ argument-hint: "[--be|--fe|--fs] <작업 설명> | --analyze [경로] | --verify
 | `--hd` | 프론트엔드 + `hyeondongs-harness` 오버레이로 확정 |
 
 - 대상 플래그는 **인자 어느 위치에나** 올 수 있다. 플래그를 제거한 나머지 인자는 그대로 대상에 전달한다.
-- `references/entry-contract.md`를 먼저 Read하고 domain×mode, 재개, 유효 원격 정책을 `assets/workflow_policy.py route`로 검사한다. 나머지 스킬 플래그는 보존해 전달한다. 미지원 조합은 위임·상태 생성·profile 저장 전에 종료한다.
+- `references/entry-contract.md`를 먼저 Read하고 도메인, 재개, 유효 원격 정책을 `assets/workflow_policy.py route`로 검사한다. 나머지 스킬 플래그는 보존해 전달한다. 미지원 조합은 위임·상태 생성·profile 저장 전에 종료한다.
 - 두 개 이상의 대상 플래그가 오면 오류로 처리한다: "대상 플래그는 하나만 지정하세요: {입력된 목록}".
 
 ### 통과 플래그 (단일 도메인 vs 풀스택)
@@ -37,11 +37,9 @@ argument-hint: "[--be|--fe|--fs] <작업 설명> | --analyze [경로] | --verify
 | 플래그 | 단일 도메인 위임 | 풀스택 (`--fs`) |
 |--------|----------------|----------------|
 | `--resume {STATE_FILE}` | 그대로 전달 | `run-lifecycle.md`로 절대 상태 경로·저장소·모드·미완료 여부 검증 |
-| `--reflect` | 그대로 전달 — 해당 하네스의 성찰 Phase 활성화 (기본 off) | **이 스킬이 소비** — 풀스택 Phase 10 회고를 1회만 실행하고 하위 도메인 에이전트에 전달하지 않는다 |
 | `--tier {quick\|light\|standard}` | 그대로 전달 — 해당 하네스가 티어 선언으로 해석 (값 검증은 진입 gate) | 진입 gate 값 검증 후 무시 (풀스택은 항상 standard, 선언은 `무시됨(FS)`) |
 | `--hard` / `-h` | 현재 브랜치 commit → Gate → **push**, PR 생략 | 현재 브랜치 **로컬 commit만**. push/PR 생략 (재개·최종 수정도 동일) |
 | `--no-tdd` | 그대로 전달 | 계약 Red/baseline 생략, 품질/통합 검증은 유지 |
-| `--analyze`/`-a`, `--verify`/`-v` | **BE만 지원**. FE는 진입 BLOCKED | 진입 BLOCKED — Build로 재해석 금지 |
 | `--codex {none\|mix\|max}` | 그대로 전달 — 해당 하네스가 profile `codexMode`에 저장 | **이 스킬이 소비** — `references/fullstack.md` Pre-flight에서 해석하고 be·fe profile 양쪽에 기록 (`references/codex-mode.md`) |
 | `--codex-models {슬롯}={provider}/{model}[@{effort}],…` | 그대로 전달 — 해당 하네스가 profile `codexModels`에 저장 | **이 스킬이 소비** — Pre-flight에서 `codexMode` 확정 직후 슬롯 resolve(`codexModels` 블록 단위 be → fe → 기본값, 플래그는 슬롯 단위 덮어쓰기), 기록은 writable be·fe 모두 (`references/codex-mode.md` §2.1) |
 
@@ -51,9 +49,9 @@ argument-hint: "[--be|--fe|--fs] <작업 설명> | --analyze [경로] | --verify
 
 ## Step 1: 대상 플래그 파싱
 
-`references/entry-contract.md`가 모드·원격 정책의 정본이다. 대상 확정 후 helper의 READY 전에는 Step 4를 실행하지 않는다.
+`references/entry-contract.md`가 진입·원격 정책의 정본이다. 대상 확정 후 helper의 READY 전에는 Step 4를 실행하지 않는다.
 
-`$ARGUMENTS`에서 위 표의 플래그를 찾는다. `--resume`이 있으면 명시된 상태의 `## Run` MODE로 도메인을 결정하고 Step 2를 생략한다 (`be`/`analyze`/`verify` → backend, `fe` → frontend, `fs` → fullstack). analyze/verify는 해당 모드 플래그도 전달한다. 대상/모드 플래그와 충돌하거나 Run이 없으면 `BLOCKED:RUN_MISMATCH`; 실제 재개는 대상 하네스의 경로 검증 성공 후에만 한다.
+`$ARGUMENTS`에서 위 표의 플래그를 찾는다. `--resume`이 있으면 명시된 상태의 `## Run` MODE로 도메인을 결정하고 Step 2를 생략한다 (`be` → backend, `fe` → frontend, `fs` → fullstack). 대상 플래그와 충돌하거나 Run이 없으면 `BLOCKED:RUN_MISMATCH`; 실제 재개는 대상 하네스의 경로 검증 성공 후에만 한다.
 
 - 플래그 있음 → 도메인 확정. **Step 2를 건너뛰고 Step 3으로.**
 - 플래그 없음 → Step 2.
@@ -150,7 +148,7 @@ Skill tool로 Step 3에서 정한 스킬을 호출하고, **대상 플래그를 
 
 위임한 단일 도메인 워크플로우가 실행 중 반대 도메인 변경이 필요하다고 판정하면, **그 하네스가 직접 `/common:start-workflow --fs` 를 호출해 전환**한다 (be-harness Phase 3의 `fullstack` 판정, fe-harness Phase 1의 풀스택 판정). 이 스킬은 그 판정에 개입하지 않는다.
 
-`--fs` 재진입도 Step 1 → 진입 gate → Step 3을 거친다. 원래 MODE와 PUBLISH_POLICY를 전달한다 (`entry-contract.md`). 미지원 Analyze/Verify는 여기서 종료한다. READY이면 Step 4.2로 진행하며 중첩 실행하지 않는다.
+`--fs` 재진입도 Step 1 → 진입 gate → Step 3을 거친다. PUBLISH_POLICY를 전달한다 (`entry-contract.md`). READY이면 Step 4.2로 진행하며 중첩 실행하지 않는다.
 이미 진행된 커밋은 그대로 두고, 풀스택 Phase 1(기능 정의)부터 다시 시작한다.
 
 ## 상태 코드

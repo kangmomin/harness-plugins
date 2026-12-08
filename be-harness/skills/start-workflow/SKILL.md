@@ -1,8 +1,8 @@
 ---
 name: start-workflow
-description: "백엔드 개발 워크플로우(Spec → 구현 → 품질 루프 → PR)를 자동화한다. --analyze 분석, --verify 검증. '워크플로우 시작', '기능 구현해줘' 요청 시 사용."
+description: "백엔드 개발 워크플로우(Spec → 구현 → 품질 루프 → PR)를 자동화한다. '워크플로우 시작', '기능 구현해줘' 요청 시 사용."
 allowed-tools: AskUserQuestion, Read, Write, Edit, Glob, Grep, Bash, Agent, EnterPlanMode, ExitPlanMode, Skill
-argument-hint: <작업 설명> [--tier quick|light|standard] [--codex none|mix|max] [--codex-models {slot}={provider}/{model}[@{effort}],…] | --analyze [경로] | --verify [경로]
+argument-hint: <작업 설명> [--tier quick|light|standard] [--codex none|mix|max] [--codex-models {slot}={provider}/{model}[@{effort}],…]
 user-invocable: true
 ---
 
@@ -23,7 +23,7 @@ user-invocable: true
 - `{PLAN_MAX}` = Phase 4.3 상한 (Plan 깊이 P 기준: standard 3 / light 2 / quick 0) · `{QL_MAX}` = Phase 8 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
 - `{CWD}` = 현재 작업 디렉토리 (프로젝트 루트) · `{buildCommand}` 등 profile 변수 = Pre-flight에서 로드
 
-## 진입 검사 (모든 모드)
+## 진입 검사
 
 먼저 `references/entry-contract.md`를 Read하고 동봉 `assets/workflow_policy.py route`를 `entry: "be"`로 실행한다. init/Plan/profile 저장/RUN 생성보다 앞서며 미지원·상충 조합은 종료한다. 직접 호출·오버레이 위임·재개도 동일하다. 유효 `PUBLISH_POLICY`를 상태에 보존한다.
 
@@ -32,29 +32,16 @@ user-invocable: true
 | 플래그 | 단축 | 효과 |
 |--------|------|------|
 | `--resume {STATE_FILE}` | | 절대 상태 경로를 명시해 같은 저장소·모드의 미완료 실행을 검증 후 재개 (`references/run-lifecycle.md`). |
-| `--hard` | `-h` | 브랜치 생성/검증을 건너뛰고 현재 브랜치에서 바로 push. `/common:commit-hard-push` 방식. |
+| `--hard` | `-h` | 브랜치 생성/검증을 건너뛰고 현재 브랜치에서 바로 push (Phase 10의 `push` 경로). |
 | `--no-tdd` | | Phase 6.1(테스트 우선)을 건너뛰고 곧바로 구현한다. 회귀 baseline도 수집하지 않는다. 미선언이면 검증 티어 standard (선언 시 `references/verification-tier.md` §3). |
-| `--reflect` | | Phase 11(성찰)을 실행한다. 미지정 시 Phase 11은 `SKIPPED:REFLECT_NOT_REQUESTED` (주기 실행 권장 — 워크플로우 5~10회마다 1회). |
 | `--tier {quick\|light\|standard}` | | 검증 티어(작업 난이도)를 선언한다 (4.4 승인 전까지 변경 가능). 자연어 `작업 난이도: 하\|중\|상`도 같은 선언이며, 선언은 Plan 깊이의 상한이 된다. 값 검증은 진입 검사가 하고, 산정 티어와의 충돌·승격은 `references/verification-tier.md` §1·§2.1·§3·§5를 따른다. |
-| `--codex {none\|mix\|max}` | | Codex 사용 모드를 지정하고 profile `codexMode`에 저장한다 (모든 모드 공통). 미지정 시 profile → 질문(권장 `mix`). 정의·호출 계약·실패 정책: `references/codex-mode.md` |
+| `--codex {none\|mix\|max}` | | Codex 사용 모드를 지정하고 profile `codexMode`에 저장한다. 미지정 시 profile → 질문(권장 `mix`). 정의·호출 계약·실패 정책: `references/codex-mode.md` |
 | `--codex-models {슬롯}={provider}/{model}[@{effort}] \| default[,…]` | | Codex 위임 모델 슬롯(`review`·`explore`·`judge`·`write`)을 지정하고 profile `codexModels`에 저장한다 (`--codex none`이면 N/A). 문법·병합·검증: `references/codex-mode.md` §2.1 |
-| `--analyze` | `-a` | **Analyze 모드**. 전체 또는 특정 범위의 코드를 분석하여 보고서를 생성한다. |
-| `--verify` | `-v` | **Verify 모드**. 보안·성능·잠재 버그·안정성을 검증하고 PASS/WARN/FAIL 판정한다. |
 
-### 모드 판별
+- `--resume`이면 명시된 상태의 경로 검증을 수행한다. 저장된 실행과 다르면 `BLOCKED:RUN_MISMATCH`.
+- 플래그 변수: `$HARD_MODE`와 `$PUBLISH_POLICY`는 진입 gate의 `hard`/`publish_policy` 값을 사용한다 · `--no-tdd`면 `$TDD = false` (기본값 `true`) · `--tier` 값, 티어 이름을 지목한 지시, `작업 난이도: 하|중|상`이면 `$TIER_DECLARED` = 그 값 (기본값 `none` — 해석: `references/verification-tier.md` §1).
 
-| 조건 | 모드 | 실행 경로 |
-|------|------|----------|
-| `--analyze` 또는 `-a` 포함 | **Analyze** | Phase A1 → A4 |
-| `--verify` 또는 `-v` 포함 | **Verify** | Phase V1 → V5 |
-| 위 플래그 없음 | **Build** (기본) | Phase 1 → 12 |
-
-- `--resume`이면 명시된 상태의 `## Run` MODE로 모드를 판별하고 경로 검증을 수행한다. 명시 모드 플래그와 충돌하면 `BLOCKED:RUN_MISMATCH`. `--analyze`와 `--verify`는 상호 배타적이다. 동시 지정은 진입 검사(`references/entry-contract.md`)가 `BLOCKED:MODE_CONFLICT`로 종료하며, 사유와 지원 조합을 안내한다.
-- Build 모드 전용 플래그 (Analyze/Verify 모드에서는 무시 — 구현 Phase를 경유하지 않음): `$HARD_MODE`와 `$PUBLISH_POLICY`는 진입 gate의 `hard`/`publish_policy` 값을 사용한다 · `--no-tdd`면 `$TDD = false` (기본값 `true`) · `--reflect`면 `$REFLECT = true` (기본값 = 공통 설정 `STEPS` reflect, 없으면 `false` — Phase 11 실행 여부) · `--tier` 값, 티어 이름을 지목한 지시, `작업 난이도: 하|중|상`이면 `$TIER_DECLARED` = 그 값 (기본값 `none` — 해석: `references/verification-tier.md` §1).
-- **범위 지정**: 플래그 뒤 경로가 있으면 분석/검증 범위로 사용한다. 없으면 전체 코드베이스 (profile의 `sourceDirs` 기준). 예: `--analyze src/book`, `--verify src/book/handler.go`
-
-> **모든 모드에서 먼저 MUST**: `references/run-lifecycle.md`를 Read하고 경로 생성 또는 명시적 재개 검증을 완료한다 (Codex resolve·첫 dispatch 전).
-> **Analyze/Verify 모드 진입 시 MUST**: 같은 폴더의 `references/analyze-verify-modes.md`를 Read하고 해당 모드 절차를 따른다. 이하 본문은 Build 모드를 정의한다.
+> **먼저 MUST**: `references/run-lifecycle.md`를 Read하고 경로 생성 또는 명시적 재개 검증을 완료한다 (Codex resolve·첫 dispatch 전).
 
 **Language**: 유저와의 모든 대화는 profile의 `language` 값(기본 `ko`, 한국어)을 따른다.
 
@@ -66,7 +53,7 @@ user-invocable: true
 - 에이전트 생성 전: 해당 Phase를 `IN_PROGRESS`로 갱신 · 완료 후: `DONE` / `SKIPPED:{사유}` / `BLOCKED:{사유}` 와 결과 기록
 - 모든 에이전트 프롬프트에 상태 파일 경로, 현재 Phase, 남은 Phase, 배정 model/effort를 포함
 - Agent 호출의 `description`은 `Phase {번호}`로 시작한다 (예: `Phase 8.4 scope review`) — 진행 표시와 `scripts/phase_cost.py`가 이 값을 읽는다
-- `## Flags`(MODE·HARD_MODE·TDD·REFLECT·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)는 컨텍스트 요약·세션 재개로 CLI 인자를 잃은 뒤 이어갈 때 **유일한 기준** — CLI 인자와 충돌하면 기록값 우선 + 고지. `run-lifecycle.md`의 재개 검증 성공이 선행 조건이며, `RUN_ID`는 Pre-flight에서 한 번만 생성한다.
+- `## Flags`(MODE·HARD_MODE·TDD·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)는 컨텍스트 요약·세션 재개로 CLI 인자를 잃은 뒤 이어갈 때 **유일한 기준** — CLI 인자와 충돌하면 기록값 우선 + 고지. `run-lifecycle.md`의 재개 검증 성공이 선행 조건이며, `RUN_ID`는 Pre-flight에서 한 번만 생성한다.
 
 ### Model / Effort 선택 규칙
 
@@ -96,8 +83,8 @@ user-invocable: true
 ```
 [유저 대화] Phase 1~4 : Spec, 난이도, 전략, Plan+리뷰, API 계약 승인(4.4), FE 이슈(4.5)
 [상태 저장] Phase 5   : 브랜치 + 상태 파일 + 회귀 baseline 수집
-[자율 실행] Phase 6~11: 서브 에이전트 순차/병렬 위임 — 묻지 않고 자동 실행
-[유저 대화] Phase 12  : 최종 보고 + 보완점 적용
+[자율 실행] Phase 6~10: 서브 에이전트 순차/병렬 위임 — 묻지 않고 자동 실행
+[유저 대화] Phase 12  : 최종 보고
 ```
 
 ### Spec 외 변경 금지 원칙
@@ -135,11 +122,11 @@ Codex 호출 실패는 이 규약 대상이 아니다 — `references/codex-mode
 - 파일을 수정하는 자율 실행 에이전트는 4종 사건 발생 시 **코드 수정 전에** 해당 섹션에 한 줄 append. **append-only**, 마크다운만 (HTML/JSON 금지 — 아카이브 부록에 원문 그대로 삽입된다). 읽기 전용 스캔 에이전트는 직접 쓰지 않는다 — 이슈 보고서에 포함하면 통합 수정 단계가 대신 기록.
 - `[Assumption]` 보고와 동일한 항목은 `## 편차` 섹션에 동시 기록 (보고서와 라이브 노트 동기화).
 
-## Pre-flight: 세션 환경 점검 (모든 모드 공통)
+## Pre-flight: 세션 환경 점검
 
 ### 1. Project Profile 로드
 
-신규 실행은 `.claude/be-harness.local.md`를 Read하여 아래 값을 추출한다. Verify 재개는 live profile 조회 전에 run-lifecycle의 resume으로 VERIFY_COMMANDS를 검증·복원하고 명령 4종을 다시 해석하지 않는다:
+`.claude/be-harness.local.md`를 Read하여 아래 값을 추출한다:
 
 `{buildCommand}`, `{testCommand}`, `{lintCommand}`, `{typeCheckCommand}`, `{makeTestCommand}`,
 `{runServerCommand}`, `{serverUrl}`, `{e2eEnabled}`, `{apiDocsPath}`, `{frontendRepo}`,
@@ -160,7 +147,7 @@ profile 값을 근거로 누락 항목이 있으면 어떤 Phase가 SKIP될 것�
 |----------|----------|-------------|
 | `{buildCommand}` | 비어있지 않음 | Phase 7 빌드 체크 SKIP (위험: 컴파일 에러 조기 차단 불가) |
 | `{testCommand}` | 비어있지 않음 | Phase 6.1 TDD·회귀 baseline SKIP + Phase 8.1 테스트 SKIP (위험: 회귀 탐지 불가) |
-| `{lintCommand}` | 비어있지 않음 | Phase 8.1 lint SKIP + Phase V2 정적 분석 일부 SKIP (위험: 결정적 규칙 위반을 8.3 내장 규칙 스크립트만 검사) |
+| `{lintCommand}` | 비어있지 않음 | Phase 8.1 lint SKIP (위험: 결정적 규칙 위반을 8.3 내장 규칙 스크립트만 검사) |
 | `{e2eEnabled}` & `{runServerCommand}` & `{serverUrl}` | 모두 유효 (`STEPS` `e2e=off`면 점검 없이 `SKIPPED:CONFIG`) | Phase 8.6 (e2e-test-loop) SKIP 예정 |
 | `{apiDocsPath}` | 파일 존재 | Phase 9 (문서 동기화) SKIP 예정 |
 | `{makeTestCommand}` | 비어있지 않음 | Phase 8.7 통합 테스트 SKIP |
@@ -174,24 +161,22 @@ profile 값을 근거로 누락 항목이 있으면 어떤 Phase가 SKIP될 것�
 
 ---
 
-# Build Mode (Phase 1 ~ 12)
+# Phase 1 ~ 12
 
 ## Phase 1: 작업 범위 수집 (Plan 모드 진입)
 
 > **Plan 모드 활성화**: Phase 1 시작 시 `EnterPlanMode`를 활성화한다.
 > Spec과 Plan은 같은 Plan 모드 컨텍스트에서 통합 산출물로 발전하며, `ExitPlanMode`는 Phase 4.4에서 단 한 번만 호출한다.
 
-**분기 — 이미 상세 Spec이 제공된 경우**: `$ARGUMENTS` 또는 대화 컨텍스트가 아래를 **모두** 충족하면 `/request` 호출을 생략하고, 제공된 내용을 Technical Spec으로 직접 정리한다:
-- 작업 유형이 명확 (생성/수정/검토/디버깅)
-- 대상 API/기능이 특정됨
-- 핵심 요구사항이 구체적으로 기술됨
+`$ARGUMENTS`와 대화 컨텍스트를 Technical Spec으로 직접 정리하고 작업 유형(생성/수정/검토/디버깅)을 확인한다. 검토·디버깅 실행은 이 워크플로우의 후속 단계가 맡으며 Plan 안에서 먼저 실행하지 않는다.
 
-**기본**: `/be-harness:request`를 호출하여 Technical Spec을 생성한다 (`$ARGUMENTS` 전달). 완료 후 Spec 전문과 엣지 케이스 목록을 보관하고, 작업 유형을 확인한다.
+Spec 형식:
+- 표를 둔다: 정상 흐름 `AC-nn` (단언할 수 있는 관측 결과), 엣지 케이스 `EC-nn` + `참조 구현` 열 (같은 상황을 처리하는 기존 코드의 `file:line`, 없으면 `-`), 디버깅이면 재현 케이스 `RC-nn` + 기대 열.
+- 확정 뒤에는 ID를 다시 매기지 않는다.
+- 받은 Spec에 표가 없으면 관측 가능한 조항에만 ID를 붙인다. 없는 요구사항을 만들지 않는다.
 
-내부 request 호출은 Spec 수집만 지시한다. 검토·디버깅 실행은 이 워크플로우의 후속 단계가 맡으며 Plan 안에서 먼저 실행하지 않는다.
-
-> 어느 경우든 작업 계약(대상·기준·범위·완료·승인·미결)을 Spec에 포함해 공유한다. 이미 확정된 요구는 다시 확인받지 않으며 결과를 바꾸는 미결 결정만 묻는다. request를 생략해도 권한·소유권 조건의 AC/EC를 빠뜨리지 않으며, 디버깅이면 `RC-nn` 재현 케이스 표(기대 열 포함)도 빠뜨리지 않는다.
-> `$TIER_DECLARED = quick`이면 request를 생략하고 위 분기 계약으로 Spec을 직접 정리한다. quick 의무 EC는 `references/verification-tier.md` §2를 따른다.
+> 작업 계약(대상·기준·범위·완료·승인·미결)을 Spec에 포함해 공유한다. 이미 확정된 요구는 다시 확인받지 않으며 결과를 바꾸는 미결 결정만 묻는다. 권한·소유권 조건의 AC/EC를 빠뜨리지 않는다.
+> quick 의무 EC는 `references/verification-tier.md` §2를 따른다.
 
 ## Phase 2: 티어 선언 확인
 
@@ -313,7 +298,7 @@ for iteration in 1..{PLAN_MAX}:
 **상태 파일 생성**:
 
 > Phase 5 진입 시 MUST: 같은 폴더의 `references/templates.md`를 Read하고
-> ① "상태 파일 템플릿"대로 `{STATE_FILE}`을 생성한다. Spec 전문, 정상 흐름·엣지 케이스 목록, 확정 Plan 전문, 실행 전략, (parallel-slices 시) Slices, **Phase 4.3의 `Plan Verification Log`**, Phase 4.4·4.5의 API 계약 결과(`## API Contract`)를 복사해 넣고, `## Flags`(MODE·HARD_MODE·TDD·REFLECT·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)·`## Verification Tier`·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)을 기록한다 (`CODEX_MODELS` = `$CODEX_MODELS` 확정값 — `tiered`는 Phase 4.1에서 동결한 난이도로 확정).
+> ① "상태 파일 템플릿"대로 `{STATE_FILE}`을 생성한다. Spec 전문, 정상 흐름·엣지 케이스 목록, 확정 Plan 전문, 실행 전략, (parallel-slices 시) Slices, **Phase 4.3의 `Plan Verification Log`**, Phase 4.4·4.5의 API 계약 결과(`## API Contract`)를 복사해 넣고, `## Flags`(MODE·HARD_MODE·TDD·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)·`## Verification Tier`·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)을 기록한다 (`CODEX_MODELS` = `$CODEX_MODELS` 확정값 — `tiered`는 Phase 4.1에서 동결한 난이도로 확정).
 > ② "Implementation Notes 라이브 파일 초기화" 템플릿대로 `{IMPL_NOTES}`를 생성한다 (신규 실행만 생성, 재개 시 보존).
 
 **회귀 Baseline 수집 (TDD 활성 시)**:
@@ -324,12 +309,12 @@ for iteration in 1..{PLAN_MAX}:
 TDD SKIP 판정 시 사유를 `## Test Baseline`에 기록하고, 이후 Phase 6은 6.1을 건너뛰고 6.2(구현)만 실행한다.
 
 출력:
-- `sequential`: **"자율 실행을 시작합니다. Phase 6~11을 서브 에이전트로 순차 실행합니다."**
+- `sequential`: **"자율 실행을 시작합니다. Phase 6~10을 서브 에이전트로 순차 실행합니다."**
 - `parallel-slices`: **"자율 실행을 시작합니다. [N]개 슬라이스를 병렬 구현합니다."**
 
-## Phase 6 ~ 11: 자율 실행
+## Phase 6 ~ 10: 자율 실행
 
-> Phase 6 진입 시 MUST: 같은 폴더의 `references/agent-prompts.md`를 Read한다. Phase 6, 7, 9, 10, 11의 에이전트 프롬프트는 모두 이 문서의 해당 섹션을 사용한다.
+> Phase 6 진입 시 MUST: 같은 폴더의 `references/agent-prompts.md`를 Read한다. Phase 6, 7, 9, 10의 에이전트 프롬프트는 모두 이 문서의 해당 섹션을 사용한다.
 
 각 Phase를 전용 서브 에이전트에 위임하고, 이전 에이전트 완료 후 다음을 실행한다. 각 반환 결과는 기록한다 (Phase 12 보고서에 사용).
 
@@ -430,30 +415,25 @@ scope 마감은 references/review-evidence.md의 check-scope와 check-current --
 원격 반영 전에 references/review-evidence.md의 현재 범위 수집 → check-scope → check-current --require scope를 기존 필수 검증과 함께 통과해야 한다. 과거 scope 없는 결과·부모 대체 검토·BLOCKED:REVIEW_SCOPE는 push 근거가 아니다. 필수 kind는 티어별로 정적이다(`references/verification-tier.md` §4.2). 진입 직전 T < standard면 승격 ⑦ 재판정(§5) — 상향 시 Phase 8을 새 티어로 1회 재진입한 뒤 돌아온다.
 - `PUBLISH_POLICY=local`: 검증한 소유 변경을 common:commit 절차로 로컬 커밋만 수행한다. 도메인 전환의 local 정책을 hard push로 확대하지 않는다.
 - `PUBLISH_POLICY=pr`: workflow-pr 에이전트의 common:commit-pr 정본 절차를 실행하고 실제 PR URL/HEAD를 확인한다.
-- `PUBLISH_POLICY=push` (BE/FE --hard): **common:commit-hard-push**의 소유 dirty 변경 commit → Git 오류를 구분한 Gate → push 순서를 수행한다. 이미 커밋한 구현과 품질 루프의 미커밋 수정도 포함해 검사한다. common 미설치면 해당 반영 단계는 BLOCKED이며 raw push로 우회하지 않는다.
-- **Assumption Gate BLOCKED 처리**: workflow-pr이 `BLOCKED:ASSUMPTION_UNRESOLVED`를 보고하면(또는 --hard 스캔에서 발견되면) push/PR 없이 Phase 11로 진행하고, Phase 12 보고서에 태그 목록을 포함해 항목별 유저 확인을 받는다. 승인(태그 제거)·수정으로 태그가 모두 제거된 뒤 `references/finalization.md`의 관련 검증 후 **Phase 10의 미완료 push/PR을 실행**한다. 태그가 남아 있는 동안 push/PR은 금지.
-
-### Phase 11: 성찰 (조건부 — `--reflect` 시)
-
-`$REFLECT = true`면 `be-harness:workflow-reflection` 에이전트 실행 (`references/agent-prompts.md`의 "Phase 11" 섹션).
-`false`(기본)면 `SKIPPED:REFLECT_NOT_REQUESTED` 기록 후 Phase 12로 — 성찰은 매 실행이 아닌 주기 실행(워크플로우 5~10회마다 1회)을 권장하며, 스킵 사실과 권장 주기는 Phase 12 보고서가 고지한다.
+- `PUBLISH_POLICY=push` (BE/FE --hard): `/common:commit`으로 소유 dirty 변경을 커밋 → `/common:commit-push` Step 3의 Assumption Gate (Git 오류와 태그 발견을 구분) → `git push -u origin {현재 브랜치}` 순서로 수행한다. 실패하면 중단한다. 이미 커밋한 구현과 품질 루프의 미커밋 수정도 포함해 검사한다. common 미설치면 해당 반영 단계는 BLOCKED이며 raw push로 우회하지 않는다.
+- **Assumption Gate BLOCKED 처리**: workflow-pr이 `BLOCKED:ASSUMPTION_UNRESOLVED`를 보고하면(또는 --hard 스캔에서 발견되면) push/PR 없이 Phase 12로 진행하고, 보고서에 태그 목록을 포함해 항목별 유저 확인을 받는다. 승인(태그 제거)·수정으로 태그가 모두 제거된 뒤 `references/finalization.md`의 관련 검증 후 **Phase 10의 미완료 push/PR을 실행**한다. 태그가 남아 있는 동안 push/PR은 금지.
 
 ## Phase 12: 최종 보고
 
-> Phase 12 진입 시 MUST: 같은 폴더의 `references/templates.md`를 Read하고 "Phase 12 실행 절차", "Workflow Report 템플릿", "md 아카이브", "보완점 적용 상세"를 따른다.
+> Phase 12 진입 시 MUST: 같은 폴더의 `references/templates.md`를 Read하고 "Phase 12 실행 절차", "Workflow Report 템플릿", "md 아카이브"를 따른다.
 
 절차 요약 (각 항목의 상세 규칙: templates.md의 "Phase 12 실행 절차" — 순서 변경 금지):
-① `{WORK_REPORT}`에 슬림 Workflow Report 초안 Write(채팅에는 경로·§1·유저 결정 항목만) → ② TDD 미해결 항목 유저 결정 (첫 결정 지점) → ③ Read-back Diff 유저 결정 (보완점보다 먼저 — 코드·Spec에 직접 영향) → ④ 보완점 적용 질문 (Phase 11이 `DONE`일 때만 — `SKIPPED:*`면 생략하고 **실제 상태 코드**와 사유별 문구로 고지: templates §6 분기) → ⑤ `references/finalization.md`대로 승인 수정의 재검증·commit/push·보고서 갱신 완료 후 상태 파일 마감, `assets/workflow_archive.py`로 `{REPORT_DIR}`에 md 아카이브(부록 A 실행 요약 / B 상태 파일 전문 / C Implementation Notes) 생성.
-수정이 필요한 결정은 유저 승인 후에만 수행한다 (Spec 외 변경 금지 원칙). ②~④의 결정은 받는 즉시 `## Final Decisions`에 기록한다 (재개 시 재질문 금지).
+① `{WORK_REPORT}`에 슬림 Workflow Report 초안 Write(채팅에는 경로·§1·유저 결정 항목만) → ② TDD 미해결 항목 유저 결정 (첫 결정 지점) → ③ Read-back Diff 유저 결정 → ④ `references/finalization.md`대로 승인 수정의 재검증·commit/push·보고서 갱신 완료 후 상태 파일 마감, `assets/workflow_archive.py`로 `{REPORT_DIR}`에 md 아카이브(부록 A 실행 요약 / B 상태 파일 전문 / C Implementation Notes) 생성.
+수정이 필요한 결정은 유저 승인 후에만 수행한다 (Spec 외 변경 금지 원칙). ②·③의 결정은 받는 즉시 `## Final Decisions`에 기록한다 (재개 시 재질문 금지).
 
 ## 상태 코드
 
 | 코드 | 의미 |
 |------|------|
 | `DONE` / `IN_PROGRESS` / `PENDING` | Phase 진행 상태 |
-| `SKIPPED:{사유}` | 조건 미충족으로 건너뜀 (예: `SKIPPED:PROFILE_EMPTY`, `SKIPPED:USER_OPT_OUT`, `SKIPPED:NO_TEST_BASIS`, `SKIPPED:REFLECT_NOT_REQUESTED`, `SKIPPED:TIER_LIGHT`, `SKIPPED:TIER_QUICK`, `SKIPPED:PLAN_QUICK`, `SKIPPED:PLAN_PANEL`, `SKIPPED:BUDGET_PRESERVED`, `SKIPPED:AGENT_DIED`, `SKIPPED:NO_API_CHANGE`, `SKIPPED:NO_EXTERNAL_CHANGE`, `SKIPPED:FRONTEND_REPO_EMPTY`, `SKIPPED:USER_DECLINED`, `SKIPPED:GH_UNAVAILABLE`) |
+| `SKIPPED:{사유}` | 조건 미충족으로 건너뜀 (예: `SKIPPED:PROFILE_EMPTY`, `SKIPPED:USER_OPT_OUT`, `SKIPPED:NO_TEST_BASIS`, `SKIPPED:TIER_LIGHT`, `SKIPPED:TIER_QUICK`, `SKIPPED:PLAN_QUICK`, `SKIPPED:PLAN_PANEL`, `SKIPPED:BUDGET_PRESERVED`, `SKIPPED:AGENT_DIED`, `SKIPPED:NO_API_CHANGE`, `SKIPPED:NO_EXTERNAL_CHANGE`, `SKIPPED:FRONTEND_REPO_EMPTY`, `SKIPPED:USER_DECLINED`, `SKIPPED:GH_UNAVAILABLE`) |
 | `BLOCKED:{사유}` | 진행 불가 — 사용자 개입 필요 (예: `BLOCKED:BUILD_FAIL`, `BLOCKED:MAX_ITERATIONS`, `BLOCKED:NO_VALID_RED`, `BLOCKED:REGRESSION_AT_RED`, `BLOCKED:TEST_NOT_GREEN`, `BLOCKED:AGENT_DIED`) |
-| `PASS` / `WARN` / `FAIL` | Verify 모드 판정, 테스트 판정, Read-back 판정 |
+| `PASS` / `WARN` / `FAIL` | 테스트 판정, Read-back 판정 |
 
 TDD 진단 분류(`red_assertion`·`already_satisfied`·`cannot_compile`·`deferred_e2e`·`regression`·`pre_existing`·`new_red`·`flaky`)는 `## TDD Test Map`·회귀 대조 표의 셀 안에서만,
 에이전트 사망 처리의 `agent_retry`·`degraded_fallback`, 티어 승격 `tier_escalated({트리거})`, 스크립트 폴백 `script_fallback({스크립트}:{사유})`, Codex 폴백 `codex_fallback({단계}:{사유})`은 `Phase Results` 표·보고서 "축소 실행 내역" 표의 `진단` 셀 안에서만 쓴다.
@@ -463,11 +443,10 @@ TDD 진단 분류(`red_assertion`·`already_satisfied`·`cannot_compile`·`defer
 
 | 파일 | 로드 시점 |
 |------|----------|
-| `references/analyze-verify-modes.md` | `--analyze` / `--verify` 모드 진입 시 |
 | `references/verification-tier.md` | Phase 2 (선언), Phase 4.1·4.4 (산정·판정·Plan 깊이·R0), Phase 5·6·8·10 (깊이·승격) |
-| `references/templates.md` | Phase 5 (상태 파일·라이브 노트), Phase 12 (보고서·md 아카이브·보완점) |
+| `references/templates.md` | Phase 5 (상태 파일·라이브 노트), Phase 12 (보고서·md 아카이브) |
 | `references/tdd.md` | Phase 5 (TDD 판정·baseline), Phase 6 진입 시 |
-| `references/agent-prompts.md` | Phase 6 진입 시 (Phase 6.2/7/9/10/11 프롬프트) + 에이전트 사망 시 (공통 규약 — 미로드면 즉시 Read) |
+| `references/agent-prompts.md` | Phase 6 진입 시 (Phase 6.2/7/9/10 프롬프트) + 에이전트 사망 시 (공통 규약 — 미로드면 즉시 Read) |
 | `references/quality-loop.md` | Phase 8 진입 시 |
 | `references/api-contract.md` | Phase 4.1 (API 작업 — 계약 초안), 4.4 (계약 승인), 4.5 (FE 이슈), 12 (FE 이슈 보고) |
 | `references/codex-mode.md` | 첫 리뷰어/위임 dispatch 직전 1회 (재개 포함) — Codex 모드 정의·호출 계약·쓰기 안전·Claude 패널·실패 정책 |

@@ -19,7 +19,7 @@ Agent tool:  (× 2 — 백엔드 / 프론트엔드)
     상태 파일 `{STATE_FILE}`을 읽고, **{Backend|Frontend} 담당 범위**의 계약 기반 테스트를 작성하세요.
     프로젝트 루트: {WRITER_CWD}
     현재 Phase: Phase 6.1 (Red) — {Backend|Frontend}
-    남은 Phase: Phase 6.2, 7, 8, 9, 10(조건부), 11
+    남은 Phase: Phase 6.2, 7, 8, 9, 11
     배정 model/effort: {model}/{effort}
 
     ## 근거 (이것만 사용)
@@ -78,7 +78,7 @@ Agent tool:
     전체 빌드·검증·순차 커밋은 양쪽 구현 완료 후 오케스트레이터가 수행합니다.
     프로젝트 루트: {WRITER_CWD}
     현재 Phase: Phase 6.2 Backend
-    남은 Phase: Phase 7, 8, 9, 10(조건부), 11
+    남은 Phase: Phase 7, 8, 9, 11
     배정 model/effort: {model}/{effort}
     profile: {CWD}/.claude/be-harness.local.md 를 읽어 프로젝트 컨벤션을 따르세요.
     금지: Frontend Plan 파일 수정, 계약 외 필드 추가.
@@ -98,7 +98,7 @@ Agent tool:
     전체 빌드·검증·순차 커밋은 양쪽 구현 완료 후 오케스트레이터가 수행합니다.
     프로젝트 루트: {WRITER_CWD}
     현재 Phase: Phase 6.2 Frontend
-    남은 Phase: Phase 7, 8, 9, 10(조건부), 11
+    남은 Phase: Phase 7, 8, 9, 11
     배정 model/effort: {model}/{effort}
     profile: {CWD}/.claude/fe-harness.local.md 를 읽어 프로젝트 컨벤션을 따르세요.
     금지: Backend Plan 파일 수정, 계약 외 필드 가정.

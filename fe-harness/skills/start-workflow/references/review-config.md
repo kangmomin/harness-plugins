@@ -14,7 +14,7 @@ be/fe/common이 함께 읽는 프로젝트 설정 1개. 편집은 `harness-setti
     "points": { "plan": true, "quality": true },
     "gemini": { "model": "" }
   },
-  "steps": { "ocr": true, "e2e": true, "simplifyLoop": true, "reflect": false }
+  "steps": { "ocr": true, "e2e": true, "simplifyLoop": true }
 }
 ```
 
@@ -30,15 +30,15 @@ be/fe/common이 함께 읽는 프로젝트 설정 1개. 편집은 `harness-setti
 ```bash
 python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/harness_config.py" resolve --cwd "{CWD}" \
   --codex-mode "{CODEX}" --codex-source "{flag|profile|default}" \
-  [--e2e-enabled "{profile e2eEnabled — BE만}"] [--reflect]   # --reflect = 플래그가 있을 때만
+  [--e2e-enabled "{profile e2eEnabled — BE만}"]
 ```
 
 - `--codex-source flag` = `--codex` 플래그 또는 3지선다 질문 응답(명시 입력). profile 값이면 `profile`, 기본값이면 `default`.
 - 출력 `values.codexMode`가 입력과 다르면(config `engine: codex`가 profile `none`을 `mix`로 올림) 그 값으로 `CODEX`를 확정한다 — ephemeral, profile 불변. 이때 codex-mode.md §2.1 슬롯 resolve(`CODEX_MODELS`)와 `mcp__codex__codex` 존재 확인을 **새 값으로 다시 수행**한다 (`N/A`로 남기지 않는다). 명시 `none`(플래그·질문 응답)은 config보다 우선한다(`CODEX_DISABLED_BY_FLAG`).
 - 신규 실행에서 config `review.engine`이 있으면 `codexMode` 3지선다 질문의 리뷰 설명은 무의미하다 — 질문은 위임(`max`) 여부 판단용으로만 유지한다.
 - `diagnostics`(`PARSE_ERROR`·`INVALID_KEY`·`UNKNOWN_KEY`)는 1회 고지하고 계속한다. `PARSE_ERROR` = 파일 전체 무시, 그 외 = 그 키만 기본값.
-- 상태 파일 `## Flags`에 출력 `flags`를 그대로 기록한다: `- REVIEW: plan={engine},quality={engine}` · `- STEPS: ocr=on|off,e2e=on|off,simplify=on|off,reflect=on|off` · (gemini 사용 시) `- GEMINI_MODEL: {model | -}`. 상태 파일 생성 전에는 세션 변수로 보유한다. 불변.
-- **재개**: `## Flags` 값이 기준이다 — 파일을 다시 읽지 않는다. 구 상태 파일(`REVIEW` 없음) → `REVIEW`는 `CODEX`가 `none`이면 `claude`, 그 외 `codex`로, `STEPS`는 전부 `on`(reflect = 기존 `$REFLECT`)으로 보완 기록 + 고지.
+- 상태 파일 `## Flags`에 출력 `flags`를 그대로 기록한다: `- REVIEW: plan={engine},quality={engine}` · `- STEPS: ocr=on|off,e2e=on|off,simplify=on|off` · (gemini 사용 시) `- GEMINI_MODEL: {model | -}`. 상태 파일 생성 전에는 세션 변수로 보유한다. 불변.
+- **재개**: `## Flags` 값이 기준이다 — 파일을 다시 읽지 않는다. 구 상태 파일(`REVIEW` 없음) → `REVIEW`는 `CODEX`가 `none`이면 `claude`, 그 외 `codex`로, `STEPS`는 전부 `on`으로 보완 기록 + 고지.
 - Workflow Report §1에 `리뷰: {REVIEW} · 단계: {STEPS}` 1줄을 적는다.
 
 ## 2. 리뷰 지점 dispatch
@@ -82,11 +82,10 @@ python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/harness_config.py" res
 
 ## 5. 단계 토글 (`STEPS`)
 
-`off` = 그 단계를 실행하지 않고 Phase Results에 `SKIPPED:CONFIG`를 기록한다. 단 `reflect`는 출처(`sources.steps.reflect`)가 `config`일 때만 `SKIPPED:CONFIG`, 기본값 off면 기존 `SKIPPED:REFLECT_NOT_REQUESTED`. 티어 규칙이 이미 생략하는 단계는 티어 사유를 기록한다. `on` = 기존 규칙 그대로 (강제 실행이 아님).
+`off` = 그 단계를 실행하지 않고 Phase Results에 `SKIPPED:CONFIG`를 기록한다. 티어 규칙이 이미 생략하는 단계는 티어 사유를 기록한다. `on` = 기존 규칙 그대로 (강제 실행이 아님).
 
 | 토글 | 생략 대상 |
 |------|----------|
 | `ocr` | OCR 보조 입력 수집 (`ocr-review.md`) — 리뷰는 기존 입력으로 계속 |
 | `e2e` | BE `/be-harness:e2e-test-loop` · FE `test-loop`의 E2E (`--unit-only`로 실행) · minmos E2E 메인 플로우 수집 · 풀스택 E2E 단계 |
 | `simplify` | simplify 스캔 — 루프 뒤 1회, 보고 전용 (BE 8.2, FE 7.2, 풀스택 Phase 7 루프 뒤) |
-| `reflect` | `--reflect` 플래그가 없을 때의 성찰 기본값 (`on` = 성찰 수행) |

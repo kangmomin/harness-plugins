@@ -52,11 +52,11 @@ hyeondongs 프로젝트용 **fe-harness 오버레이 플러그인**.
 
 `/common:start-workflow` 로 진입하면 도메인 판정 후 이 플러그인의 `start-workflow` 가 자동 선택된다 (오버레이 감지).
 
-프론트엔드 단일 도메인 작업의 개별 스킬은 모두 `fe-harness` 를 쓴다: `/fe-harness:request`, `/fe-harness:component`, `/fe-harness:unit-test`, `/fe-harness:e2e-test`, `/fe-harness:test-loop`, `/fe-harness:lint-check`, `/fe-harness:convention-check`, `/fe-harness:simplify-loop`, `/fe-harness:default-conventions`.
+프론트엔드 단일 도메인 작업의 개별 스킬은 모두 `fe-harness` 를 쓴다: `/fe-harness:unit-test`, `/fe-harness:e2e-test`, `/fe-harness:test-loop`, `/fe-harness:lint-check`, `/fe-harness:convention-check`, `/fe-harness:simplify-loop`, `/fe-harness:default-conventions`.
 
 ### 에이전트
 
-hyeondongs-harness 자체 에이전트는 없다. 사용되는 에이전트는 모두 [`fe-harness`](../fe-harness/README.md) 의 것을 그대로 호출한다: `scope-reviewer`, `a11y-reviewer`, `component-reviewer`, `workflow-implementer`, `workflow-pr`, `workflow-reflection`.
+hyeondongs-harness 자체 에이전트는 없다. 사용되는 에이전트는 모두 [`fe-harness`](../fe-harness/README.md) 의 것을 그대로 호출한다: `scope-reviewer`, `a11y-reviewer`, `component-reviewer`, `workflow-implementer`, `workflow-pr`.
 
 ## 풀스택 작업
 
@@ -72,7 +72,7 @@ Phase 6 : 계약 기반 TDD (Red 배리어 → 병렬 Green)
 Phase 7 : 도메인별 품질 루프 (최대 3회)
 Phase 8 : 통합 검증 (계약 격리 Read-back → 3방향 대조)
 Phase 9 : 단일 PR
-Phase 10: 회고 + 정리
+Phase 11: 최종 보고
 ```
 
 프론트엔드는 fe-harness + hyeondongs 오버레이가, 백엔드는 be-harness + minmos 오버레이가 담당한다.

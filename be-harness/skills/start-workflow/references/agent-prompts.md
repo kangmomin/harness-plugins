@@ -1,12 +1,12 @@
 > 일반 위임 프롬프트에는 [작업 계약과 실행 원칙](execution-policy.md)의 인계 항목과 정책 경로를 포함한다. 격리 Read-back에는 적용하지 않는다.
 
-> **읽기 전용 agent 입력 계약**: code-analyzer/code-verifier/edge-case-analyzer/scope-reviewer/component-reviewer/a11y-reviewer/workflow-reflection 호출 시 오케스트레이터가 검증한 `PROJECT_ROOT`, 현재 실행 범위의 Git diff/log/stat, 이미 실행한 검사 결과를 전달한다. 리뷰어는 Read/Glob/Grep으로 확인한 근거와 누락 자료를 반환하며, 명령 실행·질문·상태 파일 기록은 오케스트레이터가 처리한다.
+> **읽기 전용 agent 입력 계약**: code-verifier/scope-reviewer/component-reviewer/a11y-reviewer 호출 시 오케스트레이터가 검증한 `PROJECT_ROOT`, 현재 실행 범위의 Git diff/log/stat, 이미 실행한 검사 결과를 전달한다. 리뷰어는 Read/Glob/Grep으로 확인한 근거와 누락 자료를 반환하며, 명령 실행·질문·상태 파일 기록은 오케스트레이터가 처리한다.
 
-> 이 문서는 `start-workflow` 스킬의 Phase 6.2(구현), 7(빌드 체크), 9(문서 동기화), 10(PR), 11(성찰)에서 로드된다.
+> 이 문서는 `start-workflow` 스킬의 Phase 6.2(구현), 7(빌드 체크), 9(문서 동기화), 10(PR)에서 로드된다.
 > "공통 규약: 에이전트 사망 처리"는 전 Phase 공통이다 — 사망 발생 시 미로드 상태면 이 문서를 Read한다. 단독 실행 금지.
 > Phase 6.1(Red)의 프롬프트는 `references/tdd.md`, Phase 8(품질 루프)의 프롬프트는 `references/quality-loop.md`에 있다.
 > `{STATE_FILE}`, `{buildCommand}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다.
-> 각 프롬프트의 "남은 Phase" 목록은 예시다 — 실제 값은 상태 파일 `Remaining Phases` 기준으로 치환한다 (예: `--reflect` 미지정 시 Phase 11 제외).
+> 각 프롬프트의 "남은 Phase" 목록은 예시다 — 실제 값은 상태 파일 `Remaining Phases` 기준으로 치환한다.
 > 각 `model:`/`effort:`는 Claude 경로 기본값이다. `## Flags`의 `CODEX: max`면 `references/codex-mode.md`의 플러그인 매핑대로 해당 Agent 호출을 Codex 슬롯(`explore`/`judge` 읽기 · `write` 쓰기) 호출로 치환하고, Skill tool을 실행하는 러너 프롬프트에는 §8 포인터 1줄을 추가한다. 쓰기 호출은 §5 쓰기 안전 규칙을 따른다.
 
 # 서브 에이전트 프롬프트 모음
@@ -28,7 +28,7 @@
 |----------|------|
 | 재시도 성공 | Phase 정상 진행. `Phase Results`에 `agent_retry({원인})` 기록 |
 | 2회 실패 — 격리 필수 단계(Phase 8.8) | `SKIPPED:AGENT_DIED` 기록 후 계속. **오케스트레이터 직접 대체 금지** — Spec을 아는 쪽이 읽으면 격리가 무너져 무의미하다 |
-| 2회 실패 — 읽기 전용 스캔·문서·PR·성찰 류 | 오케스트레이터가 축소 절차로 직접 수행 → Phase `DONE`, `Phase Results`에 `degraded_fallback({원인} / {축소 내용})` 기록 |
+| 2회 실패 — 읽기 전용 스캔·문서·PR 류 | 오케스트레이터가 축소 절차로 직접 수행 → Phase `DONE`, `Phase Results`에 `degraded_fallback({원인} / {축소 내용})` 기록 |
 | 2회 실패 — 구현·수정류 (Phase 6.1, 6.2, 7 build-fix, 8.5) | `BLOCKED:AGENT_DIED` — 에러 요약 보고 후 중단 (Phase 7 `BLOCKED:BUILD_FAIL`과 동일 취급) |
 
 **축소 절차 기준**: 원 프롬프트의 산출물 형식은 유지하되, 범위를 이번 브랜치 변경 파일로 한정해 오케스트레이터가 직접 수행한다.
@@ -90,7 +90,7 @@ Agent tool:
     상태 파일 `{STATE_FILE}`을 읽고 Plan에 따라 코드를 구현하세요.
     프로젝트 루트: {현재 작업 디렉토리}
     현재 Phase: Phase 6.2
-    남은 Phase: Phase 7, 8, 9, 10, 11, 12
+    남은 Phase: Phase 7, 8, 9, 10, 12
     배정 model/effort: {model}/{effort}
 
     [Assumption 규칙]
@@ -126,7 +126,7 @@ Agent tool:  (× 슬라이스 수)
     상태 파일 `{STATE_FILE}`을 읽고, 아래 슬라이스만 구현하세요.
     프로젝트 루트: {WRITER_CWD}
     현재 Phase: Phase 6.2 parallel-slices
-    남은 Phase: Phase 7, 8, 9, 10, 11, 12
+    남은 Phase: Phase 7, 8, 9, 10, 12
     배정 model/effort: {model}/{effort}
 
     ## 담당 슬라이스
@@ -165,7 +165,7 @@ Agent tool:
   prompt: |
     프로젝트 루트 {CWD}에서 `{buildCommand}` 빌드 에러를 수정하세요.
     상태 파일 `{STATE_FILE}`을 읽고 Phase 7 상태를 갱신하세요.
-    남은 Phase: Phase 8, 9, 10, 11, 12
+    남은 Phase: Phase 8, 9, 10, 12
     배정 model/effort: {model}/{effort}
     에러 메시지: {빌드 에러 출력}
     수정 후 빌드가 성공하는지 확인하세요.
@@ -192,7 +192,7 @@ Agent tool:
     프로젝트 루트: {현재 작업 디렉토리}
     API 문서 파일: {apiDocsPath}
     현재 Phase: Phase 9
-    남은 Phase: Phase 10, 11, 12
+    남은 Phase: Phase 10, 12
     배정 model/effort: {model}/{effort}
 
     [규칙]
@@ -215,27 +215,9 @@ Agent tool:
     상태 파일 `{STATE_FILE}`을 읽고 PR을 생성하세요.
     프로젝트 루트: {현재 작업 디렉토리}
     현재 Phase: Phase 10
-    남은 Phase: Phase 11, 12
+    남은 Phase: Phase 12
     배정 model/effort: {model}/{effort}
     PR URL을 반드시 보고하세요.
     상태 파일 `## API Contract`에 FE 이슈 URL이 있으면 PR 본문에 `FE 이슈: {URL}` 1줄을 넣으세요.
     Assumption Gate에 걸리면 push/PR 없이 BLOCKED:ASSUMPTION_UNRESOLVED와 태그 목록을 보고하세요.
-```
-
-## Phase 11: 성찰 (workflow-reflection)
-
-`$REFLECT = true`일 때만 호출한다 (기본은 `SKIPPED:REFLECT_NOT_REQUESTED` — SKILL.md Phase 11).
-
-```
-Agent tool:
-  subagent_type: be-harness:workflow-reflection
-  model: [워크플로우 변경량 기준 선택]
-  effort: [워크플로우 변경량 기준 선택]
-  prompt: |
-    상태 파일 `{STATE_FILE}`을 읽고 워크플로우 성찰을 수행하세요.
-    프로젝트 루트: {현재 작업 디렉토리}
-    현재 Phase: Phase 11
-    남은 Phase: Phase 12
-    배정 model/effort: {model}/{effort}
-    성찰 결과와 스킬 보완점을 보고하세요.
 ```

@@ -25,7 +25,7 @@ class HarnessConfigTests(unittest.TestCase):
     def test_missing_file_keeps_current_behavior(self):
         result = self.run_with(None)
         self.assertEqual({'plan': 'codex', 'quality': 'codex'}, result['reviewers'])
-        self.assertEqual('ocr=on,e2e=on,simplify=on,reflect=off', result['flags']['STEPS'])
+        self.assertEqual('ocr=on,e2e=on,simplify=on', result['flags']['STEPS'])
         self.assertIsNone(result['config_path'])
         self.assertEqual([], result['diagnostics'])
         self.assertEqual('claude', self.run_with(None, codex_mode='none')['reviewers']['plan'])
@@ -55,12 +55,13 @@ class HarnessConfigTests(unittest.TestCase):
 
     def test_step_precedence(self):
         self.assertFalse(self.run_with(None, e2e_enabled=False)['values']['steps.e2e'])
-        result = self.run_with({'steps': {'e2e': True, 'reflect': False, 'ocr': False}},
-                               e2e_enabled=False, reflect_flag=True)
+        result = self.run_with({'steps': {'e2e': True, 'reflect': False, 'ocr': False}}, e2e_enabled=False)
         self.assertEqual('config', result['sources']['steps.e2e'])
         self.assertTrue(result['values']['steps.e2e'])
-        self.assertEqual(('flag', True), (result['sources']['steps.reflect'], result['values']['steps.reflect']))
-        self.assertEqual('ocr=off,e2e=on,simplify=on,reflect=on', result['flags']['STEPS'])
+        # steps.reflect was removed. A key left in an old config file gives a diagnostic only.
+        self.assertEqual([{'code': 'UNKNOWN_KEY', 'key': 'steps.reflect'}], result['diagnostics'])
+        self.assertNotIn('steps.reflect', result['values'])
+        self.assertEqual('ocr=off,e2e=on,simplify=on', result['flags']['STEPS'])
 
     def test_invalid_key_only_drops_that_key(self):
         result = self.run_with({'version': 1, 'review': {'engine': 'gpt', 'points': {'plan': 'no'}},

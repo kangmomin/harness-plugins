@@ -50,7 +50,7 @@ python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/workflow_results.py" c
 
 각 명령은 앞 명령 exit 0일 때만 계속한다. check-current의 기존 필수 kind도 함께 전달한다. check-scope exit 0은 최신 독립 검토가 PASS/WARN·DONE이고 근거가 완전하며, 보존 artifact·diff의 해시와 현재 범위가 일치한다는 뜻이다. content_sha256에는 index가 포함되므로 staged 내용만 바뀐 경우도 재검토가 필요하다. tested_tree 해시와 혼용하지 않는다. 내용 동일 commit의 재사용도 **두 검사 모두** 통과한 경우에만 가능하다.
 
-FAIL이나 근거 부족이 남으면 기존 QL 상한 안에서 해당 검토를 보완한다. 상한을 늘리거나 필수 검토를 SKIPPED로 바꾸지 않는다. 상한 도달 시 테스트 미통과는 기존 BLOCKED:TEST_NOT_GREEN, scope 미완료는 BLOCKED:REVIEW_SCOPE로 구분해 기록한다. 후속 보고 단계는 진행하되 push/PR과 DONE 마감은 보류한다. 구 schema v1 결과는 읽을 수 있지만 scope가 없는 과거 Build를 새 마감 근거로 사용하는 경우 독립 검토부터 보완한다. FE/Analyze/Verify/단독 E2E의 필수 kind를 이 문서만으로 늘리지 않는다.
+FAIL이나 근거 부족이 남으면 기존 QL 상한 안에서 해당 검토를 보완한다. 상한을 늘리거나 필수 검토를 SKIPPED로 바꾸지 않는다. 상한 도달 시 테스트 미통과는 기존 BLOCKED:TEST_NOT_GREEN, scope 미완료는 BLOCKED:REVIEW_SCOPE로 구분해 기록한다. 후속 보고 단계는 진행하되 push/PR과 DONE 마감은 보류한다. 구 schema v1 결과는 읽을 수 있지만 scope가 없는 과거 Build를 새 마감 근거로 사용하는 경우 독립 검토부터 보완한다. FE/단독 E2E의 필수 kind를 이 문서만으로 늘리지 않는다.
 
 ## 지적 처분
 

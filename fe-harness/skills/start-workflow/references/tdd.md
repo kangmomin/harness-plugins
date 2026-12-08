@@ -84,7 +84,7 @@ Agent tool:
     상태 파일 `{STATE_FILE}`을 읽고 Phase 5.1 상태를 갱신하세요.
     테스트 실행 명령: `## Test Baseline`의 `단위 명령 (정본):` 블록 (unit-test Step 4 "호출자 명령").
     현재 Phase: Phase 5.1 (Red)
-    남은 Phase: Phase 5.2, 6, 7, 8, 9, 10, 11
+    남은 Phase: Phase 5.2, 6, 7, 8, 9, 11
     배정 model/effort: {model}/{effort}
 
     ## 근거

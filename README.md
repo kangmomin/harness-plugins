@@ -470,9 +470,9 @@ Claude Code marketplace 정의는 `.claude-plugin/marketplace.json` 에 있다.
 
 | 플러그인 | 유형 | 설명 |
 |---------|------|------|
-| **common** | 진입점 | 워크플로우 단일 진입점(`start-workflow` — 도메인 판정 + 풀스택 오케스트레이션), 커밋/Push/PR(`commit`, `commit-push`, `commit-pr`, `commit-hard-push`, `merge`), base 최신화 + 버전 범프(`sync-base`), 추론 태그 해소(`resolve-assumption`), 구현 전 요구사항 인터뷰(`ready-for-impl`), 가벼운 구현 경로(`lite-workflow` — 직접 호출 전용), 버그 수정 경로(`fix-workflow` — 직접 호출 전용), 실행 검증 스킬 생성(`create-verify-skill` — 직접 호출 전용), 문서 생성(`doc-gen`) |
+| **common** | 진입점 | 워크플로우 단일 진입점(`start-workflow` — 도메인 판정 + 풀스택 오케스트레이션), 커밋/Push/PR(`commit`, `commit-push`, `commit-pr`, `merge`), base 최신화 + 버전 범프(`sync-base`), 구현 전 요구사항 인터뷰(`ready-for-impl`), 가벼운 구현 경로(`lite-workflow` — 직접 호출 전용), 버그 수정 경로(`fix-workflow` — 직접 호출 전용), 실행 검증 스킬 생성(`create-verify-skill` — 직접 호출 전용), 문서 생성(`doc-gen`) |
 | **be-harness** | 베이스 | 범용 백엔드. Go/Node 프리셋과 project profile 기반의 Spec→Plan→Red→Green→품질 루프→PR |
-| **fe-harness** | 베이스 | 범용 프론트엔드. React/Next.js 중심 컴포넌트 생성, lint/a11y, 단위/E2E 테스트, PR |
+| **fe-harness** | 베이스 | 범용 프론트엔드. React/Next.js 중심 lint/a11y, 단위/E2E 테스트, PR |
 | **minmos-harness** | be 오버레이 | Post-Math 백엔드 — Apidog 문서 동기화, gRPC/PubSub E2E, PostgreSQL MCP DB 안전 규칙, Post-Math 컨벤션 |
 | **hyeondongs-harness** | fe 오버레이 | hyeondongs 환경 세팅/진단(`.hyeondong-config.json`), 풀스택 전환 시 minmos 백엔드 연계 |
 | **harness-settings** | 설정 mod | 공통 설정 `.claude/harness.config.json`을 `/harness-settings` pane에서 편집 — 타 모델 리뷰 on/off·리뷰 엔진(codex/gemini/claude)·단계 토글 |
@@ -489,8 +489,6 @@ Claude Code marketplace 정의는 `.claude-plugin/marketplace.json` 에 있다.
 워크플로우는 **`/common:start-workflow` 하나로 시작한다.** 요청 내용과 프로젝트 신호(`go.mod`, `package.json`, profile 파일)로 도메인을 판정하고, 확인을 거쳐 실행한다.
 
 ```bash
-/common:how-to-use                          # 설치된 스킬 전체 안내부터
-
 /common:start-workflow "주문 취소 기능 추가"   # 도메인 자동 판정 → 확인 → 실행
 ```
 
@@ -506,14 +504,13 @@ Claude Code marketplace 정의는 `.claude-plugin/marketplace.json` 에 있다.
 
 오버레이 플러그인이 설치되어 있으면 플래그 없이도 자동 감지된다.
 
-공통 플래그: `--reflect`(성찰 Phase 실행 — 기본 off), `--tier quick|light|standard`(검증 티어 선언 — 자연어 `작업 난이도: 하|중|상`도 같은 선언이다. 선언이 없으면 묻지 않고 Plan 초안의 사실로 quick/light/standard 자동 판정, 선언은 Plan 깊이의 상한, 금지 조건과 충돌하면 승인 전 선택), `--codex none|mix|max`(Codex 사용 모드 — profile `codexMode`에 저장, 기본 mix. `max`는 서브에이전트까지 Codex 슬롯 모델로 위임해 Claude 토큰 최소화), `--codex-models {슬롯}={provider}/{model}[@{effort}]`(슬롯 `review`·`explore`·`judge`·`write`별 위임 모델 — profile `codexModels` 저장. GLM·Kimi 등 Codex `[model_providers.<id>]`로 정의한 provider 사용 가능), `--hard`, `--no-tdd`. 워크플로우 종료 시 md Workflow Report가 `{REPORT_DIR}`에 아카이브된다. `{REPORT_DIR}`은 `workflow_run.py create`가 정한다: profile `reportDir` 값이 있으면 그 경로, 비었으면 `<doc root>/<project>/`(doc root = `$WORK_LOG_ROOT` → `~/.harness-plugin/work-log/docs`).
+공통 플래그: `--tier quick|light|standard`(검증 티어 선언 — 자연어 `작업 난이도: 하|중|상`도 같은 선언이다. 선언이 없으면 묻지 않고 Plan 초안의 사실로 quick/light/standard 자동 판정, 선언은 Plan 깊이의 상한, 금지 조건과 충돌하면 승인 전 선택), `--codex none|mix|max`(Codex 사용 모드 — profile `codexMode`에 저장, 기본 mix. `max`는 서브에이전트까지 Codex 슬롯 모델로 위임해 Claude 토큰 최소화), `--codex-models {슬롯}={provider}/{model}[@{effort}]`(슬롯 `review`·`explore`·`judge`·`write`별 위임 모델 — profile `codexModels` 저장. GLM·Kimi 등 Codex `[model_providers.<id>]`로 정의한 provider 사용 가능), `--hard`, `--no-tdd`. 워크플로우 종료 시 md Workflow Report가 `{REPORT_DIR}`에 아카이브된다. `{REPORT_DIR}`은 `workflow_run.py create`가 정한다: profile `reportDir` 값이 있으면 그 경로, 비었으면 `<doc root>/<project>/`(doc root = `$WORK_LOG_ROOT` → `~/.harness-plugin/work-log/docs`).
 
 워크플로우 외 스킬은 하네스를 직접 호출한다:
 
 ```bash
 /be-harness:init          /fe-harness:init          # profile 생성 (최초 1회)
 /be-harness:config        /fe-harness:config        # profile 값 조회·수정
-/be-harness:request       /fe-harness:component
 /be-harness:e2e-test-loop /fe-harness:test-loop
 /minmos-harness:doctor    /hyeondongs-harness:doctor
 ```

@@ -6,7 +6,7 @@
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_results.py" init \
-  --out "{RESULTS_FILE}" --run-id "{RUN_ID}" --domain "{be|fe|fs}" --mode "{build|analyze|verify}" --cwd "{CWD}"
+  --out "{RESULTS_FILE}" --run-id "{RUN_ID}" --domain "{be|fe|fs}" --mode build --cwd "{CWD}"
 ```
 
 오케스트레이터만 JSON을 순서대로 갱신한다. 하위 에이전트는 자기 결과 객체를 반환하고 공유 파일에 직접 쓰지 않는다. 기존 events/fixes를 덮거나 삭제하지 않는다. 검증 직전·직후 `tree --cwd "{CWD}"` 결과가 같아야 해당 실행의 `tested_tree`로 기록한다. 수정되면 새 iteration으로 재검증한다. head와 content_sha256은 실제 명령으로 얻으며 임의 값으로 채우지 않는다. v2 지문은 HEAD/index/비무시 untracked에서 찾은 실제 존재 파일의 경로·내용·실행 비트·symlink 대상을 해시한다. staging·내용 동일 commit은 파일 지문을 바꾸지 않고 textconv·index 최적화 플래그도 내용을 숨기지 못한다. 초기화된 submodule은 자식 HEAD와 실제 내용을 포함한다. 미초기화 submodule·부모 symlink·특수 파일은 명시 오류이며 검증 성공으로 기록하지 않는다.
@@ -22,7 +22,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_results.py"
 
 | 위치 | 필수 값 |
 |------|---------|
-| 루트 | `schema_version:1`, `run_id`, `domain:be/fe/fs`, `mode:build/analyze/verify`, `terminal_state`, `tested_tree`, `targets:[]`, `cases:[]`, `events:[]`, `fixes:[]` |
+| 루트 | `schema_version:1`, `run_id`, `domain:be/fe/fs`, `mode:build`, `terminal_state`, `tested_tree`, `targets:[]`, `cases:[]`, `events:[]`, `fixes:[]` |
 | tested_tree | `head`, `content_sha256`, `fingerprint_version:2`, `head_sensitive:boolean` — `tree` 출력 그대로. 구 지문은 읽기 호환만 유지 |
 | target | `target_id`, `protocol:HTTP/GRPC/기타`, `operation`, `supported:boolean`; false면 `reason` |
 | case | `case_id`, `target_id`, `category`, `name` — 실행 중 ID 불변; FS는 BE/FE 접두사로 충돌 방지 |

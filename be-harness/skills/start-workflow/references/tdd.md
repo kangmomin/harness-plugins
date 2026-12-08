@@ -22,7 +22,6 @@ Phase 5에서 아래를 순서대로 확인하고, 하나라도 걸리면 TDD를
 | 5 | Spec에 관측 가능한 조항이 0개 | `SKIPPED:NO_TEST_BASIS` |
 
 - 작업 유형 `디버깅`은 **SKIP하지 않는다.** 재현 테스트를 먼저 고정하는 것이 TDD가 가장 강한 지점이며, Debug Spec의 `RC-nn` 표를 근거로 사용한다.
-- Analyze / Verify 모드는 구현 Phase를 경유하지 않으므로 **해당 없음**이다.
 
 SKIP 판정을 `{STATE_FILE}`의 `## Test Baseline` 섹션에 사유와 함께 기록하고 Phase 6으로 진행한다. R0에 없던 SKIP이고 검증 티어가 standard가 아니면 승격 ④를 함께 기록한다 (`references/verification-tier.md` §5).
 
@@ -82,7 +81,7 @@ Agent tool:
     프로젝트 루트 {CWD}에서 Skill tool로 `/be-harness:unit-test --red` 를 실행하세요.
     상태 파일 `{STATE_FILE}`을 읽고 Phase 6.1 상태를 갱신하세요.
     현재 Phase: Phase 6.1 (Red)
-    남은 Phase: Phase 6.2, 7, 8, 9, 10, 11, 12
+    남은 Phase: Phase 6.2, 7, 8, 9, 10, 12
     배정 model/effort: {model}/{effort}
 
     ## 근거

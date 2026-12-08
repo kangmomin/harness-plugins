@@ -20,7 +20,7 @@ model: sonnet
 ## 입력
 
 프롬프트에 아래 정보가 제공됩니다:
-- **Technical Spec**: request 스킬에서 생성된 작업 명세
+- **Technical Spec**: 작업 명세
 - **검증 요청**: 어떤 파일/기능을 검증할지
 
 ## 검증 관점

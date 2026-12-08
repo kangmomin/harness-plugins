@@ -136,7 +136,7 @@ Plan 보강(3.2)·검증 루프(3.3)의 깊이다. §2의 같은 사실로 판�
 
 | 단계 | standard | light | quick |
 |------|----------|-------|-------|
-| 1 Spec | request 또는 직접 | 동일 | 선언 quick: request 생략 — 직접 Spec 분기 계약 + quick 의무 EC |
+| 1 Spec | 직접 정리 (SKILL.md Phase 1) | 동일 | 동일 + quick 의무 EC |
 | 3.2 Plan 보강 — **P 기준**(§2.1) | 3에이전트 (실행 조건은 SKILL.md 3.2) | **1에이전트 3관점**(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로 — 실행 조건은 SKILL.md 3.2) | `SKIPPED:PLAN_QUICK` |
 | 3.3 `{PLAN_MAX}` — **P 기준** | 3 | **2** (소진 시 승격 ①) | 0 — `SKIPPED:PLAN_QUICK` |
 | 4 baseline | unit + E2E | 동일 | unit만 — E2E baseline `SKIPPED:TIER_QUICK` |

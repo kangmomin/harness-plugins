@@ -12,7 +12,7 @@
 | Plan 검증 루프 리뷰어 (`review` — 입력은 기존대로 Spec·Plan 전문) | **Claude 패널** (§6) | Codex `review` 슬롯 | mix와 동일 |
 | 특화 하네스 품질 리뷰 (`review` — 오버레이가 삽입하는 Codex 리뷰 단계) | Claude `general-purpose` 1개 = 정규 경로 (상한 불변) | Codex `review` 슬롯 | 동일 |
 | 탐색·수집 / 이해·요약 (`explore` — haiku·sonnet급 작업) | Claude | Claude | Codex `explore` 슬롯, `read-only` |
-| 읽기 전용 판정 (`judge` — 스코프·품질·접근성 리뷰어, 검증기, simplify 스캐너, 엣지 케이스 분석, 성찰) | Claude 등급표 | Claude 등급표 | Codex `judge` 슬롯, `read-only` — **검사만** 수행. 빌드·테스트 명령은 오케스트레이터/러너가 실행해 로그 경로를 전달 |
+| 읽기 전용 판정 (`judge` — 스코프·품질·접근성 리뷰어, 검증기, simplify 스캐너) | Claude 등급표 | Claude 등급표 | Codex `judge` 슬롯, `read-only` — **검사만** 수행. 빌드·테스트 명령은 오케스트레이터/러너가 실행해 로그 경로를 전달 |
 | 쓰기 (`write` — 구현, Red 테스트 작성, 빌드·품질·E2E 수정, 문서 동기화) | Claude 등급표 | Claude 등급표 | Codex `write` 슬롯, `workspace-write` (§5 쓰기 안전) |
 | 오케스트레이션 — 항상 Claude | ① 오케스트레이터 ② **스킬 러너** (Codex는 Skill tool을 못 부르므로 스킬 실행은 Claude `general-purpose`; `max`면 내부 리프를 이 계약으로 위임) ③ PR 에이전트 (Assumption Gate 유저 확인 + push 네트워크) | 〃 | 〃 |
 
@@ -30,7 +30,6 @@
 <!-- codex-mode:defaults-end -->
 
 - 지점 ↔ 에이전트·Phase 번호·역할 파일 매핑은 이 문서 하단 "플러그인 매핑" 표가 정의한다.
-- 질문형 에이전트(엣지 케이스 분석 등)를 Codex로 위임하면 유저 질문 대신 `## 확인 필요 질문`을 반환받아 오케스트레이터가 유저에게 묻고, 답을 붙여 1회 재호출한다 (비대화형이면 `[Assumption]`으로 진행).
 - `max`이고 세션 모델이 opus/fable 계열이 아니면 Pre-flight에서 1줄 고지한다 (차단·질문 없음).
 - **단일 작성자**: `{STATE_FILE}`은 오케스트레이터(또는 현재 스킬 러너)만 쓴다. Codex 리프는 구조화된 결과만 반환한다. `{IMPL_NOTES}` append는 직렬 쓰기 작업에만 허용하고, 병렬 슬라이스는 결과로 반환해 오케스트레이터가 append한다.
 
@@ -76,7 +75,7 @@
 - **검증** (모든 입력원 동일): 명시 입력(플래그·init/질문 응답)이 무효 → 대화형: 잘못된 항목 고지 + 재입력 1회 (2차 무효 → profile·상태 파일 불변, 입력 오류로 종료) / 비대화형: 플래그 무시 + 경고, profile 불변. 저장된 profile의 무효 슬롯 → 그 슬롯만 기본값 + 경고 (실행 계속, profile 불변, doctor `INVALID_SLOT`).
 - **profile 기록**: 명시 입력이 있을 때만, `codexMode`와 같은 writable profile의 `codexModels`에 유효 슬롯만 병합 기록 (`default` = 키 삭제). profile 부재·레거시만 → ephemeral + `init` 안내 (파일 생성·수정은 `init` 소유). 시점 = Pre-flight, `codexMode` resolve **직후**.
 - **resolve 순서(고정)**: ① `CODEX` 확정 → ② `none`이면 terminal — `CODEX_MODELS: N/A`, provider 점검·dispatch·latch·minmos 매핑 전부 N/A (profile `codexModels` 무시) → ③ 그 외에만 슬롯 resolve.
-- **상태 파일**: `## Flags`에 `- CODEX_MODELS: review={provider}/{model}@{effort},explore=…,judge=…,write=…` — 4슬롯 고정 순서, effort는 **확정값만**: enum 값 = 그대로 전송 / `-` = `model_reasoning_effort` 키 생략 (문자열 `-` 전송 금지) / `tiered`는 기록 금지 — 해당 워크플로우가 확정한 종합 난이도로 `xhigh|max`를 확정해 기록 (확정 후 불변). 불변, `CODEX: none`이면 `N/A`. 상태 파일 생성 이전에는 세션 변수 `$CODEX_MODELS` (난이도 확정 전엔 `tiered` 심볼, 확정 시 값으로 치환 — Plan 루프 dispatch는 그 값. 난이도가 없는 실행(Analyze/Verify)은 `review`를 `xhigh`로 확정). 호출은 이 문자열만으로 결정된다 — 재개 중 profile 재독 없음 (상태 `review=openai/{model}@max` + 그 사이 profile이 `zai`로 바뀜 → 호출은 여전히 `openai/{model}@max`).
+- **상태 파일**: `## Flags`에 `- CODEX_MODELS: review={provider}/{model}@{effort},explore=…,judge=…,write=…` — 4슬롯 고정 순서, effort는 **확정값만**: enum 값 = 그대로 전송 / `-` = `model_reasoning_effort` 키 생략 (문자열 `-` 전송 금지) / `tiered`는 기록 금지 — 해당 워크플로우가 확정한 종합 난이도로 `xhigh|max`를 확정해 기록 (확정 후 불변). 불변, `CODEX: none`이면 `N/A`. 상태 파일 생성 이전에는 세션 변수 `$CODEX_MODELS` (난이도 확정 전엔 `tiered` 심볼, 확정 시 값으로 치환 — Plan 루프 dispatch는 그 값). 호출은 이 문자열만으로 결정된다 — 재개 중 profile 재독 없음 (상태 `review=openai/{model}@max` + 그 사이 profile이 `zai`로 바뀜 → 호출은 여전히 `openai/{model}@max`).
 - **재개**: `CODEX_MODELS`가 기준 — `--codex-models` 무시 + 고지, profile 미기록. 구 상태 파일(`CODEX_MODELS` 없음) → `CODEX` 확정 후(`none`이면 `N/A`) **기본값**으로 보완 기록 + 고지 (profile 재독 금지). 상태 파일 생성 이전 중단은 재개 대상이 아니다 — Pre-flight부터 재시작 (명시 입력은 Pre-flight에서 이미 profile에 기록됨. 비대화형 ephemeral만 재입력).
 - **풀스택**: `--fs` 경로에서만 소비·resolve·기록 (단일 도메인 위임은 플래그 통과). 읽기 = `codexModels` **블록 단위** — be profile 블록 → 없으면 fe 블록 → 둘 다 없으면 기본값 (슬롯 교차 병합 없음) → 플래그는 그 위에 슬롯 단위 덮어쓰기. 기록 = 명시 입력을 존재하는 writable be·fe profile **모두**에 병합 — 대상 profile에 `codexModels` 블록이 없으면 resolve에 사용한 블록을 먼저 복사한 뒤 명시 슬롯을 적용한다 (다음 실행의 블록 단위 읽기 = 이번 resolve 결과) (레거시 fe → fe `init` 안내, writable 대상 없음 → ephemeral, 어느 경우도 profile 생성 없음). 하위 에이전트는 상태 파일 `CODEX_MODELS`만 소비 (재-resolve·재저장 금지).
 
@@ -118,7 +117,7 @@
 | `continue` | `fallback` (Claude 이어서) | `fallback` (Claude 이어서) | `fallback` (Claude 이어서) |
 | `fallback` | 종료 조건 | 종료 조건 | 종료 조건 |
 
-- 종료 조건 = 사망 규약의 종료 조건. 사망 규약(Agent tool 오류 또는 요구된 완료 보고 형식이 없는 Claude 에이전트): Phase당 최대 2회 재시도(1차 동일 조건, 2차 model 1단계 강등 — haiku는 동일 조건) 후에도 실패하면 구현·수정류는 `BLOCKED:AGENT_DIED`로 중단, 격리 필수 단계(Read-back·계약 복원)는 오케스트레이터가 대신하지 않고 `SKIPPED:AGENT_DIED`, 그 외(읽기 전용 스캔·문서·PR·성찰 등)는 오케스트레이터 축소 수행(`degraded_fallback` 기록) 후 계속한다. 이어서 프롬프트에는 변경 파일 목록·HEAD 이동과 "범위 밖 수정은 보고하고 해당 worker 결과를 보존하세요. 다른 writer의 파일을 자동 복원하지 마세요"를 포함한다.
+- 종료 조건 = 사망 규약의 종료 조건. 사망 규약(Agent tool 오류 또는 요구된 완료 보고 형식이 없는 Claude 에이전트): Phase당 최대 2회 재시도(1차 동일 조건, 2차 model 1단계 강등 — haiku는 동일 조건) 후에도 실패하면 구현·수정류는 `BLOCKED:AGENT_DIED`로 중단, 격리 필수 단계(Read-back·계약 복원)는 오케스트레이터가 대신하지 않고 `SKIPPED:AGENT_DIED`, 그 외(읽기 전용 스캔·문서·PR 등)는 오케스트레이터 축소 수행(`degraded_fallback` 기록) 후 계속한다. 이어서 프롬프트에는 변경 파일 목록·HEAD 이동과 "범위 밖 수정은 보고하고 해당 worker 결과를 보존하세요. 다른 writer의 파일을 자동 복원하지 마세요"를 포함한다.
 - 병렬 slice는 `writer-safety.md`의 실행 소유 별도 checkout·정확한 allow_files·종료 배리어·`writer_guard.py scope`를 적용한다. scope PASS인 patch만 오케스트레이터가 부모에 순차 반영한다. 격리/종료 확인이 불가능하면 병렬 쓰기 금지. 다음 묶음/재시도는 앞선 pending 해소 뒤 시작한다.
 - 커밋: sequential 구현 에이전트의 논리 단위 커밋은 기존 규칙 유지 (HEAD 이동 = 진행). parallel-slices는 Codex의 커밋·빌드·테스트 명령 실행 금지 (테스트 파일·스텁 **작성**은 허용), 배리어에서 오케스트레이터가 단독 수행한다.
 
@@ -163,11 +162,10 @@
 | Plan 검증 루프 (`review`) | Phase 4.3 (난이도 = Phase 4.1에서 동결한 종합 난이도 — Plan 깊이 quick은 4.3 SKIP) | — (Spec·Plan 전문 전달) |
 | 특화 하네스 품질 리뷰 (`review`) | minmos 오버레이 `Phase 8+` | — |
 | 탐색·수집 / 이해·요약 (`explore`) | 탐색 위임 에이전트(haiku/low 묶음) · 8.8 Read-back 복원(sonnet) | — |
-| 읽기 전용 판정 (`judge`) | 8.4 `scope-reviewer` · 8.2 simplify 스캐너 · A3 `code-analyzer` · V3 `code-verifier` · `edge-case-analyzer`(워크플로우 밖 직접 호출 시) · 11 `workflow-reflection` | `{PLUGIN_ROOT}/agents/{name}.md` (simplify 스캐너는 general-purpose) |
+| 읽기 전용 판정 (`judge`) | 8.4 `scope-reviewer` · 8.2 simplify 스캐너 · `code-verifier`(워크플로우 밖 직접 호출 시) | `{PLUGIN_ROOT}/agents/{name}.md` (simplify 스캐너는 general-purpose) |
 | 쓰기 (`write`) | 6.1 Red(러너 내부 리프) · 6.2 `workflow-implementer` / 병렬 슬라이스 general-purpose · 7 build-fix · 8.5 통합 수정 · 8.6 E2E 수정(러너 내부 리프) · 8.7 통합 테스트 수정 · 9 문서 동기화 | `{PLUGIN_ROOT}/agents/{name}.md` (general-purpose는 생략) |
-| 러너 대상 (항상 Claude — `max`면 §8 포인터 1줄) | 6.1 `/be-harness:unit-test --red` · 8.6 `/be-harness:e2e-test-loop` · V4 `/be-harness:convention-check` | — |
+| 러너 대상 (항상 Claude — `max`면 §8 포인터 1줄) | 6.1 `/be-harness:unit-test --red` · 8.6 `/be-harness:e2e-test-loop` | — |
 | PR (항상 Claude) | 10 `workflow-pr` | — |
 
 - `max`의 6.1 sequential: Codex `write` 슬롯이 `{PLUGIN_ROOT}/skills/unit-test/SKILL.md` Step 1~4를 직접 읽어 수행한다 (`references/tdd.md`). none·mix는 기존 Skill tool 경로.
-- Analyze/Verify 모드: A3·V3은 "읽기 전용 판정"(`judge`) 지점이다. 해당 상태 파일은 Build와 같은 `## Flags`(`CODEX`·`CODEX_MODELS`)·`## Codex Runtime`(`상태`) 계약을 쓴다 (`references/analyze-verify-modes.md` 상태 템플릿).
 - 오버라이드 경로: `{CWD}/.claude/be-harness/common.md` · `{CWD}/.claude/be-harness/agents/{name}.md`.

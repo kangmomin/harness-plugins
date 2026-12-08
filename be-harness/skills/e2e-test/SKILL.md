@@ -100,7 +100,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/e2e-test/assets/e2e_functions.py" run --cw
 
 ### Spec 엣지 케이스 (`EC-*`)
 
-Spec의 엣지 케이스 표(`/be-harness:request` Phase 4 산출물 — start-workflow에서 호출된 경우 상태 파일의 `## Edge Cases`, 단독 실행이면 사용자가 제공한 Spec)의 **각 행을 빠짐없이** 시나리오로 만든다.
+Spec의 엣지 케이스 표(start-workflow에서 호출된 경우 상태 파일의 `## Edge Cases`, 단독 실행이면 사용자가 제공한 Spec)의 **각 행을 빠짐없이** 시나리오로 만든다.
 **ID는 Spec의 `EC-nn`을 그대로 승계한다** — 새 번호를 붙이거나 순서를 바꾸지 않는다.
 권한·소유권 조건은 Spec의 일반 사용자 성공·미인증·권한 없음·다른 소유자 케이스를 각각 실행한다. Spec에 필요한 조건이 빠졌다면 누락을 호출자에게 돌려주고 임의 기대값으로 EC를 만들지 않는다. Spec EC는 `--smoke`에서도 생략하지 않는다.
 

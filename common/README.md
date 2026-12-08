@@ -36,16 +36,14 @@
 | **commit** | `/common:commit` | 변경사항을 논리적 단위별로 나눠서 커밋 |
 | **commit-push** | `/common:commit-push` | commit + push (브랜치 컨벤션 검증/생성 포함). 브랜치 모델 오버라이드 선언 시 prefix·base 조합까지 검증. push 전 Assumption Gate로 `[Assumption]` 태그를 사용자 확인 후 전부 제거해야 push 가능 |
 | **commit-pr** | `/common:commit-pr` | commit + push + 브랜치 생성 + PR 오픈(기본 draft, `--ready`로 ready 전환, `--bump-only`로 VERSION 범프 전용 PR). base 브랜치 대조 VERSION 자동 범프, 기존 open PR 본문 동기화 확인 포함. Assumption Gate 승인 항목은 PR 본문 "확정된 결정" 섹션에 기록. PR 본문은 결론 → 리뷰어가 할 일 → 주요 변경 → 남은 한계 순서로 쓰고 검증·확정된 결정 등은 `<details>`로 접으며, ASD-STE100 Simplified Technical 원칙(짧은 능동문, 한 단어 한 뜻)과 목록·표로 작성(주의가 쉽게 흩어지는 독자 기준) |
-| **commit-hard-push** | `/common:commit-hard-push` | 보호 브랜치 제한 없이 commit + push (Assumption Gate 적용) |
 | **merge** | `/common:merge` | PR 을 머지. doc-gen 으로 요약 컨펌 후 머지 방식(일반/스쿼시/리베이스/취소) 선택 |
 | **sync-base** | `/common:sync-base` | `merge` 의 **역방향** — base 를 현재 브랜치로 merge 해 최신화. VERSION 이 있으면 base 대조 조건부 patch 범프, swagger(OpenAPI) version 을 같은 값으로 동기화한 뒤 push. base 결정·버전 계산은 `commit-pr` 규칙과 동일, push 는 `commit-push` 의 Assumption Gate 를 거침. 버전 파일 충돌만 자동 해결하고 그 외 충돌은 merge 진행 상태로 두어 재실행 재개 |
-| **resolve-assumption** | `/common:resolve-assumption` | 코드·미push 커밋 메시지에 남은 `[Assumption]` 태그를 항목별로 하나씩 확인받아 해소. 승인 시 태그만 삭제하고 `[확정]` 류 대체 워딩을 남기지 않음. 게이트가 아니므로 보류 가능하며 push 하지 않음 |
 
 ### 워크플로우 진입점
 
 | 스킬 | 호출 | 설명 |
 |------|------|------|
-| **start-workflow** | `/common:start-workflow` | 개발 워크플로우의 **단일 진입점**. 요청을 분석해 백엔드/프론트엔드/풀스택을 판정하고, 단일 도메인이면 해당 하네스로 위임하고 풀스택이면 계약 기반 병렬 오케스트레이션을 직접 실행. `--reflect`(성찰, 기본 off)·`--tier quick|light|standard`(검증 티어 선언 — 진입 gate가 값 검증)는 단일 도메인에 그대로 전달(풀스택은 `--tier`를 무시하고 항상 standard), 풀스택은 `--reflect`를 직접 소비해 Phase 10 회고 1회 + 종료 시 md Workflow Report 아카이브. `--codex none|mix|max`는 Codex 사용 모드(profile `codexMode` 저장) — 단일 도메인은 통과, 풀스택은 직접 소비해 be·fe profile에 기록. `--codex-models`(슬롯별 위임 모델, profile `codexModels`)도 동일 |
+| **start-workflow** | `/common:start-workflow` | 개발 워크플로우의 **단일 진입점**. 요청을 분석해 백엔드/프론트엔드/풀스택을 판정하고, 단일 도메인이면 해당 하네스로 위임하고 풀스택이면 계약 기반 병렬 오케스트레이션을 직접 실행. `--tier quick|light|standard`(검증 티어 선언 — 진입 gate가 값 검증)는 단일 도메인에 그대로 전달(풀스택은 `--tier`를 무시하고 항상 standard), 풀스택은 종료 시 md Workflow Report 아카이브. `--codex none|mix|max`는 Codex 사용 모드(profile `codexMode` 저장) — 단일 도메인은 통과, 풀스택은 직접 소비해 be·fe profile에 기록. `--codex-models`(슬롯별 위임 모델, profile `codexModels`)도 동일 |
 | **lite-workflow** | `/common:lite-workflow` | 작은 변경·새 시제품용 가벼운 경로. 수용 기준(`AC`/`EC`) → 구현+테스트 → 리뷰 1회 → 로컬 커밋. 상태 파일·Plan 루프·PR gate·티어가 없다. **직접 입력할 때만 동작한다** (`disable-model-invocation`). 중단 조건(스키마·인증·결제·공유 계약·Breaking change·외부 연동)이면 묻거나 `BLOCKED:LITE_FORBIDDEN` 으로 끝낸다 |
 | **fix-workflow** | `/common:fix-workflow` | 버그 수정용 가벼운 경로. 재현 케이스(`RC`) → 실패하는 재현 → 가장 작은 수정 → 같은 재현 통과 → 리뷰 1회 → 로컬 커밋. 상태 파일·Plan 루프·PR gate·티어가 없다. **직접 입력할 때만 동작한다** (`disable-model-invocation`). 재현되지 않으면 수정하지 않고 `BLOCKED:NOT_REPRODUCED` 로 끝낸다. 중단 조건은 lite-workflow 와 같고 `BLOCKED:FIX_FORBIDDEN` 으로 끝낸다 |
 | **create-verify-skill** | `/common:create-verify-skill` | 프로젝트에 실행 검증 스킬(`.claude/skills/verify-{app}/` — 띄우기·점검·조작·증거·정리)과 사용자 관점의 기능 지도(`features/`)를 만들고 1번 실행해 확인한다. 외부 연결마다 처리(로컬·끔·스텁·원격 읽기 전용)를 근거와 함께 정하고, 구조 검사 `verify_map.py` 를 통과해야 한다. **직접 입력할 때만 동작한다** (`disable-model-invocation`). 커밋하지 않는다. `lite-workflow`·`fix-workflow` 는 이 스킬이 있을 때만 바뀐 기능 1개를 실행해서 확인한다. `start-workflow` 와는 연결되지 않는다 |
@@ -58,7 +56,7 @@
 
 단일 도메인 위임 시 절차는 위임 대상 하네스가 정의한다. 풀스택 절차는 `skills/start-workflow/references/fullstack.md` 가 canonical이다.
 
-워크플로우 외 스킬(`request`, `e2e-test`, `convention-check`, `doctor`, `init` 등)은 하네스를 직접 지정해 호출한다: `/be-harness:request`, `/fe-harness:component`.
+워크플로우 외 스킬(`e2e-test`, `convention-check`, `doctor`, `init` 등)은 하네스를 직접 지정해 호출한다: `/be-harness:e2e-test`, `/fe-harness:lint-check`.
 
 ### 구현 준비
 
@@ -72,7 +70,6 @@
 
 | 스킬 | 호출 | 설명 |
 |------|------|------|
-| **how-to-use** | `/common:how-to-use` | 설치된 모든 harness 플러그인의 스킬 목록·사용법 안내. 플래그로 특정 하네스만 좁히기 가능 |
 | **submit-feedback** | `/common:submit-feedback` | 수집된 범용 보완점과 페이퍼컷 기록(`--papercuts`)을 플러그인 레포 `community-feedback/` 에 PR 제출. 대상 플러그인은 플래그·보완점 경로·프로젝트 구조 순으로 판별. 로컬 보존본은 `<base>/feedback-submissions/<project>/<plugin>/` |
 
 ## 사용 예시
@@ -154,7 +151,7 @@ work-log mod 도 같은 블록을 넣는다. 이름이 같으면 한 번만 들�
 - 종료: `Remaining Phases` 가 `없음`(workflow_run.py 와 같은 규칙)이거나, 읽은 적 있는 상태 파일이 사라지거나(아카이브), `/clear` 하면 표시를 지운다.
 - 한계: Plan 을 거절해 상태 파일이 생기지 않은 실행은 `준비 중` 으로 남는다 (`/clear` 또는 새 실행으로 지워진다).
 - 한계: main 이 직접 실행하는 Phase(빌드 체크 등)와 Phase 표시가 없는 호출은 이전 값을 유지한다. 재개 직후에는 상태 파일의 값을 표시하고 다음 호출에서 맞게 된다. 실행 중의 다른 Agent 호출도 설명에 `Phase {숫자}` 가 있으면 표시를 바꾼다.
-- be·fe·풀스택·Analyze·Verify 모두 같은 band 1개로 표시한다. 스킬 문서는 바꾸지 않는다.
+- be·fe·풀스택 모두 같은 band 1개로 표시한다. 스킬 문서는 바꾸지 않는다.
 - `tool.call` 은 hook 하지 않는다 (도구의 백그라운드 전환을 끄기 때문). Code Mode 한계: [docs/codeact-review.md](../docs/codeact-review.md).
 
 ### push 전 Assumption Gate hook (#46)
@@ -207,10 +204,8 @@ mod 가 아닌 일반 `PreToolUse` 명령 hook 이다 (`hooks/push_gate.py`). `t
     ├── commit.md                   # /common:commit 오버라이드
     ├── commit-push.md              # /common:commit-push 오버라이드
     ├── commit-pr.md                # /common:commit-pr 오버라이드
-    ├── commit-hard-push.md         # /common:commit-hard-push 오버라이드
     ├── merge.md                    # /common:merge 오버라이드
     ├── sync-base.md                # /common:sync-base 오버라이드 (swaggerVersionFiles 선언)
-    ├── resolve-assumption.md       # /common:resolve-assumption 오버라이드
     ├── ready-for-impl.md           # /common:ready-for-impl 오버라이드 (specDir 선언)
     ├── lite-workflow.md            # /common:lite-workflow 오버라이드
     ├── fix-workflow.md             # /common:fix-workflow 오버라이드
