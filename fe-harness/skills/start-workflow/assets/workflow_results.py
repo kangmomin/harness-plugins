@@ -268,7 +268,7 @@ def check_current(data, current, required):
         label = event['domain'] + ':' + event['kind'] + ':' + str(event.get('case_id'))
         require(same_tree(event['tested_tree'], current), 'stale verification: ' + label)
         require(event['terminal_state'] != 'RUNNING', 'unfinished verification: ' + label)
-    require(same_tree(data['tested_tree'], current), 'result tree is not the current tree')
+    require(same_tree(data['tested_tree'], current), 'result tree is not the current tree — refresh it: record FILE --run-id ID --tree-cwd DIR')
     return {'current': True, 'run_id': data['run_id'], 'checks': len(events),
             'note': 'freshness only; FAIL/BLOCKED and required-case coverage still govern publication'}
 
@@ -286,7 +286,7 @@ def check_scope(data, current_scope, domain='be'):
     reviewed = json.loads(raw)
     require(reviewed.get('schema_version') == 1 and all(reviewed.get(key) == event['scope'][key] for key in ('root', 'start_sha', 'content_sha256')), 'reviewed scope identity mismatch')
     for key in ('patch', 'index_patch'):
-        require(nonempty(reviewed.get(key + '_file')) and Path(reviewed[key + '_file']).is_absolute(), 'readable scope patches required')
+        require(nonempty(reviewed.get(key + '_file')) and Path(reviewed[key + '_file']).is_absolute(), 'readable scope patches required — collect the review scope again with --patch-dir')
         payload = Path(reviewed[key + '_file']).read_bytes()
         require(hashlib.sha256(payload).hexdigest() == reviewed.get(key + '_sha256'), 'reviewed scope patch changed: ' + key)
     require(all(event['scope'][key] == current_scope.get(key) for key in ('root', 'start_sha', 'content_sha256')),
@@ -304,6 +304,10 @@ def record(filename, run_id, events=(), tree_cwd=None, include_head=False, termi
     for raw in events:
         event = json.loads(sys.stdin.read() if raw == '-' else raw)
         require(isinstance(event, dict), 'event must be a JSON object')
+        if event.get('kind') == 'scope':
+            # Why: these two fields only label the review in checks and the archive; a missing label must not block the record.
+            event.setdefault('review_id', 'scope-%s' % event.get('iteration'))
+            event.setdefault('review_stage', 'initial')
         data['events'].append(event)
     if tree_cwd is not None:
         data['tested_tree'] = tested_tree(tree_cwd, include_head)

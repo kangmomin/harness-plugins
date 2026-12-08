@@ -34,9 +34,9 @@ Scope 리뷰는 검사 결과(BE는 Phase 8.1)를 받은 뒤에 호출한다. �
 
 ## 기록과 마감
 
-[result-contract.md](result-contract.md)의 `kind:scope` 이벤트를 오케스트레이터만 RESULTS_FILE에 append한다. scope의 `iteration`은 REVIEW_ATTEMPT이고, `ql_iteration`은 품질 루프 회차다. 첫/보완 결과와 미확인 이력을 덮지 않는다. scope 객체는 `artifact`, `artifact_sha256`, `root`, `start_sha`, `content_sha256`를 담는다. artifact SHA-256은 실제 scope.json 바이트에서 계산한다. 수집 자체가 실패해 artifact가 없으면 scope:null과 누락 이유를 기록한다.
+[result-contract.md](result-contract.md)의 `kind:scope` 이벤트를 오케스트레이터만 RESULTS_FILE에 append한다. `--tree-cwd "{CWD}"`를 붙여 기록한다 (`check-current`가 루트 `tested_tree`를 본다). scope의 `iteration`은 REVIEW_ATTEMPT이고, `ql_iteration`은 품질 루프 회차다. 첫/보완 결과와 미확인 이력을 덮지 않는다. scope 객체는 `artifact`, `artifact_sha256`, `root`, `start_sha`, `content_sha256`를 담는다. artifact SHA-256은 실제 scope.json 바이트에서 계산한다. 수집 자체가 실패해 artifact가 없으면 scope:null과 누락 이유를 기록한다.
 
-루프 성공 종료와 Phase 10/최종 반영 전에 다음 **두 검사**를 수행한다:
+루프 성공 종료와 Phase 10/최종 반영 전에 다음 **두 검사**를 수행한다. 첫 명령의 수집은 현재 범위 확인용이다. 리뷰에 쓰지 않는다 (리뷰용 수집은 위의 `--patch-dir` 명령이다):
 
 ```bash
 python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/workflow_scope.py" \

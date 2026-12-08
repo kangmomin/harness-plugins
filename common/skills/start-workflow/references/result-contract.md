@@ -30,7 +30,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_results.py"
 | event kind | `unit`, `integration`, `e2e`, `readback`, `scope`, `lint`, `typecheck`, `build`, `pr` |
 | event verdict | `PASS`, `WARN`, `FAIL`, `INCONCLUSIVE`, `PARTIAL`, `SKIPPED` |
 | unit/integration event | `regression_count` 필수. `case_id`는 없음/null |
-| e2e event | `case_id`, `protocol`, `request`, `expected`, `actual`, `server_contact:boolean`, `client_error:boolean` |
+| e2e event | `case_id`, `protocol`, `request`·`expected`·`actual`(셋 다 비어 있지 않은 문자열), `server_contact:boolean`, `client_error:boolean` |
 | GRPC event | `streaming:unary/server/client/bidi`, `deadline`, `status_origin:server/client/unknown/none`, 관측 `observed_status`; server 기원 증거가 있을 때만 `server_status`; 그 외 `reason`에 미호출/지원 범위를 기록 |
 | fix | `domain`, `phase`, `iteration`, `case_id`, `cause`, `change`, `attribution`, `rebuild` |
 | e2e 요약 | `e2e:{level:smoke/full,main_flow,unresolved:[],uncovered:[],smoke_omitted:[],stop_reason}` — 세 목록은 문자열 배열 |
@@ -63,7 +63,7 @@ E2E renderer의 입력은 E2E 결과 JSON이며 `--run-id`, `--level`, `--status
 
 ## Scope 이벤트와 독립 근거
 
-`kind:scope`는 [review-evidence.md](review-evidence.md)의 BE 8.4 결과다. schema_version:1의 선택적 확장이며 구 이벤트 읽기는 유지한다. 새 Build의 마감에는 scope가 필수다. `iteration`은 리뷰 시도 번호, `ql_iteration`은 QL 회차이며 `review_id`, `review_stage:initial/followup`, `evidence_complete:boolean`, `missing_evidence:문자열 배열`, `scope`를 기록한다.
+`kind:scope`는 [review-evidence.md](review-evidence.md)의 BE 8.4 결과다. schema_version:1의 선택적 확장이며 구 이벤트 읽기는 유지한다. 새 Build의 마감에는 scope가 필수다. `iteration`은 리뷰 시도 번호, `ql_iteration`은 QL 회차이며 `review_id`, `review_stage:initial/followup`, `evidence_complete:boolean`, `missing_evidence:문자열 배열`, `scope`를 기록한다. `review_id`·`review_stage`를 생략하면 `record`가 `scope-{iteration}`·`initial`로 채운다.
 
 `scope`는 artifact(절대 경로), artifact_sha256(scope.json 파일 SHA-256), root, start_sha, content_sha256이며 수집 실패는 null로 기록한다. evidence_complete는 누락 배열이 비었을 때만 true이고, true에는 유효 scope가 필요하다. PASS+누락은 validator가 거부한다. 실패한 테스트 로그가 있다는 이유로 근거를 false로 만들지 않으며 코드 판정/테스트 실패를 유지한다.
 

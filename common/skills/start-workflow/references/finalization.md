@@ -14,7 +14,7 @@
 
    FS는 Phase 7~8의 테스트/계약/필수 overlay hook BLOCKED가 남으면 Phase 9를 재개하지 않고 Phase 11 보고·결정을 유지한다. 승인된 수정 후 영향 hook과 최신 검증을 통과하면 Phase 9 미완료 작업을 실행한다. 사용자 범위 제외는 사유를 기록하며 과거 실패 이벤트를 PASS로 바꾸지 않는다.
 4. `{WORK_REPORT}`의 검증 표는 RESULTS_FILE의 마지막 결과에서 작성하고, 최종 수정·검증·commit/push·잔존 항목에 맞게 갱신한다. 코드 수정 없이 보류 결정만 받았어도 보고서에는 그 결정을 반영한다.
-5. 필요한 검증·반영이 모두 끝난 경우에만 최종 Phase를 `DONE`, `Remaining Phases`를 `없음`으로 마감하고 아카이브한다. 필수 검증·반영의 미해결 `BLOCKED`/`FAIL`을 일괄 `DONE`/`SKIPPED`로 바꾸지 않는다. 사용자가 범위 밖으로 명시 승인한 보류 항목은 `Final Decisions`와 보고서에 사유를 남기고 완료 대상에서 제외할 수 있다 (이전 실패 기록은 보존). 필수 작업이 남으면 현재 보고서와 상태를 보관하고 미완료 Phase를 남긴다. 완료 전에는 같은 RUN_ID의 영구 아카이브를 생성하지 않는다.
+5. 필요한 검증·반영이 모두 끝난 경우에만 결과를 마감(`workflow_results.py record "{RESULTS_FILE}" --run-id "{RUN_ID}" --terminal-state DONE`)하고, 최종 Phase를 `DONE`, `Remaining Phases`를 `없음`으로 마감한 뒤 아카이브한다. 결과 마감이 `final PASS describes a different tested tree`로 거절되면 `--tree-cwd "{CWD}"`를 붙여 1회 더 실행한다. 또 거절되면 검증하지 않은 변경이 있다. `check-current`로 stale인 kind를 확인하고 2번으로 돌아간다. 필수 검증·반영의 미해결 `BLOCKED`/`FAIL`을 일괄 `DONE`/`SKIPPED`로 바꾸지 않는다. 사용자가 범위 밖으로 명시 승인한 보류 항목은 `Final Decisions`와 보고서에 사유를 남기고 완료 대상에서 제외할 수 있다 (이전 실패 기록은 보존). 필수 작업이 남으면 현재 보고서와 상태를 보관하고 미완료 Phase를 남긴다. 완료 전에는 같은 RUN_ID의 영구 아카이브를 생성하지 않는다.
 
 ## 최종 트리와 검증 재사용
 
