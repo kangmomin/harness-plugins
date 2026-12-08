@@ -158,3 +158,14 @@ Phase 12: 최종 보고 (quick 이연 문서 동기화 결정 ← 오버레이 �
 **기능 손실은 없다.** 삭제된 스킬의 Post-Math 특화 절차는 `overlay/references/` 로 이관되었고, 범용 절차(4관점 simplify 루프, E2E 자기 점검 md 리포트, Implementation Notes)는 be-harness 베이스로 승격되어 be-harness 단독 사용자도 쓸 수 있게 되었다.
 
 **해야 할 일**: `be-harness` 를 설치하고 `/minmos-harness:init` 을 다시 실행한다. `/be-harness:*` 를 직접 호출한다면 오버레이 설치 단계(경로 B)에서 "설치"를 선택한다.
+
+### v2 → v3 (2026-12-08)
+
+| 이전 (v2) | 현재 (v3) |
+|------------|----------|
+| `/minmos-harness:api-share-note` | 삭제 — 대체 없음 |
+| `/minmos-harness:db-gen-committed` | 삭제 — `db-tools` 플러그인의 `db-gen` 을 직접 쓴다 |
+| `overlay/request.md` | 삭제 — start-workflow Phase 1 이 Spec 을 직접 정리한다 |
+| `start-workflow --analyze` · `--verify` · `--reflect` | 삭제 |
+
+**해야 할 일**: be-harness 2.0.0, common 0.31.0 과 같이 올린다. `/minmos-harness:init` 을 다시 실행해 프로젝트에 복사한 오버레이를 갱신한다. 근거와 전체 목록은 [루트 README](../README.md) 의 2026-12-08 변경 이력에 있다.

@@ -8,6 +8,68 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-12-08 하네스 줄이기: 삭제, 검사 완화, Plan 리뷰 1회, md 축소
+
+BE 2.0.0, FE 2.0.0, common 0.31.0, minmos 3.0.0, hyeondongs 3.1.2, harness-settings 0.3.0. be·fe·common·minmos 를 같이 올린다. 섞어 쓰면 `--fs` 가 `BLOCKED:OVERLAY_SOURCE` 로 막히거나, `--hard` 가 없는 스킬을 부르거나, Plan 리뷰가 옛 절차로 돈다.
+
+근거: 이 PC 의 실제 작업 세션 5주 기록 (2026-11-02 ~ 12-08). 사용자 결정 (2026-12-08): 하네스를 빡빡하게 가져가면 역효과다.
+
+**1. 안 쓰는 것 삭제 (BREAKING)** — 5주 동안 0회 쓴 것.
+
+| 지운 것 | 대신 쓰는 것 |
+|---|---|
+| be `request`, fe `request` (minmos `overlay/request.md` 포함) | `start-workflow` Phase 1 이 Spec 을 직접 정리한다. 인터뷰가 필요하면 `/common:ready-for-impl` |
+| fe `component` | 없음 |
+| common `how-to-use` | 각 플러그인 README 의 스킬 표 |
+| common `commit-hard-push` | `/common:commit` → `/common:commit-push` Step 3 의 Assumption Gate → `git push` |
+| common `resolve-assumption` | `/common:commit-push` Step 3 의 Assumption Gate |
+| minmos `api-share-note` | 없음 |
+| minmos `db-gen-committed` | `db-tools` 플러그인의 `db-gen` |
+| 플래그 `--analyze`·`-a`·`--verify`·`-v` (BE), `--reflect` | 없음. 앞의 4개는 `route` 가 `BLOCKED:UNSUPPORTED_MODE:{토큰}` 으로 거부한다 |
+| 성찰 Phase (BE 11, FE 10, 풀스택 10) 와 보완점 적용 | 없음. Phase 번호는 다시 매기지 않는다 (구멍으로 둔다) |
+| 에이전트 be `code-analyzer`·`edge-case-analyzer`·`workflow-reflection`, fe `workflow-reflection` | 없음 |
+
+- `submit-feedback` 은 남겼다 (다른 PC 에서 쓴 기록이 있다).
+
+**2. helper 스크립트의 막는 검사 완화** — 마찰 기록 44건 중 30건이 helper 의 검사였다.
+
+- `workflow_results.py record`: scope 이벤트에 `review_id`·`review_stage` 가 없으면 `scope-{iteration}`·`initial` 로 채운다.
+- `workflow_scope.py`: `--owned-files` 가 `[` 로 시작하면 인라인 JSON 으로 읽는다. 그 밖에는 파일로 읽는다.
+- `check_new_comments.py`: 들여쓴 Go 선언(interface method, struct field, 묶음 선언)의 문서 주석도 예외다.
+- 오류 문구에 해결 방법을 더했다 (profile 의 배열 키 형식, `check-current` 의 루트 tree 갱신, `check-scope` 의 `--patch-dir` 재수집). 검사 조건은 그대로다.
+- profile parser 는 바꾸지 않았다. 옛 형식 profile 은 파일을 새 형식으로 고친다.
+
+**3. Plan 리뷰를 1회로** — 패널은 세션 30개 중 2개에서만 REJECT 를 냈다. 24개는 2회 이상 반복했다.
+
+- BE 4.2, FE 3.2, 풀스택 4.4 는 Plan 을 1회만 리뷰한다. 반복 루프(BE 4.3, FE 3.3), Plan 깊이, `{PLAN_MAX}`, 3관점 패널, 승격 ①·⑤ 를 지웠다 (②③④⑥⑦ 번호 유지).
+- 생략 조건은 유효 티어다. quick 이면 `SKIPPED:TIER_QUICK`.
+- `REJECT` 이거나 축소 리뷰면 기존 승인을 재사용하지 않는다. 다시 리뷰하지 않고 사용자 승인을 받는다.
+- 공통 규칙은 `codex-mode.md` §6 1곳에 있다.
+- 달라지는 동작: Plan 깊이가 quick 이던 light·standard 실행은 리뷰가 0회에서 1회로 는다.
+
+**4. `start-workflow` md 축소** — 같은 실행에서 두 번 읽는 규칙, 이유만 적은 문장, 스크립트 내부 설명을 지웠다.
+
+| 대상 | 전 | 후 |
+|---|---|---|
+| BE `SKILL.md` | 44.6KB | 31.2KB |
+| BE `start-workflow` md 전체 | 284.1KB | 229.4KB |
+| FE `SKILL.md` | 39.3KB | 28.1KB |
+| FE `start-workflow` md 전체 | 263.5KB | 226.5KB |
+| 스킬·에이전트·overlay md 전체 | 1,689KB (157개) | 1,452KB (142개) |
+
+- `tdd.md` 는 미로드일 때만, `api-contract.md` 는 API 작업일 때만 읽는다.
+- 지우기 전에 남는 쪽 본문을 BE·FE·풀스택 각각 확인했다. 남는 쪽에 같은 내용이 없는 후보 3개는 지우지 않았다.
+- 지운 절의 번호는 다시 매기지 않았다 (`api-contract.md` §1, `verification-tier.md` §6).
+
+남은 한계:
+
+- 사용 기록은 이 PC 1대의 것이다.
+- Plan 리뷰를 1회로 줄인 뒤의 품질 변화는 재지 않았다.
+- 작업 설명에 `-v`, `-a`, `--verify`, `--analyze` 가 따로 떨어진 토큰으로 있으면 거부된다. `--` 뒤에 쓰면 통과한다.
+- 변경 전에 시작한 run 을 재개하면 상태 파일에 성찰 Phase 행과 `REFLECT` 가 남아 있다. 그 행은 건너뛴다.
+- 프로젝트에 복사한 옛 minmos 오버레이는 다시 init 하기 전까지 옛 문구를 쓴다.
+- 조사에서 찾은 문서 사이의 모순 6개는 고치지 않았다 (어느 쪽이 맞는지 정해야 한다).
+
 ## 2026-12-07 push 전 Assumption Gate 를 hook 으로 강제
 
 common 0.30.0. 이슈 #46.
