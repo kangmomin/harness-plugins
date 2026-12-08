@@ -205,13 +205,15 @@ def main():
     parser.add_argument('--cwd', required=True)
     parser.add_argument('--start-sha')
     parser.add_argument('--base-ref', help='Standalone only: explicit/resolved PR base, never the branch upstream by default')
-    parser.add_argument('--owned-files', required=True, help='Run-owned root-relative paths JSON array; [] is explicit')
+    parser.add_argument('--owned-files', required=True, help='Run-owned root-relative paths: a JSON array, or a file that holds one; [] is explicit')
     parser.add_argument('--out', help='Run-owned JSON artifact, refreshed each iteration by the orchestrator')
     parser.add_argument('--patch-dir', help='New absolute run directory for readable patches; requires --out')
     parser.add_argument('--ocr', action='store_true', help='OCR delegation 보조 규칙을 수집한다; 필수 scope 판정은 유지한다')
     args = parser.parse_args()
     try:
-        owned = json.loads(Path(args.owned_files).read_text())
+        # Why: the help text says "JSON array", so a value like [] is read inline and anything else as a file path.
+        raw = args.owned_files
+        owned = json.loads(raw if raw.lstrip().startswith('[') else Path(raw).read_text())
         result = scope(args.cwd, args.start_sha, owned, args.base_ref)
         if args.ocr:
             result['ocr'] = ocr_context(result)

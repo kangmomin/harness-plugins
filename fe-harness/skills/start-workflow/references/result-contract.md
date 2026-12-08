@@ -6,10 +6,10 @@
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_results.py" init \
-  --out "{RESULTS_FILE}" --run-id "{RUN_ID}" --domain "{be|fe|fs}" --mode "{build|analyze|verify}" --cwd "{CWD}"
+  --out "{RESULTS_FILE}" --run-id "{RUN_ID}" --domain "{be|fe|fs}" --mode build --cwd "{CWD}"
 ```
 
-오케스트레이터만 JSON을 순서대로 갱신한다. 하위 에이전트는 자기 결과 객체를 반환하고 공유 파일에 직접 쓰지 않는다. 기존 events/fixes를 덮거나 삭제하지 않는다. 검증 직전·직후 `tree --cwd "{CWD}"` 결과가 같아야 해당 실행의 `tested_tree`로 기록한다. 수정되면 새 iteration으로 재검증한다. head와 content_sha256은 실제 명령으로 얻으며 임의 값으로 채우지 않는다. v2 지문은 HEAD/index/비무시 untracked에서 찾은 실제 존재 파일의 경로·내용·실행 비트·symlink 대상을 해시한다. staging·내용 동일 commit은 파일 지문을 바꾸지 않고 textconv·index 최적화 플래그도 내용을 숨기지 못한다. 초기화된 submodule은 자식 HEAD와 실제 내용을 포함한다. 미초기화 submodule·부모 symlink·특수 파일은 명시 오류이며 검증 성공으로 기록하지 않는다.
+오케스트레이터만 JSON을 순서대로 갱신한다. 하위 에이전트는 자기 결과 객체를 반환하고 공유 파일에 직접 쓰지 않는다. 기존 events/fixes를 덮거나 삭제하지 않는다. 검증 직전·직후 `tree --cwd "{CWD}"` 결과가 같아야 해당 실행의 `tested_tree`로 기록한다. 수정되면 새 iteration으로 재검증한다. head와 content_sha256은 실제 명령으로 얻으며 임의 값으로 채우지 않는다. 미초기화 submodule·부모 symlink·특수 파일은 명시 오류이며 검증 성공으로 기록하지 않는다.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_results.py" record "{RESULTS_FILE}" --run-id "{RUN_ID}" \
@@ -22,7 +22,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_results.py"
 
 | 위치 | 필수 값 |
 |------|---------|
-| 루트 | `schema_version:1`, `run_id`, `domain:be/fe/fs`, `mode:build/analyze/verify`, `terminal_state`, `tested_tree`, `targets:[]`, `cases:[]`, `events:[]`, `fixes:[]` |
+| 루트 | `schema_version:1`, `run_id`, `domain:be/fe/fs`, `mode:build`, `terminal_state`, `tested_tree`, `targets:[]`, `cases:[]`, `events:[]`, `fixes:[]` |
 | tested_tree | `head`, `content_sha256`, `fingerprint_version:2`, `head_sensitive:boolean` — `tree` 출력 그대로. 구 지문은 읽기 호환만 유지 |
 | target | `target_id`, `protocol:HTTP/GRPC/기타`, `operation`, `supported:boolean`; false면 `reason` |
 | case | `case_id`, `target_id`, `category`, `name` — 실행 중 ID 불변; FS는 BE/FE 접두사로 충돌 방지 |
@@ -30,7 +30,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_results.py"
 | event kind | `unit`, `integration`, `e2e`, `readback`, `scope`, `lint`, `typecheck`, `build`, `pr` |
 | event verdict | `PASS`, `WARN`, `FAIL`, `INCONCLUSIVE`, `PARTIAL`, `SKIPPED` |
 | unit/integration event | `regression_count` 필수. `case_id`는 없음/null |
-| e2e event | `case_id`, `protocol`, `request`, `expected`, `actual`, `server_contact:boolean`, `client_error:boolean` |
+| e2e event | `case_id`, `protocol`, `request`·`expected`·`actual`(셋 다 비어 있지 않은 문자열), `server_contact:boolean`, `client_error:boolean` |
 | GRPC event | `streaming:unary/server/client/bidi`, `deadline`, `status_origin:server/client/unknown/none`, 관측 `observed_status`; server 기원 증거가 있을 때만 `server_status`; 그 외 `reason`에 미호출/지원 범위를 기록 |
 | fix | `domain`, `phase`, `iteration`, `case_id`, `cause`, `change`, `attribution`, `rebuild` |
 | e2e 요약 | `e2e:{level:smoke/full,main_flow,unresolved:[],uncovered:[],smoke_omitted:[],stop_reason}` — 세 목록은 문자열 배열 |
@@ -63,7 +63,7 @@ E2E renderer의 입력은 E2E 결과 JSON이며 `--run-id`, `--level`, `--status
 
 ## Scope 이벤트와 독립 근거
 
-`kind:scope`는 [review-evidence.md](review-evidence.md)의 BE 8.4 결과다. schema_version:1의 선택적 확장이며 구 이벤트 읽기는 유지한다. 새 Build의 마감에는 scope가 필수다. `iteration`은 리뷰 시도 번호, `ql_iteration`은 QL 회차이며 `review_id`, `review_stage:initial/followup`, `evidence_complete:boolean`, `missing_evidence:문자열 배열`, `scope`를 기록한다.
+`kind:scope`는 [review-evidence.md](review-evidence.md)의 BE 8.4 결과다. schema_version:1의 선택적 확장이며 구 이벤트 읽기는 유지한다. 새 Build의 마감에는 scope가 필수다. `iteration`은 리뷰 시도 번호, `ql_iteration`은 QL 회차이며 `review_id`, `review_stage:initial/followup`, `evidence_complete:boolean`, `missing_evidence:문자열 배열`, `scope`를 기록한다. `review_id`·`review_stage`를 생략하면 `record`가 `scope-{iteration}`·`initial`로 채운다.
 
 `scope`는 artifact(절대 경로), artifact_sha256(scope.json 파일 SHA-256), root, start_sha, content_sha256이며 수집 실패는 null로 기록한다. evidence_complete는 누락 배열이 비었을 때만 true이고, true에는 유효 scope가 필요하다. PASS+누락은 validator가 거부한다. 실패한 테스트 로그가 있다는 이유로 근거를 false로 만들지 않으며 코드 판정/테스트 실패를 유지한다.
 

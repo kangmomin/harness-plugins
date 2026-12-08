@@ -13,7 +13,7 @@ argument-hint: "<작업 설명>"
 # Lite Workflow — 가벼운 구현 경로
 
 작은 변경이나 새 시제품을 **수용 기준 → 구현과 테스트 → 리뷰 1회**로 끝낸다.
-`start-workflow`의 상태 파일·RUN 폴더·evidence 기록·Plan 루프·PR gate·티어는 없다. 그 보장이 필요하면 `/common:start-workflow`를 쓴다.
+`start-workflow`의 상태 파일·RUN 폴더·evidence 기록·Plan 리뷰·PR gate·티어는 없다. 그 보장이 필요하면 `/common:start-workflow`를 쓴다.
 예외는 1개다: 프로젝트에 verify 스킬이 있으면 그 스킬의 증거 폴더에 실행 확인의 증거를 남긴다.
 
 사용자가 `/common:lite-workflow`를 직접 입력할 때만 동작한다. 다른 스킬·override·규칙 파일은 Skill 도구로 이 스킬을 부를 수 없다.

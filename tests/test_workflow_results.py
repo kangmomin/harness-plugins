@@ -377,6 +377,23 @@ class ResultsTest(unittest.TestCase):
             self.assertIn('final PASS describes a different tested tree', rejected.stderr)
             self.assertEqual(source.read_bytes(), original)
 
+    def test_record_fills_scope_review_labels_and_still_rejects_a_missing_iteration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            data = fixture()
+            data['terminal_state'] = 'RUNNING'
+            source = Path(temp) / 'results.json'
+            source.write_text(json.dumps(data))
+            event, _ = scope_event(Path(temp))
+            del event['review_id'], event['review_stage']
+            rejected = self.record_cli(source, '--event', json.dumps({k: v for k, v in event.items() if k != 'iteration'}))
+            self.assertEqual(rejected.returncode, 2, rejected.stderr)
+            self.assertIn('event phase/iteration required', rejected.stderr)
+            named = dict(event, iteration=2, review_id='second', review_stage='followup')
+            done = self.record_cli(source, '--event', json.dumps(event), '--event', json.dumps(named))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            saved = results.load(source, 'fixture-run')['events']
+            self.assertEqual([(e['review_id'], e['review_stage']) for e in saved], [('scope-1', 'initial'), ('second', 'followup')])
+
 
 if __name__ == '__main__':
     unittest.main()

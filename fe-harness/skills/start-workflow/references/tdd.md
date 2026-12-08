@@ -1,13 +1,7 @@
-> 일반 위임 프롬프트에는 [작업 계약과 실행 원칙](execution-policy.md)의 인계 항목과 정책 경로를 포함한다. 격리 Read-back에는 적용하지 않는다.
-
 > 이 문서는 `start-workflow` 스킬의 Phase 4(baseline 수집), Phase 5.1(Red), Phase 5.2(Green), Phase 7(회귀 대조)에서 로드된다. 단독 실행 금지.
-> `{STATE_FILE}`, `{testCommand}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다.
 > **테스트 작성 규칙 자체의 canonical은 `/fe-harness:unit-test` 스킬이다.** 이 문서는 워크플로우 통합(baseline·Test Map·충돌 판정)만 정의한다.
 
 # TDD 통합 규약
-
-구현보다 테스트를 먼저 쓰는 이유는 커버리지가 아니라 **회귀 탐지**다.
-Spec이 요구하는 렌더 결과를 먼저 실패하는 테스트로 고정해 두면, 이후 어떤 수정이 그 동작을 깨뜨렸는지 즉시 드러난다.
 
 ## TDD 적용 판정
 
@@ -26,7 +20,7 @@ SKIP 판정을 `{STATE_FILE}`의 `## Test Baseline`에 사유와 함께 기록�
 
 # Phase 4: 회귀 Baseline 수집
 
-**자율 실행 진입 직전에 수집한다.** 유저와 대화 가능한 마지막 지점이므로, 수집이 실패해도 선택지를 제시할 수 있다.
+**자율 실행 진입 직전에 수집한다.**
 
 **단위 명령 정본 확정** (baseline 수집 전): PASS를 관측할 수 없으면 Test Map 통과·baseline 실패 소멸을 확인할 수 없다(`test_failures.py` 진단 `pass_observation_unavailable` = 판정 불가).
 1. `{testCommand}`가 비었거나 runner 단일 호출(`[npx|pnpm|yarn] vitest run [옵션]`·`[npx|pnpm|yarn] jest [옵션]`·로컬 `node_modules/.bin/` runner — `&&`·`;`·`|`·환경변수 할당·`cd` 없음)이면, verbose/JSON 리포터가 없을 때 옵션을 보존해 `--reporter=verbose`(vitest)·`--verbose`(jest)를 덧붙인 명령으로 확정한다.
@@ -57,8 +51,6 @@ E2E 수집은 test-loop Step 2와 같이 락 획득 → `e2eResetCommand`(있으
 
 JS는 가능하면 `--json` reporter 결과 파일을 baseline·현재·재실행에 동일하게 사용한다. `--runner`를 명시하고 동일 저장소 루트 cwd에서 파싱한다. 텍스트는 Jest `--verbose`, Vitest `--reporter=verbose`를 사용한다. 파일 없는 구 baseline은 다시 수집하며 Test Map도 정확한 전체 ID를 기록한다. leaf/suffix 매칭, 다른 파일의 동명 PASS 추정은 금지한다. Playwright는 같은 리포터·같은 cwd(저장소 루트)로 baseline·현재·재실행을 수집한다 — list는 cwd 기준, JSON은 rootDir 기준 경로라 섞어 대조하지 않는다.
 
-**시그니처가 이 설계의 핵심이다.** 식별자만 기록하면 "원래 깨져 있던 테스트가 이번 변경으로 **다른 이유로** 깨진 것"을 놓친다.
-
 **Baseline은 불변이다.** 이후 어떤 Phase도 갱신하지 않는다.
 
 ## 수집 실패 시
@@ -84,7 +76,7 @@ Agent tool:
     상태 파일 `{STATE_FILE}`을 읽고 Phase 5.1 상태를 갱신하세요.
     테스트 실행 명령: `## Test Baseline`의 `단위 명령 (정본):` 블록 (unit-test Step 4 "호출자 명령").
     현재 Phase: Phase 5.1 (Red)
-    남은 Phase: Phase 5.2, 6, 7, 8, 9, 10, 11
+    남은 Phase: Phase 5.2, 6, 7, 8, 9, 11
     배정 model/effort: {model}/{effort}
 
     ## 근거
@@ -153,7 +145,7 @@ git -C "{GIT_ROOT}" --literal-pathspecs commit --only -F "{MESSAGE_FILE}" -- {�
 | 전체 ID가 `cannot_compile` | `BLOCKED:NO_VALID_RED` — TDD SKIP 후 Phase 5.2 진행 |
 | baseline에 없던 **기존** 테스트가 실패 | `BLOCKED:REGRESSION_AT_RED` — 기록 후 Phase 5.2 진행 |
 
-> **자율 실행 구간 예외**: Phase 5는 유저 질문이 금지된 구간이다. 상한 도달 시의 번호 선택지(`docs/skill-authoring.md` §6)는 **Phase 11로 이연**한다. `BLOCKED:*`를 기록하되 워크플로우는 멈추지 않는다.
+> **자율 실행 구간 예외**: Phase 5는 유저 질문이 금지된 구간이다. 상한 도달 시의 번호 선택지는 **Phase 11로 이연**한다. `BLOCKED:*`를 기록하되 워크플로우는 멈추지 않는다.
 
 ---
 
@@ -242,44 +234,12 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/test_failures.py --ru
 - `unparsed`·러너 완주 `N`이 남아 있으면 `PASS` 판정을 내릴 수 없다. 오케스트레이터가 로그를 직접 읽어 분류하고, 그래도 분류하지 못하면 **판정 불가** = 테스트 판정 `FAIL`로 취급한다 (T < standard면 승격 ③).
 - **이름 변경·삭제**: Spec이 승인한 경우에만 허용하고 `## Test Baseline`에 tombstone을 append한다. 승인 없는 소멸은 `regression`으로 취급한다 — 전체 실행에서 스크립트가 `baseline 실패 미확인` ≥ 1을 보고하면 FAIL이다(부분 실행은 무시).
 
-수정 우선순위: `regression` → `new_red` → `pre_existing`(범위 밖, 보고만).
-
 ## 테스트 판정
 
-| 판정 | 조건 |
-|------|------|
-| `PASS` | `regression` 0건 + `new_red` 0건 |
-| `WARN` | `flaky`만 존재 |
-| `FAIL` | `regression` 1건+ 또는 `new_red` 1건+ 또는 판정 불가(`unparsed`·완주 `N` 잔존을 분류하지 못함, 스크립트 요약 `PASS 판정 불가(…)`) |
-
-이 판정이 Phase 7 루프의 종료 조건에 들어간다 (SKILL.md 본문 참조). 입력은 test-loop의 **최종 분류**(최종 트리의 마지막 실행)이고, 호출 중 **관측 누적**된 regression·판정 불가는 승격 ③에만 쓴다. quick 종료 증거 게이트 미충족으로 기록한 `INCONCLUSIVE`도 `FAIL`로 취급한다 (test-summary도 FAIL로 집계).
+`PASS`/`WARN`/`FAIL`의 조건과 루프 종료 조건은 SKILL.md Phase 7이 정의한다 (스크립트 요약 `PASS 판정 불가(…)`는 판정 불가 = `FAIL`). 입력은 test-loop의 **최종 분류**(최종 트리의 마지막 실행)이고, 호출 중 **관측 누적**된 regression·판정 불가는 승격 ③에만 쓴다. quick 종료 증거 게이트 미충족으로 기록한 `INCONCLUSIVE`도 `FAIL`로 취급한다 (test-summary도 FAIL로 집계).
 
 ## frozen 모드
 
 TDD가 활성이면 Phase 7.4의 `/fe-harness:test-loop` 를 **frozen 모드**로 호출한다 (테스트 파일 수정 금지, 소스만 수정). `## Quick Test Evidence`가 있으면(Test Map이 비어 있을 수 있으므로) 승격 후에도 프롬프트에 frozen 지시를 명시한다 — Evidence 보완(`references/verification-tier.md` §4.1)만 예외다.
 TDD가 SKIP이면 test-loop은 frozen 모드 없이 실행된다 (테스트·소스 양쪽 수정 허용).
 검증 티어가 light면 `--smoke`를 함께 전달한다 — 단위 테스트·frozen 모드는 그대로이고 E2E 범위만 `## Related E2E Specs`로 줄어든다 (test-loop이 `E2E 실행 수준`을 보고). quick이면 `--unit-only`를 전달한다 — E2E 단계를 실행하지 않고 `E2E 실행 수준: SKIPPED:UNIT_ONLY`를 보고한다.
-
----
-
-# read-back 격리 (Phase 7.7 보강)
-
-Phase 7.7 격리 규칙 ④(`references/agent-prompts.md`와 동일):
-
-> ④ `## TDD Test Map`을 read-back 에이전트에 **전달하지 않는다.**
-> Test Map은 Spec ID ↔ 테스트 매핑이므로, 이를 본 에이전트는 Spec을 역추론하게 되어 격리가 무너진다.
-> Test Map은 **오케스트레이터의 대조 입력**으로만 쓴다.
-
-부수 효과: TDD가 활성이면 read-back 1순위 소스(이번 브랜치가 추가·변경한 테스트 파일)가 항상 존재하므로, 3순위(구현 코드) 폴백으로 인한 `A 판정 불가`가 사라진다.
-
----
-
-# 어휘 규칙
-
-| 필드 | 허용 값 | 등장 위치 |
-|------|--------|----------|
-| Phase 상태 | `DONE` `IN_PROGRESS` `PENDING` `SKIPPED:{사유}` `BLOCKED:{사유}` `FAIL` | Phase Assignments의 Status 열 |
-| 판정 | `PASS` `WARN` `FAIL` | 테스트 판정, Read-back 판정 |
-| **진단 분류 (데이터)** | `red_assertion` `already_satisfied` `cannot_compile` `deferred_e2e` `regression` `pre_existing` `new_red` `flaky` `unparsed` `rerun_incomplete` | `## TDD Test Map` 과 회귀 대조 표의 셀 안에서만 |
-
-**진단 분류가 Phase Assignments의 Status 열에 등장하면 규약 위반이다** (`docs/skill-authoring.md` §5).

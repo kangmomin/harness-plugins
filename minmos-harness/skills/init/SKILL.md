@@ -20,7 +20,6 @@ user-invocable: true
 | 1 | Apidog MCP 서버 | apidog-schema-gen, e2e-apidog-schema-gen, e2e-test |
 | 2 | Apidog 환경 변수 (Push용) | apidog-schema-gen, e2e-apidog-schema-gen |
 | 3 | PostgreSQL MCP 서버 | e2e-test, e2e-test-loop |
-| 4 | db-tools 플러그인 | db-gen-committed |
 | 5 | 컨벤션 선택 | convention-check |
 | 6 | grpcurl (선택) | e2e-test (gRPC) |
 | 7 | Dev PubSub CLI (선택) | e2e-test (PubSub) |
@@ -38,7 +37,6 @@ user-invocable: true
 - MCP tool 호출이 불가할 때만 `.mcp.json` 등 현재 클라이언트의 설정 파일을 참고하여 설정 안내
 - 환경 변수 확인 → `APIDOG_ACCESS_TOKEN`, `APIDOG_PROJECT_ID`
 - `secret/.env` 존재 여부 → DB 접속 정보 추출 가능 여부
-- db-tools 플러그인 설치 여부
 - `.conventions.json` 존재 여부
 - `dev-pubsub-cli` 설치 여부 → `which dev-pubsub-cli` 또는 `uv tool list` 확인
 - Worktree 자동 복사 hook 설치 여부 → `assets/worktree_init.py inspect --settings "$HOME/.claude/settings.json"`의 실제 등록 command/bundle 검증 + `~/.claude/settings.json`의 `hooks.SessionStart`에 등록되었는지 (Claude Code 전용)
@@ -59,7 +57,6 @@ user-invocable: true
 | 3 | APIDOG_PROJECT_ID | SET / UNSET | apidog-schema-gen (Push) |
 | 4 | PostgreSQL MCP | OK / MISSING | e2e-test |
 | 5 | secret/.env | OK / MISSING | e2e-test |
-| 6 | db-tools 플러그인 | OK / MISSING | db-gen-committed |
 | 7 | 컨벤션 설정 | OK / DEFAULT | convention-check |
 | 8 | grpcurl | OK / MISSING | e2e-test (gRPC, 선택) |
 | 9 | Dev PubSub CLI | OK / MISSING | e2e-test (PubSub, 선택) |
@@ -90,7 +87,6 @@ user-invocable: true
 | 3 | APIDOG_PROJECT_ID | Apidog 프로젝트 URL에서 확인 후 `export` |
 | 4 | PostgreSQL MCP | DATABASE_URL을 현재 MCP 클라이언트에 등록. `secret/.env`에서 자동 추출 가능 |
 | 5 | secret/.env | 프로젝트 담당자에게 요청하거나 `secret/.env.example`에서 복사 |
-| 6 | db-tools 플러그인 | `/plugin marketplace add postmath-plugins/db-tools` 실행 |
 | 7 | 컨벤션 설정 | 적용할 컨벤션을 선택하여 `.conventions.json` 생성 |
 | 8 | grpcurl | `grpcurl --version` 확인. 없으면 설치 안내 |
 | 9 | Dev PubSub CLI | `dev-pubsub-cli --help` 확인. 없으면 global/local 설치 안내 |
@@ -183,15 +179,6 @@ Apidog MCP는 두 가지 형식 모두 지원한다. **새 형식(`env` 인라�
    }
    ```
    별도 MCP 설정을 쓰는 클라이언트 환경이면 `.mcp.json` 자동 추가 대신 해당 클라이언트의 MCP 설정 위치에 같은 command/args를 등록하도록 안내한다.
-
-#### 3.4 db-tools 플러그인 (MISSING인 경우)
-
-> "db-tools 플러그인이 설치되어 있지 않습니다. 아래 명령으로 설치하세요:"
-> ```
-> claude plugin add postmath-plugins/db-tools
-> ```
-
-설치는 유저가 직접 해야 하므로 안내만 한다.
 
 #### 3.6 grpcurl (MISSING인 경우, 선택)
 
@@ -291,7 +278,6 @@ mkdir -p .claude/be-harness/skills
 |------|------|
 | `overlay/common.md` | `.claude/be-harness/common.md` |
 | `overlay/start-workflow.md` | `.claude/be-harness/skills/start-workflow.md` |
-| `overlay/request.md` | `.claude/be-harness/skills/request.md` |
 | `overlay/convention-check.md` | `.claude/be-harness/skills/convention-check.md` |
 | `overlay/default-conventions.md` | `.claude/be-harness/skills/default-conventions.md` |
 | `overlay/e2e-test.md` | `.claude/be-harness/skills/e2e-test.md` |
@@ -314,7 +300,6 @@ mkdir -p .claude/be-harness/skills
 | 1 | Apidog MCP | 설정 완료 / 이미 설정됨 / 건너뜀 |
 | 2 | Apidog 환경 변수 | 안내 완료 / 이미 설정됨 / 건너뜀 |
 | 3 | PostgreSQL MCP | 설정 완료 / 이미 설정됨 / 건너뜀 |
-| 4 | db-tools 플러그인 | 안내 완료 / 이미 설치됨 |
 | 5 | 컨벤션 선택 | 설정 완료 / 이미 설정됨 / 기본값 사용 |
 | 6 | grpcurl | 설치됨 / 안내 완료 / 건너뜀 |
 | 7 | Dev PubSub CLI | 설치됨 (Global/Local) / 안내 완료 / 건너뜀 |

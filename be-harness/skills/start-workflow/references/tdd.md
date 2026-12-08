@@ -1,13 +1,7 @@
-> 일반 위임 프롬프트에는 [작업 계약과 실행 원칙](execution-policy.md)의 인계 항목과 정책 경로를 포함한다. 격리 Read-back에는 적용하지 않는다.
-
 > 이 문서는 `start-workflow` 스킬의 Phase 5(baseline 수집), Phase 6.1(Red), Phase 6.2(Green), Phase 8(회귀 대조)에서 로드된다. 단독 실행 금지.
-> `{STATE_FILE}`, `{testCommand}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다.
 > **테스트 작성 규칙 자체의 canonical은 `/be-harness:unit-test` 스킬이다.** 이 문서는 워크플로우 통합(baseline·배리어·Test Map·충돌 판정)만 정의한다.
 
 # TDD 통합 규약
-
-구현보다 테스트를 먼저 쓰는 이유는 커버리지가 아니라 **회귀 탐지**다.
-Spec이 요구하는 동작을 먼저 실패하는 테스트로 고정해 두면, 이후 어떤 수정이 그 동작을 깨뜨렸는지 즉시 드러난다.
 
 ## TDD 적용 판정
 
@@ -21,8 +15,7 @@ Phase 5에서 아래를 순서대로 확인하고, 하나라도 걸리면 TDD를
 | 4 | 작업 유형이 `검토` (코드 변경 없음) | `SKIPPED:TASK_TYPE` |
 | 5 | Spec에 관측 가능한 조항이 0개 | `SKIPPED:NO_TEST_BASIS` |
 
-- 작업 유형 `디버깅`은 **SKIP하지 않는다.** 재현 테스트를 먼저 고정하는 것이 TDD가 가장 강한 지점이며, Debug Spec의 `RC-nn` 표를 근거로 사용한다.
-- Analyze / Verify 모드는 구현 Phase를 경유하지 않으므로 **해당 없음**이다.
+- 작업 유형 `디버깅`은 **SKIP하지 않는다.** Debug Spec의 `RC-nn` 표를 근거로 사용한다.
 
 SKIP 판정을 `{STATE_FILE}`의 `## Test Baseline` 섹션에 사유와 함께 기록하고 Phase 6으로 진행한다. R0에 없던 SKIP이고 검증 티어가 standard가 아니면 승격 ④를 함께 기록한다 (`references/verification-tier.md` §5).
 
@@ -30,7 +23,7 @@ SKIP 판정을 `{STATE_FILE}`의 `## Test Baseline` 섹션에 사유와 함께 �
 
 # Phase 5: 회귀 Baseline 수집
 
-**자율 실행 진입 직전에 수집한다.** 이 시점은 유저와 대화가 가능한 마지막 지점이므로, 수집이 실패해도 선택지를 제시할 수 있다.
+**자율 실행 진입 직전에 수집한다.**
 
 ```bash
 git rev-parse HEAD          # 기준 커밋 (= `## Flags`의 START_SHA)
@@ -49,8 +42,6 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/test_failures.py --ru
 | `unparsed` | 지원 러너(go · jest · vitest) 밖이거나 파싱이 불확실한 항목. 대조 불가 데이터 — 잔존 시 테스트 판정 `PASS` 불가 |
 
 JS는 가능하면 `--json` reporter 결과 파일을 baseline·현재·재실행에 동일하게 사용한다. `--runner`를 명시하고 동일 저장소 루트 cwd에서 파싱한다. 텍스트는 Jest `--verbose`, Vitest `--reporter=verbose`를 사용한다. 파일 없는 구 baseline은 다시 수집하며 Test Map도 정확한 전체 ID를 기록한다. leaf/suffix 매칭, 다른 파일의 동명 PASS 추정은 금지한다.
-
-**시그니처가 이 설계의 핵심이다.** 식별자만 기록하면 "원래 깨져 있던 테스트가 이번 변경으로 **다른 이유로** 깨진 것"을 놓친다.
 
 Go는 패키지 요약 줄의 import path를 포함한 `{package}::TestX/sub`를 Baseline·TDD Test Map·Tombstone·재실행에 동일하게 사용한다. `go test -v` 로그를 수집하고 Test Map 작성 시 `go list`로 패키지를 확인한다. 패키지를 뺀 이름·leaf/suffix만으로 매칭하지 않는다. 패키지 없는 구 Go baseline이나 중복 ID는 `unparsed`로 처리하고 원본을 자동 변환하지 않는다.
 
@@ -82,7 +73,7 @@ Agent tool:
     프로젝트 루트 {CWD}에서 Skill tool로 `/be-harness:unit-test --red` 를 실행하세요.
     상태 파일 `{STATE_FILE}`을 읽고 Phase 6.1 상태를 갱신하세요.
     현재 Phase: Phase 6.1 (Red)
-    남은 Phase: Phase 6.2, 7, 8, 9, 10, 11, 12
+    남은 Phase: Phase 6.2, 7, 8, 9, 10, 12
     배정 model/effort: {model}/{effort}
 
     ## 근거
@@ -117,7 +108,6 @@ Agent tool:
 ③ 오케스트레이터가 TDD Test Map 기록 + Red 커밋
 ```
 
-**슬라이스별 테스트 실행을 금지하는 이유**: 다른 슬라이스의 미완성 스텁 때문에 자기 슬라이스가 `cannot_compile`로 오판된다.
 `codexMode: max`면 ①의 슬라이스 에이전트는 Codex `write` 슬롯(`workspace-write`)이다 — 금지 항목 동일, 실패 시 항상 이어서(`references/codex-mode.md` §5).
 
 배리어가 끝나기 전에는 어떤 슬라이스도 Phase 6.2를 시작하지 않는다.
@@ -146,7 +136,7 @@ git -C "{GIT_ROOT}" --literal-pathspecs commit --only -F "{MESSAGE_FILE}" -- {�
 | 전체 ID가 `cannot_compile` | `BLOCKED:NO_VALID_RED` — TDD를 SKIP하고 일반 구현으로 Phase 6.2 진행 |
 | baseline에 없던 **기존** 테스트가 실패 | `BLOCKED:REGRESSION_AT_RED` — 기록 후 Phase 6.2 진행 |
 
-> **자율 실행 구간 예외**: Phase 6은 유저 질문이 금지된 구간이다. 따라서 상한 도달 시의 번호 선택지(`docs/skill-authoring.md` §6)는 **Phase 12로 이연**한다. `BLOCKED:*`를 기록하되 워크플로우는 멈추지 않는다.
+> **자율 실행 구간 예외**: Phase 6은 유저 질문이 금지된 구간이다. 따라서 상한 도달 시의 번호 선택지는 **Phase 12로 이연**한다. `BLOCKED:*`를 기록하되 워크플로우는 멈추지 않는다.
 
 ---
 
@@ -214,48 +204,13 @@ Tombstone 매핑(`## Test Baseline`)은 분류 **전에** 식별자에 적용한
 | 5 | 3·4 판정 전 **1회 재실행**, 결과가 뒤집히면 | `flaky` |
 
 - `## Quick Test Evidence`의 테스트는 Test Map에 등재하지 않으므로, 실패하면 4행(`regression`)으로 분류된다 (quick — `references/verification-tier.md` §4.1).
-- `flaky`는 regression 집계에서 제외하고 보고만 한다. 유령을 쫓는 수정을 막기 위한 장치다.
+- `flaky`는 regression 집계에서 제외하고 보고만 한다.
   재실행은 러너별 verbose 옵션 필수(go `-v`, jest `--verbose`, vitest `--reporter=verbose`) — `--rerun FILE2 --rerun-exit-code M`으로 전달한다. `flaky` ⇔ 재실행에 `unparsed`가 없고 완주했으며 **그 식별자가 PASS로 명시**됨(go `--- PASS: TestX/sub`와 같은 패키지 요약으로 구성한 `{package}::TestX/sub`, jest/vitest `✓ {ID}`). 그 외(미완주·PASS 줄 부재)는 원 분류 유지 + `rerun_incomplete` 표기 — 필터 문자열·테스트 수는 증거로 인정하지 않는다.
 - 재실행의 `unparsed`와 최초 로그에 없던 추가 실패도 최종 대조 결과에 포함한다.
 - `unparsed`·러너 완주 `N`이 남아 있으면 `PASS` 판정을 내릴 수 없다. 오케스트레이터가 로그를 직접 읽어 분류하고, 그래도 분류하지 못하면 **판정 불가** = 테스트 판정 `FAIL`로 취급한다 (T < standard면 승격 ③).
 - **이름 변경·삭제**: Spec이 승인한 경우에만 허용하고 `## Test Baseline`에 tombstone(`{구 식별자} → {신 식별자}` 또는 `{식별자} → 삭제(근거)`)을 append한다. 승인 없는 소멸은 `regression`으로 취급한다.
   tombstone은 baseline의 **판정 데이터를 바꾸지 않는다** — 대조 시 매핑에만 쓰인다.
 
-## 수정 우선순위
-
-`regression` → `new_red` → `pre_existing`(범위 밖, 보고만) 순으로 처리한다.
-Phase 8.5 통합 수정 에이전트에는 이 순서대로 이슈를 전달하고, **테스트 파일 수정 금지** 규칙을 함께 전달한다.
-
 ## 테스트 판정
 
-| 판정 | 조건 |
-|------|------|
-| `PASS` | `regression` 0건 + `new_red` 0건 |
-| `WARN` | `flaky`만 존재 |
-| `FAIL` | `regression` 1건+ 또는 `new_red` 1건+ 또는 판정 불가(`unparsed`·완주 `N` 잔존을 분류하지 못함) |
-
-이 판정이 Phase 8 루프의 종료 조건에 들어간다 (SKILL.md 본문 참조). quick 종료 증거 게이트 미충족으로 기록한 `INCONCLUSIVE`도 test-summary에서 FAIL로 집계된다.
-
----
-
-# read-back 격리 (Phase 8.8 보강)
-
-`references/quality-loop.md`의 Phase 8.8 격리 규칙 ④가 이 조항이다:
-
-> ④ `## TDD Test Map`을 read-back 에이전트에 **전달하지 않는다.**
-> Test Map은 Spec ID ↔ 테스트 매핑이므로, 이를 본 에이전트는 Spec을 역추론하게 되어 격리가 무너진다.
-> Test Map은 **오케스트레이터의 대조 입력**으로만 쓴다.
-
-부수 효과: TDD가 활성이면 read-back 1순위 소스(이번 브랜치가 추가·변경한 테스트 파일)가 항상 존재하므로, 3순위(구현 코드) 폴백으로 인한 `A 판정 불가`가 사라진다.
-
----
-
-# 어휘 규칙
-
-| 필드 | 허용 값 | 등장 위치 |
-|------|--------|----------|
-| Phase 상태 | `DONE` `IN_PROGRESS` `PENDING` `SKIPPED:{사유}` `BLOCKED:{사유}` `FAIL` | Phase Assignments의 Status 열 |
-| 판정 | `PASS` `WARN` `FAIL` | 테스트 판정, Read-back 판정 |
-| **진단 분류 (데이터)** | `red_assertion` `already_satisfied` `cannot_compile` `deferred_e2e` `regression` `pre_existing` `new_red` `flaky` `unparsed` `rerun_incomplete` | `## TDD Test Map` 과 회귀 대조 표의 셀 안에서만 |
-
-**진단 분류가 Phase Assignments의 Status 열에 등장하면 규약 위반이다** (`docs/skill-authoring.md` §5).
+`PASS`/`WARN`/`FAIL`의 조건과 루프 종료 조건은 SKILL.md Phase 8이 정의한다. quick 종료 증거 게이트 미충족으로 기록한 `INCONCLUSIVE`도 test-summary에서 FAIL로 집계된다.

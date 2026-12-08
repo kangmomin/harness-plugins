@@ -77,8 +77,6 @@
 - **수정 방향**: [Repository에서 도메인 에러 분리 → Usecase에서 errors.Is()로 분기 등]
 ```
 
-- 엣지 케이스 분석 에이전트(edge-case-analyzer)가 추가한 케이스는 Edge Cases 테이블에 `[EA]` 태그를 붙인다.
-
 ## gRPC 결과 보고 (`$PROTOCOL`이 `GRPC` 또는 `MIXED`)
 
 `MIXED`이면 REST와 gRPC 결과를 **섹션 분리**하여 보고한다. `- 실행 수준:` 줄은 리포트에 **정확히 1회** — `MIXED`는 REST 섹션의 것을 쓰고, `GRPC` 단독이면 아래 템플릿 끝의 줄을 쓴다.

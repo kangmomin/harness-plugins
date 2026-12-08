@@ -29,7 +29,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   test(`all present reads OK (${surface})`, async ($, on) => {
     engine(on, {
       env: { APIDOG_ACCESS_TOKEN: 't', APIDOG_PROJECT_ID: 'p' },
-      files: ['secret/.env', '.conventions.json', 'infra/flyway/migrations'],
+      files: ['secret/.env', '.conventions.json'],
       tools: ['mcp__apidog__read_project_oas_x', 'mcp__postgres__query'],
     })
     const result = await $.command.run(RUN)
@@ -42,7 +42,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   test(`missing items read WARN without showing env values (${surface})`, async ($, on) => {
     engine(on, { env: { APIDOG_PROJECT_ID: 'secret-id' }, files: [], tools: [] })
     const result = await $.command.run(RUN)
-    expect(result.text).toBe('minmos: ⚠5') // 파일 3 + MCP 2. 선택 env(TOKEN)는 세지 않는다
+    expect(result.text).toBe('minmos: ⚠4') // 파일 2 + MCP 2. 선택 env(TOKEN)는 세지 않는다
     const ui = await $.ui.mount({ ...PANE, surface })
     expect((await ui.find({ type: 'Text', text: /APIDOG_ACCESS_TOKEN/ }))?.text).toContain('Apidog Push')
     expect(await ui.find({ type: 'Text', text: /secret-id/ })).toBe(undefined)

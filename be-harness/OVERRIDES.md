@@ -10,7 +10,6 @@
 <repo-root>/.claude/be-harness/
 ├── common.md                          # 플러그인 공통 오버라이드 (모든 스킬/에이전트에 적용)
 ├── skills/
-│   ├── request.md                     # /be-harness:request 오버라이드
 │   ├── start-workflow.md              # /be-harness:start-workflow 오버라이드
 │   ├── convention-check.md
 │   ├── e2e-test.md
@@ -56,7 +55,7 @@ applies-to: be-harness@0.1.0+ # 최소 플러그인 버전
 updated: 2026-04-21
 ---
 
-# Project Override: /be-harness:request
+# Project Override: /be-harness:start-workflow
 
 ## 추가 규칙
 - [이 프로젝트에서만 적용되는 규칙들]
@@ -66,9 +65,6 @@ updated: 2026-04-21
 
 ## Skip 지시
 - [특정 단계를 건너뛰어야 한다면 이유와 함께]
-
-## 참고
-- 이 파일은 start-workflow Phase 12 보완점이 자동으로 append 될 수 있다.
 ```
 
 자유 markdown만 있어도 된다. 스킬이 읽어서 문맥에 맞게 반영한다.
@@ -80,39 +76,6 @@ updated: 2026-04-21
 복사된 파일은 첫 줄에 `<!-- overlay-source: minmos-harness@{version} -->` 마커를 갖는다. 마커가 있는 파일은 오버레이 플러그인이 관리하므로 **수동 편집하지 않는다** (init 재실행 시 덮어써진다). 프로젝트 고유 규칙은 마커 없는 별도 파일에 쓴다 — 둘은 함께 적용된다.
 
 오버레이 규약의 canonical: `docs/overlay.md`.
-
-## 보완점 자동 반영 (2-Tier 경로)
-
-`/be-harness:start-workflow` Phase 12 에서 워크플로우 성찰로 도출된 보완점은 두 가지 경로 중 하나로 반영된다. 유저가 Phase 12 에서 선택한다.
-
-### Tier 1: 로컬 오버라이드 (기본값)
-
-- 적용 범위: **현 프로젝트에만**
-- 경로: `.claude/be-harness/{skills,agents,common}/{name}.md`
-- 모든 프로젝트 특화 규칙 / 사내 도메인 한정 규칙은 이 경로 필수
-- 플러그인 원본은 건드리지 않음
-
-예:
-```markdown
-## 보완점 (auto-appended 2026-04-21)
-- 해당 프로젝트에서는 커밋 본문에 JIRA 티켓 번호를 반드시 포함
-- git push 전 `make verify` 를 통과해야 함
-```
-
-### Tier 2: 플러그인 레포 community-feedback PR (선택)
-
-- 적용 범위: **모든 be-harness 사용자** (단, 유지보수자 큐레이션 후)
-- 경로: 플러그인 레포(`kangmomin/harness-plugins`) 의 `be-harness/community-feedback/{skills,agents,common}/...`
-- 제출: `/common:submit-feedback` 스킬이 `gh` CLI 로 fork/clone → append → PR 생성 을 자동 수행
-- **범용성 있는 피드백**에만 권장 (사내 용어/경로/티켓 포함 금지)
-- 원본 SKILL.md 는 이 PR 로도 변경되지 않음. community-feedback 은 수집 레이어일 뿐, 유지보수자가 별도 검토 후 범용 규칙으로 승격 여부를 결정
-
-Phase 12 에서 유저 선택:
-1. **로컬만** (default) — Tier 1 만
-2. **로컬 + PR** — Tier 1 먼저 + Tier 2 로 범용 항목만 PR
-3. **건너뛰기**
-
-선택 2 에서 gh 미설치/미인증/fork·clone·네트워크 실패 시 `/common:submit-feedback` 은 `LOCAL_ONLY`(결과 불명확 시 `UNKNOWN`)를 보고하고 로컬 artifact를 유지한다. Tier 1 로컬 반영은 그대로 두고 정상 종료한다.
 
 ## 전역 컨벤션 파일과의 차이
 

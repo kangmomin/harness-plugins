@@ -26,7 +26,6 @@
 |------|------|----------|------|
 | `Step 1 (대상 API 수집)` | 직후 | **프로토콜 분류** — 변경 범위를 `REST` / `GRPC` / `MIXED` 로 분류 | `references/e2e-test-postmath.md` 의 "Step 2.1: 프로토콜 분류" |
 | `Step 2 (시나리오 구성)` | 직후 | **Status Code 의미적 정합성 검증** | `references/status-code-validation.md` |
-| `Step 2 (시나리오 구성)` | 직후 | **Edge Case Analyzer 호출** — `be-harness:edge-case-analyzer` 에이전트로 엣지 케이스 보강. Step 2가 확정한 실효 수준이 `smoke`면 **생략** (§smoke 분기) | `references/e2e-test-postmath.md` 의 "Step 6" |
 | `Step 4 (서버 기동)` | 직전 | **시작 시 쓰기 차단·대상 확인** | `references/db-safety.md` Step 7.1 |
 | `Step 4 (서버 기동)` | 직후 | **gRPC 환경 준비** (분류가 `GRPC`/`MIXED`일 때만) | `references/grpc-testing.md` |
 
@@ -48,7 +47,7 @@
 |--------------|-------------|-----------------------------------|
 | Step 1+ 프로토콜 분류 | 유지 | 유지 |
 | Step 2+ Status Code 정합성 검증 | 유지 | 유지 |
-| Step 2+ Edge Case Analyzer | **생략** — 추가 케이스로 축소가 무효화되지 않도록. 리포트의 SELF-* 행 대신 `자체 도출 케이스: 생략(smoke)` 한 줄 | 유지 |
+| Step 2+ 자체 도출 케이스 (`SELF-nn`) | **생략** — 추가 케이스로 축소가 무효화되지 않도록. 리포트의 SELF-* 행 대신 `자체 도출 케이스: 생략(smoke)` 한 줄 | 유지 |
 | Step 4 전후 DB identity·소유 ledger 게이트 | 유지 | 유지 |
 | Step 4+ gRPC 환경 준비 | 유지 (분류 조건 동일) | 유지 |
 | Step 6 테스트 데이터 정리 | 유지 | 유지 |

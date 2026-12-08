@@ -9,7 +9,7 @@ python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/workflow_scope.py" \
   --cwd "{CWD}" --start-sha "{START_SHA}" --owned-files "{OWNED_FILES}" --out "{RUN_DIR}/scope.json"
 ```
 
-- `{OWNED_FILES}`는 root-relative JSON 문자열 배열이다. run 생성 시 `[]`, 이후 오케스트레이터가 Plan·각 구현/수정 결과에서 확인한 파일만 합친다. 기존 사용자 파일을 단순 untracked라는 이유로 소유 목록에 추가하지 않는다. resume은 기존 목록을 보존하며 유실 시 구현 기록에서 복구한다.
+- `{OWNED_FILES}`는 root-relative 문자열 배열(JSON)이다. 워크플로우는 create 출력의 `OWNED_FILES` 파일 경로를 넘기고(생성 시 `[]`), 단독 호출은 인라인 JSON 배열을 넘긴다. 오케스트레이터가 Plan·각 구현/수정 결과에서 확인한 파일만 합친다. 기존 사용자 파일을 단순 untracked라는 이유로 소유 목록에 추가하지 않는다. resume은 기존 목록을 보존하며 유실 시 구현 기록에서 복구한다.
 - 명령 exit 0일 때만 현재 artifact를 소비한다. 실패하면 `BLOCKED:REVIEW_SCOPE`, 옛 artifact를 재사용하거나 빈 목록 PASS로 처리하지 않는다. 모든 writer가 끝난 배리어에서 수집하고 각 수정 후 다시 수집한다. Git 변경 중 atomic snapshot을 보장하는 helper는 아니다.
 - `paths`는 전체 대상, `read`는 현재 일반 파일, `deleted`는 삭제 영향, `symlinks`는 링크 자체다. symlink 대상은 자동으로 읽지 않는다. root와 경로를 결합하며 현재 디렉터리를 붙여 해석하지 않는다.
 - `patch`와 `index_patch`를 함께 본다. worktree가 원래 내용으로 돌아와도 index만 다른 변경은 숨기지 않는다. index/worktree 내용이 다르면 commit할 내용과 실제 검증한 내용을 구분한다.

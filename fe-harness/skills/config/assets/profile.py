@@ -308,7 +308,7 @@ class Document:
                         raise ProfileError("UNSUPPORTED_LAYOUT: sequence")
                     values.append(scalar(lex(self.lines[j], match[0])[1]))
                 return values
-            raise ProfileError("UNSUPPORTED_LAYOUT: array " + key)
+            raise ProfileError("UNSUPPORTED_LAYOUT: array " + key + ' — use [a, b] or "- item" lines')
         if children:
             raise ProfileError("UNSUPPORTED_LAYOUT: scalar children " + key)
         return scalar(raw)

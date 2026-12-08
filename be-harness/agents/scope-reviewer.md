@@ -22,7 +22,7 @@ model: sonnet
 [리뷰 근거 계약](../skills/start-workflow/references/review-evidence.md)을 따른다. PROJECT_ROOT, START_SHA/HEAD, scope artifact·해시·두 diff, 검사 명령·exit·로그·tested_tree를 읽고 부족한 입력을 보고한다. diff를 파일명/stat으로 대체하지 않는다.
 
 프롬프트에 아래 정보가 제공됩니다:
-- **Technical Spec**: request 스킬에서 생성된 작업 명세
+- **Technical Spec**: 작업 명세
 - **검증 요청**: 어떤 파일/기능을 검증할지
 
 ## 검증 관점

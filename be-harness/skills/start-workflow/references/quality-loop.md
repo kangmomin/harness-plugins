@@ -1,19 +1,15 @@
 > 최종 수정으로 검증 트리가 바뀌면 [최종 트리와 검증 재사용](finalization.md#최종-트리와-검증-재사용)의 재검증 예외를 적용한다. Read-back 격리와 기존 반복 상한은 유지한다.
 
 > 이 문서는 `start-workflow` 스킬의 Phase 8(품질 루프)에서 로드된다. 단독 실행 금지.
-> `{STATE_FILE}`, `{buildCommand}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다.
-> 각 프롬프트의 "남은 Phase" 목록은 예시다 — 실제 값은 상태 파일 `Remaining Phases` 기준으로 치환한다 (예: `--reflect` 미지정 시 Phase 11 제외).
-> `## Flags`의 `CODEX: max`면 읽기 전용 단계(8.2 simplify 스캐너 · 8.4)는 Codex `judge` 슬롯, 8.8 Read-back 복원은 `explore` 슬롯, 수정 단계(8.5 · 8.7)는 `write` 슬롯으로 위임하고 러너(8.6)에는 §8 포인터 1줄을 추가한다 — 매핑·호출 계약: `references/codex-mode.md`.
+> 각 프롬프트의 "남은 Phase" 목록은 예시다 — 실제 값은 상태 파일 `Remaining Phases` 기준으로 치환한다.
+> `## Flags`의 `CODEX: max`면 `references/codex-mode.md`의 플러그인 매핑대로 Codex 슬롯에 위임하고 러너(8.6)에는 §8 포인터 1줄을 추가한다.
 > `subagent_type: Plan` 에이전트(8.8 Read-back)는 호스트가 타입을 거부하면 `general-purpose`로 바꾸고, 사망 재시도도 `general-purpose`로 실행한다 (`references/codex-mode.md` §6).
 
 # Phase 8: 품질 루프 상세 (검사 → 통합 수정 → 순차 실행 → Read-back)
 
-일반 위임에는 [작업 계약과 실행 원칙](execution-policy.md)의 인계 항목·정책 경로를 포함한다. Phase 8.8에는 기존 소스 전용 입력만 준다. 필수 검증 완료 후 추가 반복은 새 근거·미검증 가설·수정 영향이 있을 때만 수행하고, 미해결 실패·티어 승격·수정 후 재검증은 기존 종료 규칙대로 처리한다.
-
 루프 구조·상한·판정은 SKILL.md 본문이 canonical이다. 이 문서는 각 단계의 실행 상세와 에이전트 프롬프트를 정의한다.
 티어별 축소·승격 규칙은 `references/verification-tier.md`가 canonical이다 — light·quick에서 달라지는 단계는 각 절에 **light:**·**quick:** 으로 표기한다.
 
-Phase 8.1·8.3~8.7은 **루프 안**에서 최대 `{QL_MAX}`회(standard 3 / light 2 / quick 2) 반복되고, Phase 8.2(simplify 스캔)와 8.8은 **루프가 종료된 뒤 1회만** 실행된다.
 Phase 8 재진입(승격 ⑦)과 finalization 재검증의 결과 이벤트는 루프 회차와 무관하게 kind별 기존 최대 iteration + 1로 기록한다 (`result-contract.md` — 같은 키 중복 거부, 최신 = 최대 iteration).
 
 ## Batch A: 검사 (Phase 8.1 → 8.3 → 8.4)
@@ -26,14 +22,13 @@ Phase 8 재진입(승격 ⑦)과 finalization 재검증의 결과 이벤트는 �
 4. 8.1이 실패해도 2·3을 실행한다. 8.1이 끝나지 못하면(타임아웃·중단) 검사 근거의 완주 칸에 N과 사유를 적고 호출하며, 보완 때는 8.1을 새 로그 경로로 다시 실행한 결과를 전달한다.
 5. 승격 ③으로 티어가 바뀌어도 이 iteration의 8.3 실행 여부는 iteration을 시작한 티어를 따른다.
 
-Batch A의 scope 수집에는 `--ocr`를 붙이지 않는다. OCR 보조 입력은 받는 판단자 직전에만 수집한다: 루프 뒤 8.2 simplify 스캔 직전(아래 "Phase 8.2")과 오버레이 품질 리뷰 직전(이 문서 끝). 모든 서브 에이전트는 **이슈 목록만 반환하며 파일을 수정하지 않는다**.
-파일 수정은 Phase 8.5(통합 수정)에서 일괄 처리하여 에이전트 간 파일 편집 경합을 제거한다.
+모든 서브 에이전트는 **이슈 목록만 반환하며 파일을 수정하지 않는다**.
 
 > 만약 에이전트가 파일을 수정했다면 해당 변경을 **무시**하고 이슈 목록만 채택한다 (통합 수정 시 기준 상태에서 다시 편집).
 
 ### Phase 8.1: 빌드 + lint + 테스트 — Bash로 직접 실행 (에이전트 아님)
 
-BUILD_LOG·LINT_LOG·UNIT_LOG는 Batch A에서 새로 만든 `{RUN_DIR}/scope-{REVIEW_ATTEMPT}` 안의 `build.log`·`lint.log`·`unit.log` 절대 경로다. REVIEW_ATTEMPT는 RUN 전체에서 증가하므로 QL 재진입의 iteration 초기화로 이전 로그를 덮지 않는다. 같은 명령을 재실행할 때도 새 미사용 로그 경로를 배정한다.
+BUILD_LOG·LINT_LOG·UNIT_LOG는 Batch A에서 새로 만든 `{RUN_DIR}/scope-{REVIEW_ATTEMPT}` 안의 `build.log`·`lint.log`·`unit.log` 절대 경로다. 같은 명령을 재실행할 때도 새 미사용 로그 경로를 배정한다.
 
 ```bash
 {buildCommand} > "{BUILD_LOG}" 2>&1; BUILD_EXIT=$?
@@ -51,18 +46,10 @@ lint는 결정적 검사다. `LINT_EXIT ≠ 0`이면 로그를 8.5의 lint 이�
 python3 ${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/test_failures.py --runner auto --exit-code "$TEST_EXIT" --suite unit --baseline {STATE_FILE} "{UNIT_LOG}"
 ```
 
-| # | 조건 | 분류 |
-|---|------|------|
-| 1 | `## TDD Test Map`에 등재된 테스트의 실패 | `new_red` |
-| 2 | baseline에 동일 식별자 + **동일** 시그니처 | `pre_existing` |
-| 3 | baseline에 동일 식별자 + **다른** 시그니처 | `regression` |
-| 4 | baseline에 없는 식별자의 실패 | `regression` |
-| 5 | 3·4 판정 전 1회 재실행, 결과가 뒤집히면 | `flaky` |
-
-Phase 8.5에 전달하는 이슈 순서는 `regression` → `new_red` 다. `pre_existing`은 **이번 범위 밖이므로 전달하지 않고 보고만** 한다.
+`pre_existing`은 이번 범위 밖이므로 8.5에 전달하지 않고 보고만 한다.
 TDD가 SKIP된 경우 분류 없이 전체 실패 로그를 수집한다.
 
-**quick 종료 증거 게이트** (`## Quick Test Evidence`가 있으면 — 승격 후에도 유지): 회귀 대조와 별도로 UNIT_LOG에서 `## Quick Test Evidence`의 suite=unit 행마다 정확 ID의 PASS 줄을 확인한다(UNIT_LOG에서 실패했지만 같은 트리 재실행 로그에서 PASS로 명시돼 `flaky`인 ID는 그 줄을 증거로 인정 — WARN). 미출력 · SKIP/pending/todo · 시작만 출력 · 같은 ID 선언 2개 이상 · PASS/SKIP 혼재, 또는 필수 ID의 Evidence 누락이면 이번 unit 결과를 `INCONCLUSIVE`로 기록한다 (`verification-tier.md` §4.1 — 승격 ③의 판정 불가가 아니다). Evidence 테스트의 실패 자체는 위 표 4행(`regression`)으로 분류된다.
+**quick 종료 증거 게이트** (`## Quick Test Evidence`가 있으면 — 승격 후에도 유지): 회귀 대조와 별도로 UNIT_LOG에서 `## Quick Test Evidence`의 suite=unit 행마다 정확 ID의 PASS 줄을 확인한다(UNIT_LOG에서 실패했지만 같은 트리 재실행 로그에서 PASS로 명시돼 `flaky`인 ID는 그 줄을 증거로 인정 — WARN). 미출력 · SKIP/pending/todo · 시작만 출력 · 같은 ID 선언 2개 이상 · PASS/SKIP 혼재, 또는 필수 ID의 Evidence 누락이면 이번 unit 결과를 `INCONCLUSIVE`로 기록한다 (`verification-tier.md` §4.1 — 승격 ③의 판정 불가가 아니다).
 
 **승격 ③** (T < standard): `regression` ≥ 1, 또는 판정 불가(러너 완주 N / `UNPARSED` 잔존을 오케스트레이터도 분류하지 못함) → 종료 조건 평가 전에 standard 전환(`{QL_MAX}` = 3 복원), 이 iteration의 8.6부터 full E2E, 루프 후 8.8 실행 (`verification-tier.md` §5).
 
@@ -113,7 +100,7 @@ Agent tool:
     누락 자료와 evidence_complete를 코드 판정과 별도로 반환하세요.
     {`## Quick Test Evidence`가 있으면} 그 각 테스트가 대응 Spec ID의 입력·단언(file:line)으로 그 요구를 실제 검증하는지 확인하고, 필수 ID(추적 ID 전체 + 기본 동작 EC − 수용된 deferred_e2e)의 누락·잘못된 대응을 scope 이슈로 보고하세요.
     현재 Phase: Phase 8.4
-    남은 Phase: Phase 8.5~8.8, 9, 10, 11, 12
+    남은 Phase: Phase 8.5~8.8, 9, 10, 12
     배정 model/effort: {model}/{effort}
     누락/불일치 항목과 근거 완료·부족 상태를 반환하고 파일은 수정하지 마세요.
 ```
@@ -130,7 +117,7 @@ Agent tool:
   prompt: |
     프로젝트 루트 {CWD}에서 아래 이슈 목록을 순서대로 수정하세요.
     상태 파일 `{STATE_FILE}`을 읽고 Phase 8.5 상태를 갱신하세요.
-    남은 Phase: Phase 8.6, 8.7, 8.8, 9, 10, 11, 12
+    남은 Phase: Phase 8.6, 8.7, 8.8, 9, 10, 12
     배정 model/effort: {model}/{effort}
 
     ## 규칙
@@ -163,8 +150,6 @@ Agent tool:
 
 ## Batch B: 순차 실행 (Phase 8.6 → 8.7)
 
-서버/테스트 프로세스가 포트·DB·바이너리를 점유하므로 순차로 실행한다.
-
 ### Phase 8.6: E2E Test
 
 **quick: `SKIPPED:TIER_QUICK`** — 호출하지 않고 `Phase Results` 8.6 행에 기록한다. `STEPS` `e2e=off`면 티어와 무관하게 `SKIPPED:CONFIG`로 같은 처리. 승격으로 light·standard가 되면 그 티어대로 실행한다.
@@ -178,7 +163,7 @@ Agent tool:
     프로젝트 루트 {CWD}에서 /be-harness:e2e-test-loop {TIER = light면 `--smoke`} --max-iter {TIER = standard면 3, light면 2} 를 실행하세요.
     워크플로우 경로: RUN_DIR=`{RUN_DIR}`, REPORT_DIR=`{REPORT_DIR}` (e2e-test-loop의 `{RUN_DIR}`·`{REPORT_DIR}`로 그대로 사용)
     상태 파일 `{STATE_FILE}`을 읽고 Phase 8.6 상태를 갱신하세요.
-    남은 Phase: Phase 8.7, 8.8, 9, 10, 11, 12
+    남은 Phase: Phase 8.7, 8.8, 9, 10, 12
     배정 model/effort: {model}/{effort}
     결과가 `SKIPPED:*`이면 스킵 사유를 그대로 보고하세요.
     완료 후 "이슈: N건, 수정: Y/N, 종료 상태: {DONE|BLOCKED:*|SKIPPED:*}, 실행 수준: {smoke|full|full(smoke 미적용: 사유)}, E2E 리포트: {경로|없음 (SKIPPED:사유)}" 형식으로
@@ -253,10 +238,9 @@ Agent tool:
 
 **light: `SKIPPED:TIER_LIGHT` · quick: `SKIPPED:TIER_QUICK`** — 승격으로 standard가 됐다면 실행한다.
 
-품질 루프(8.1~8.7)가 종료된 뒤 **정확히 1회** 실행한다. 루프 안에서 반복하지 않는다 — 수렴 전 산출물을 읽으면 곧 사라질 차이가 Diff로 잡혀 무의미하다.
+품질 루프(8.1~8.7)가 종료된 뒤 **정확히 1회** 실행한다. 루프 안에서 반복하지 않는다.
 
 **목적**: 구현·검증 산출물이 *실제로 보장하는 것*을 **Spec을 모르는 에이전트가 복원**하고, 그 복원본을 Spec과 대조해 조용한 이탈을 드러낸다.
-자기가 쓴 Spec을 자기가 읽으면 언제나 일치해 보인다. **격리가 이 단계의 전부다.**
 
 ## 입력 소스 선정
 
@@ -269,7 +253,6 @@ Agent tool:
 | 3 | 변경된 handler/route의 공개 인터페이스 | 1·2 모두 없을 때 |
 
 소스마다 복원 신뢰도가 다르므로 리포트에 **반드시 명시**한다.
-TDD가 활성이면 Phase 6.1이 테스트를 선작성하므로 1순위 소스가 항상 존재한다 — 3순위 폴백으로 인한 `A 판정 불가`가 사라진다.
 3순위는 "테스트가 보장하는 것"이 아니라 "코드가 하는 것"의 복원이므로 Diff 유형 A(검증 누락)를 판정할 수 없다 — 이 경우 A는 집계에서 제외하고 리포트에 `A 판정 불가(소스=구현 코드)`로 적는다.
 
 세 순위 모두 해당 없으면 `SKIPPED:NO_READBACK_SOURCE`로 기록하고 Phase 9로 진행한다.
@@ -281,16 +264,14 @@ TDD가 활성이면 Phase 6.1이 테스트를 선작성하므로 1순위 소스�
 1. `{STATE_FILE}` 경로를 전달하지 않고, 읽지 말라고 명시한다 (Spec·Plan·엣지 케이스 표 전문이 들어있다).
 2. Spec / Plan / 엣지 케이스 표를 프롬프트 본문에 넣지 않는다.
 3. 다른 Phase 프롬프트와 달리 **"상태 파일을 읽고 상태를 갱신하세요" 문구를 넣지 않는다.** 상태 갱신은 오케스트레이터가 대신 수행한다.
-4. **`## TDD Test Map`을 전달하지 않는다.** Test Map은 Spec ID ↔ 테스트 매핑이므로, 이를 본 에이전트는 Spec을 역추론하게 되어 격리가 무너진다. Test Map은 오케스트레이터의 대조 입력으로만 쓴다.
-
-> 이 네 줄이 Phase 8.8의 유일한 실효 장치다. 하나라도 빠지면 에이전트가 Spec을 읽고 그대로 옮겨 적어 **Diff가 항상 0건**이 되고, 이 단계는 요식 행위가 된다.
+4. **`## TDD Test Map`을 전달하지 않는다.** Test Map은 오케스트레이터의 대조 입력으로만 쓴다.
 
 ## Read-back 에이전트
 
 ```
 Agent tool:
   subagent_type: Plan
-  model: sonnet   # 작업 성격 '이해·요약' — SKILL.md Model/Effort 규칙. 판정(Diff)은 오케스트레이터 몫이라 강등이 검출력을 깎지 않는다
+  model: sonnet   # 작업 성격 '이해·요약' — SKILL.md Model/Effort 규칙
   effort: medium
   prompt: |
     프로젝트 루트 {CWD}에서 아래 파일만 읽고, 이 코드가 **실제로 보장하는 동작**을 자연어로 복원하세요.
@@ -334,7 +315,6 @@ Spec을 가진 쪽만 할 수 있는 작업이므로 **에이전트에 위임하
 | **D. 해석 불가** | 에이전트가 분리한 항목 | 그대로 승계 |
 | **E. 컨벤션 이탈** | 복원본이 **기존 코드**와 다름 | Spec 엣지 케이스 표의 `참조 구현` 열(`file:line`)과 대조 |
 
-**E가 이 단계의 고유 가치다.** A~D는 Spec을 기준으로 한 대조라, Spec 자체가 프로젝트 컨벤션에서 벗어나 있으면 아무것도 잡지 못한다. E는 참조 구현을 기준으로 하므로 "Spec도 구현도 일관되게 틀린" 경우를 잡는다.
 참조 구현 열이 `-`이거나 없는 행(구버전 Spec)은 E 판정 대상이 아니다.
 
 ## 판정

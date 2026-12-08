@@ -1,5 +1,5 @@
-> 이 문서는 `start-workflow` 스킬의 Phase 4(상태 파일·라이브 노트 생성)와 Phase 11(최종 보고·md 아카이브·보완점 적용)에서 로드된다. 단독 실행 금지.
-> `{STATE_FILE}`, `{IMPL_NOTES}`, `{REPORT_DIR}`, `{WORK_REPORT}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다. `{REPORT_DIR}`은 run-lifecycle create/resume 출력값이며 profile에서 다시 읽지 않는다.
+> 이 문서는 `start-workflow` 스킬의 Phase 4(상태 파일·라이브 노트 생성)와 Phase 11(최종 보고·md 아카이브)에서 로드된다. 단독 실행 금지.
+> `{REPORT_DIR}`은 run-lifecycle create/resume 출력값이며 profile에서 다시 읽지 않는다.
 
 # 템플릿 모음
 
@@ -25,15 +25,14 @@ Write tool로 `{STATE_FILE}`을 생성한다:
 ## Flags
 - MODE: fe
 - HARD_MODE: {true|false}
-- PUBLISH_POLICY: {pr|push|local|none} — entry-contract.md의 유효값
+- PUBLISH_POLICY: {pr|push|local} — entry-contract.md의 유효값
 - ROUTE_TARGET: {be|fe|mm|hd|fs} — entry-contract.md의 확정 경로
 - TDD: {true|false}
-- REFLECT: {true|false}
 - TIER: {quick|light|standard} — 유효 티어 (승격 시 이력 행과 같은 Edit로 갱신, 재개 기준)
 - CODEX: {none|mix|max}
 - CODEX_MODELS: {review={provider}/{model}@{effort},explore=…,judge=…,write=… | N/A} — 4슬롯 고정 순서·확정 effort(`-` = 키 생략), `CODEX: none`이면 `N/A` (`references/codex-mode.md` §2.1)
 - REVIEW: plan={codex|gemini|claude},quality={codex|gemini|claude} — 공통 설정 resolve 결과 (`references/review-config.md` §1)
-- STEPS: ocr={on|off},e2e={on|off},simplify={on|off},reflect={on|off}
+- STEPS: ocr={on|off},e2e={on|off},simplify={on|off}
 - GEMINI_MODEL: {model | -} — `REVIEW`에 gemini가 있을 때만
 - RUN_ID: {RUN_ID}
 - START_SHA: {START_SHA}
@@ -52,11 +51,10 @@ Write tool로 `{STATE_FILE}`을 생성한다:
 - C0 (3.1): {quick|light|standard} — 판정 #{n}, A [a]/10, B [b]/10
 - 승인 기준 R0 (3.4): 판정 #{n} / A·B 요소값 / 소스 {N}개 ({목록}) / 금지 조건 {해당 없음|{항목}} / 계약 {변경 없음|{요약}} / TDD {적용|SKIP:{사유}} / deferred_e2e {없음|{ID}} / 선언 유지 사유 {없음|{원인}}
 - 유효 티어: {quick|light|standard}
-- Plan 깊이: {quick|light|standard} — P#{n}{, 선언 상한}{, 제외: {요소}←{금지 항목}} / 3.2 {3에이전트|1에이전트|SKIPPED:PLAN_PANEL|SKIPPED:PLAN_QUICK} / PLAN_MAX {3|2|0} {/ 변경: {3.1 값} → {최종} ({3.4 재판정|선언 변경|①})}
 - 수용 예외: {없음 | {금지 항목} · {정규화 경로} · {행위·대상} · Plan v{N}, …}
 - 근거: {요소별 밴드 요약 + risk_facts.py 출력 요약}
 - 시작 커밋: {START_SHA}
-- 축소 항목 (T 기준 — 3.2·3.3·PLAN_MAX는 `Plan 깊이` 줄): {light: QL_MAX 2 / 7.2 SKIP / 7.4 smoke / 7.7 SKIP / 8 a11y만 | quick: E2E baseline·5.1·7.2·7.3·7.6·7.7·8 SKIP / QL_MAX 2 / 7.4 unit-only | 없음}
+- 축소 항목: {light: QL_MAX 2 / 7.2 SKIP / 7.4 smoke / 7.7 SKIP / 8 a11y만 | quick: 3.2·E2E baseline·5.1·7.2·7.3·7.6·7.7·8 SKIP / QL_MAX 2 / 7.4 unit-only | 없음}
 
 | 시점 | 트리거 | 근거 | 조치 | 의무 | 완료 |
 |------|--------|------|------|------|------|
@@ -82,7 +80,7 @@ Phase 4 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 ## Phase Assignments
 | Phase | Agent | Model | Effort | Status |
 |-------|-------|-------|--------|--------|
-| 1 | orchestrator/request | 현재 세션 | 현재 세션 | DONE |
+| 1 | orchestrator | 현재 세션 | 현재 세션 | DONE |
 | 2 | orchestrator | 현재 세션 | 현재 세션 | DONE |
 | 3 | review agents + orchestrator | 난이도 기준 | 난이도 기준 | DONE |
 | 4 | orchestrator | 현재 세션 | 현재 세션 | IN_PROGRESS |
@@ -92,7 +90,6 @@ Phase 4 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 | 7 | quality agents | 난이도 기준 | 난이도 기준 | PENDING |
 | 8 | component-reviewer/a11y-reviewer | 난이도 기준 | 난이도 기준 | PENDING |
 | 9 | workflow-pr/hard push | 난이도 기준 | 난이도 기준 | PENDING |
-| 10 | workflow-reflection | 난이도 기준 | 난이도 기준 | PENDING (`--reflect` 미지정 시 SKIPPED:REFLECT_NOT_REQUESTED) |
 | 11 | orchestrator | 현재 세션 | 현재 세션 | PENDING |
 
 ## Remaining Phases
@@ -102,7 +99,6 @@ Phase 4 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 - Phase 7: 품질 루프
 - Phase 8: 컴포넌트/접근성 리뷰
 - Phase 9: PR / Push
-- Phase 10: 성찰
 - Phase 11: 최종 보고
 
 ## Acceptance Criteria
@@ -160,10 +156,7 @@ Phase 4 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 [.claude/fe-harness.local.md 주요 설정]
 
 ## Plan Verification Log
-[Phase 3.3 검증 루프의 Iteration Diff Log — Phase 4 ①에서 복사]
-
-| Iteration | Verdict | High·Medium·Low | 반영 | 기각+사유 | Plan 변경 요약 | 수렴 근거 |
-|-----------|---------|-----------------|------|-----------|----------------|-----------|
+[Phase 3.2 Plan 리뷰 결과(Verdict / 반영 / 기각+사유) — Phase 4 ①에서 복사. 건너뛰었으면 `SKIPPED:TIER_QUICK` 한 줄]
 
 ## Readback Diff
 [Phase 7.7 결과. Phase 7.7 실행 전에는 `미실행`, light면 `SKIPPED:TIER_LIGHT`, quick이면 `SKIPPED:TIER_QUICK`]
@@ -185,8 +178,7 @@ Phase 4 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 |-------|--------|----------|------|
 ````
 
-`--reflect` 미지정 시(기본): 생성 시점에 Phase 10 행의 Status를 `SKIPPED:REFLECT_NOT_REQUESTED`로 기록하고, `Remaining Phases`에서 "Phase 10: 성찰"을 제외한다.
-light·quick 티어: 생략 단계(`SKIPPED:TIER_LIGHT`·`SKIPPED:TIER_QUICK`)를 `Phase Results`·Phase Assignments에 미리 기록하지 않는다 — 승격으로 실행될 수 있으므로 해당 단계 도달 시점에 기록한다. 3.2·3.3의 `SKIPPED:PLAN_QUICK`과 3.2의 `SKIPPED:PLAN_PANEL`은 3.4 확정 뒤 이 상태 파일을 만들 때 기록한다.
+light·quick 티어: 생략 단계(`SKIPPED:TIER_LIGHT`·`SKIPPED:TIER_QUICK`)를 `Phase Results`·Phase Assignments에 미리 기록하지 않는다 — 승격으로 실행될 수 있으므로 해당 단계 도달 시점에 기록한다. 3.2의 `SKIPPED:TIER_QUICK`은 3.4 확정 뒤 이 상태 파일을 만들 때 기록한다.
 
 ## Phase 4: Implementation Notes 라이브 파일 초기화
 
@@ -211,40 +203,38 @@ light·quick 티어: 생략 단계(`SKIPPED:TIER_LIGHT`·`SKIPPED:TIER_QUICK`)�
 <!-- "- [ ] {Phase} | {질문} — 영향: {핵심 동작/주변 영향/판단 보류}" -->
 ```
 
-> 4개 섹션 헤더(`## 설계 결정`, `## 편차`, `## 트레이드오프`, `## 미결 질문`)는 정확히 이 형태로 유지한다. Phase 11의 `workflow_archive.py`가 헤더 텍스트로 섹션을 검증하고, 오케스트레이터는 `## 미결 질문`만 읽어 보고서 상단에 표면화한다.
+> 4개 섹션 헤더(`## 설계 결정`, `## 편차`, `## 트레이드오프`, `## 미결 질문`)는 정확히 이 형태로 유지한다.
 
 ## Phase 11 실행 절차
 
-> SKILL.md Phase 11의 "절차 요약" ①~⑤의 상세 규칙이다. 순서를 바꾸지 않는다.
+> 순서를 바꾸지 않는다.
 
-1. **Workflow Report 초안 작성**: Phase 5~10 결과를 종합해 아래 템플릿(섹션 머리글 변경 금지)으로 `{WORK_REPORT}`를 Write tool로 작성하고, 최종 결정 반영 후 갱신한다. 최종 경로·파일명은 5의 스크립트가 정한다 — Claude는 `{REPORT_DIR}`(run-lifecycle 출력, 기본 `<doc root>/<project>/`) 아래에 직접 쓰지 않는다.
+1. **Workflow Report 초안 작성**: Phase 5~9 결과를 종합해 아래 템플릿(섹션 머리글 변경 금지)으로 `{WORK_REPORT}`를 Write tool로 작성하고, 최종 결정 반영 후 갱신한다. 최종 경로·파일명은 4의 스크립트가 정한다 — Claude는 `{REPORT_DIR}`(run-lifecycle 출력, 기본 `<doc root>/<project>/`) 아래에 직접 쓰지 않는다.
    표 복제 금지: §2는 2~3줄 + "상세: 부록 A", §4의 단계별 건수는 "부록 B `Phase Results`"로 대신한다. §3·§4.1·§8은 유저 결정 근거이므로 그대로 채운다.
    `{IMPL_NOTES}`는 `## 미결 질문` 섹션만 읽는다 — 1건 이상이면 보고서 최상단에 "사용자 확인 필요" 블록을 삽입한다 (다른 섹션은 읽지 않는다. 원문은 부록 C로 보존된다).
    채팅에는 `{WORK_REPORT}` 경로 + §1 + 유저 결정이 필요한 항목(4.1, 8, 미결 질문, `[Assumption]`)만 출력한다. 보고서 전문을 채팅에 복제하지 않는다.
 2. **TDD 미해결 항목 처리** (보고서 4.1 섹션이 비어있지 않을 때만): 자율 실행 중 이연된 `BLOCKED:*`·`[TestConflict]`·`[Breaking]`·`cannot_compile`을 각각 제시하고 결정을 받는다. Phase 5~7에서 유저 질문이 금지되어 이연된 항목들이므로 **여기가 첫 결정 지점**이다.
-   - 결정에 따른 수정이 필요하면 적용한 뒤 5의 재검증·commit/push 절차를 따른다. 승인 전에는 수정하지 않는다. "이번 범위 외" 판단 항목은 보고서에 `보류`로 남긴다.
-3. **Read-back Diff 처리** (Phase 7.7 판정이 `WARN`/`FAIL`일 때만): 보고서 8번 섹션의 각 항목을 유저에게 제시하고 결정을 받는다. 보완점 질문보다 **먼저** 처리한다.
-   - 결정에 따른 코드/Spec 수정이 필요하면 적용한 뒤 5의 재검증·commit/push 절차를 따른다. 유저가 승인하기 전에는 수정하지 않는다 (Spec 외 변경 금지 원칙). "이번 범위 외" 항목은 `보류`로 남긴다.
-4. **보완점 적용** (Phase 10이 `DONE`일 때만): 반영 방식을 질문한다: ① 로컬에만 저장 (기본) ② 로컬 저장 + `/common:submit-feedback`으로 PR ③ 건너뛰기. 적용 절차·append 규칙은 아래 "보완점 적용 상세"를 따른다. 플러그인 원본은 절대 수정하지 않는다. `강제 수단: lint` 항목은 같은 절의 "lint 설정 반영"을 따른다 (Y 결정만 받고 적용은 5 이후).
-   Phase 10이 `SKIPPED:*`면 이 단계를 건너뛰고 보고서 §6에 **실제 상태 코드**로 스킵 사유를 기입한다 (`REFLECT_NOT_REQUESTED`: "`--reflect`로 주기 실행 권장(워크플로우 5~10회마다 1회)").
+   - 결정에 따른 수정이 필요하면 적용한 뒤 4의 재검증·commit/push 절차를 따른다. 승인 전에는 수정하지 않는다. "이번 범위 외" 판단 항목은 보고서에 `보류`로 남긴다.
+3. **Read-back Diff 처리** (Phase 7.7 판정이 `WARN`/`FAIL`일 때만): 보고서 8번 섹션의 각 항목을 유저에게 제시하고 결정을 받는다.
+   - 결정에 따른 코드/Spec 수정이 필요하면 적용한 뒤 4의 재검증·commit/push 절차를 따른다. 유저가 승인하기 전에는 수정하지 않는다 (Spec 외 변경 금지 원칙). "이번 범위 외" 항목은 `보류`로 남긴다.
 
-   2~4의 각 결정은 받는 즉시 상태 파일 `## Final Decisions`에 한 줄 append한다 (항목 / 결정 / 시각). 컨텍스트 요약·재개 후에는 기록된 항목을 다시 묻지 않는다.
-5. **재검증·반영 + 정리 + md 아카이브**: 먼저 `finalization.md`를 Read하여 승인 수정 → 관련 검증 → 기존 브랜치 commit/push → 보고서 갱신을 완료한다. Test Map이 있으면 단위 재검증은 단위 명령 정본 전체 + `--expect expect-final.txt`다(`references/tdd.md` Phase 7). 미해결 항목이 없을 때만 상태를 마감하고 아래 "md 아카이브"를 실행한다.
+   2·3의 각 결정은 받는 즉시 상태 파일 `## Final Decisions`에 한 줄 append한다 (항목 / 결정 / 시각). 컨텍스트 요약·재개 후에는 기록된 항목을 다시 묻지 않는다.
+4. **재검증·반영 + 정리 + md 아카이브**: 먼저 `finalization.md`를 Read하여 승인 수정 → 관련 검증 → 기존 브랜치 commit/push → 보고서 갱신을 완료한다. Test Map이 있으면 단위 재검증은 단위 명령 정본 전체 + `--expect expect-final.txt`다(`references/tdd.md` Phase 7). 미해결 항목이 없을 때만 상태를 마감하고 아래 "md 아카이브"를 실행한다.
    기본은 상태 파일과 라이브 노트를 **보관**. 사용자가 정리를 요청한 경우에만 `rm -f {STATE_FILE} {IMPL_NOTES} {WORK_REPORT}`. 아카이브 산출물(`*-workflow-report.md`)은 자동 삭제하지 않는다.
 
 ## Phase 11: md 아카이브
 
-`{WORK_REPORT}`(슬림 보고서)에 실행 요약·상태 파일 전문·Implementation Notes를 부록으로 붙여 `{REPORT_DIR}`에 md 1개로 영구 저장한다. Claude 토큰을 쓰지 않는 결정적 단계이므로 스크립트가 수행한다.
+`{WORK_REPORT}`(슬림 보고서)에 부록 A 실행 요약·B 상태 파일 전문·C Implementation Notes를 붙여 `{REPORT_DIR}`에 md 1개로 영구 저장한다.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py" report \
   --src "{WORK_REPORT}" --state "{STATE_FILE}" --run-id "{RUN_ID}" --results "{RESULTS_FILE}" --impl-notes "{IMPL_NOTES}" \
   --report-dir "{REPORT_DIR}" --task "{task-name-kebab}" --start-sha "{START_SHA}" \
-  --require-headings "1. 작업 요약,2. 구현 내역,3. 엣지 케이스 대응,4. 품질 루프 결과,5. 컴포넌트/접근성 리뷰,6. 성찰,7. 보완점,8. Read-back Diff"
+  --require-headings "1. 작업 요약,2. 구현 내역,3. 엣지 케이스 대응,4. 품질 루프 결과,5. 컴포넌트/접근성 리뷰,8. Read-back Diff"
 ```
 
-- `task-name-kebab`: Phase 4 브랜치명 또는 Spec 제목을 kebab-case로 (스크립트가 다시 슬러그화한다). `START_SHA`가 `없음`이면 `--start-sha`를 생략한다.
-- 출력 파일: `{REPORT_DIR}/{YYYYMMDD}-{task}-{RUN_ID}-workflow-report.md` — frontmatter(`title / type: report / tags / status: active / created / updated` + 파싱 가능 시 `run_id / tier / escalated / regression_count / touched_paths`) + 보고서 본문 + `## 부록 A: 실행 요약` + `## 부록 B: 상태 파일 전문`(헤딩 1단계 강등) + `## 부록 C: Implementation Notes`(원문 verbatim). 같은 `RUN_ID`의 파일이 이미 있으면(재시도) 재생성하지 않고 그 경로를 출력한다.
+- `task-name-kebab`: Phase 4 브랜치명 또는 Spec 제목을 kebab-case로. `START_SHA`가 `없음`이면 `--start-sha`를 생략한다.
+- 출력 파일: `{REPORT_DIR}/{YYYYMMDD}-{task}-{RUN_ID}-workflow-report.md` (frontmatter와 부록 A·B·C는 스크립트가 붙인다). 같은 `RUN_ID`의 파일이 이미 있으면(재시도) 재생성하지 않고 그 경로를 출력한다.
 - stdout 두 줄 `경로: …` / `상태: OK|DEGRADED({사유})`. `경로`를 `## Artifacts`의 `workflow-report`에 기록하고 채팅에 출력한다. `DEGRADED`면 파일은 생성된 것이므로 `Phase Results` 11행 진단에 `script_fallback(workflow_archive:{사유})`만 기록한다.
 - 스크립트 실패 시 원문·RESULTS_FILE을 실행 디렉터리에 그대로 보관하고 경로와 실패 이유를 보고한다. 영구 보고서 경로로 수동 결합/덮어쓰기 폴백을 하지 않는다. 진단 `script_fallback(workflow_archive:exit {code})`.
 
@@ -256,8 +246,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
 ### 1. 작업 요약
 - **작업 유형**: [화면 생성/화면 수정/컴포넌트 생성/컴포넌트 수정/API 연동/API 연동 수정]
 - **난이도**: [N]/10 (산정) → [M]/10 (체감)
-- **검증 티어**: [{T} (선언 {D|없음}, 계산 {C0}) | {이전} → {최종} ({트리거}, 미재실행: {목록})] · Plan 깊이 {P | 구 상태면 `-`}
-- **티어 판정 기록**: 규칙 2; 원인 {요소·금지 조건 이름, 쉼표 구분 | 없음}; 완화 {없음 | 구조, 외부연동, 개인정보, Plan깊이 중 적용된 것}; Plan 리뷰 {N}회 1회차 {APPROVE|CONCERN|REJECT|-}; 승격 {없음 | ①…⑦}; 구현 뒤 수정 품질리뷰 {n|-} E2E {n|-} Read-back {n|-}
+- **검증 티어**: [{T} (선언 {D|없음}, 계산 {C0}) | {이전} → {최종} ({트리거}, 미재실행: {목록})]
+- **티어 판정 기록**: 규칙 3; 원인 {요소·금지 조건 이름, 쉼표 구분 | 없음}; 완화 {없음 | 구조, 외부연동, 개인정보 중 적용된 것}; Plan 리뷰 {0|1}회 1회차 {APPROVE|CONCERN|REJECT|-}; 승격 {없음 | ②③④⑥⑦ 중 발생한 것}; 구현 뒤 수정 품질리뷰 {n|-} E2E {n|-} Read-back {n|-}
 - **Codex 모드**: [none | mix | max] · 모델: [기본 | {CODEX_MODELS}]{ · runtime: fallback({항목}, …)}
 - **리뷰·단계**: 리뷰: {REVIEW} · 단계: {STEPS}{ · gemini: fallback({사유})}
 - **PR**: [PR URL]
@@ -298,18 +288,6 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
 - 컴포넌트 리뷰: [요약 | SKIPPED:TIER_*]
 - 접근성 리뷰: [요약 | SKIPPED:TIER_QUICK]
 
-### 6. 성찰
-[성찰 에이전트 결과. Phase 10이 `SKIPPED:*`면 "성찰 생략(`{실제 상태 코드}`)" 한 줄만 기입하고 사유별 안내를 덧붙인다 —
-`REFLECT_NOT_REQUESTED`: "`--reflect`로 주기 실행 권장(워크플로우 5~10회마다 1회)"]
-
-### 7. 보완점 (lint 설정 또는 프로젝트 오버라이드로 반영)
-> Phase 10이 `SKIPPED:*`면 표 대신 "없음 (성찰 생략)"으로 적는다.
-
-| # | 대상 스킬/에이전트 | 보완 내용 | 강제 수단 | 저장 경로 | 적용 여부 |
-|---|----------|----------|----------|----------|----------|
-| 1 | /fe-harness:component | [내용] | 문서 | `.claude/fe-harness/skills/component.md` | Y/N |
-| 2 | fe-harness:workflow-implementer | [내용] | lint | `eslint.config.js` | Y(lint, 마감 후 적용)/N |
-
 ### 8. Read-back Diff (유저 결정 필요)
 > Phase 7.7이 SKIP이거나 판정이 PASS면 "없음"으로 적고 이 섹션을 비운다.
 
@@ -322,73 +300,4 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
 | D 해석 불가 | `waitFor` 단언 (`x.test.tsx:88`) | - | 불명 | - | 의도 확인 |
 ```
 
-`티어 판정 기록` 줄: `-` = 그 단계를 실행하지 않음. 수정 = 그 단계의 지적으로 프로덕션 코드를 고친 건수. 원인 = 계산 티어를 정한 판정표 요소와 금지 조건의 이름(`references/verification-tier.md` §2의 표기 그대로). 완화 = 이 실행의 판정에 쓰인 것(구조: 구조·범위 요소 허용 / 외부연동·개인정보: 금지 조건 정의의 제외 / Plan깊이: 금지 조건인데 P light). 품질리뷰 = convention lint·scope 리뷰 (simplify 후보는 고치지 않으므로 세지 않는다). 판정 의견은 적지 않는다 — `scripts/tier_review.py`가 이 줄을 모은다.
-
-## Phase 11: 보완점 적용 상세
-
-플러그인 원본(`fe-harness/skills/...` 아래 파일)은 **절대 수정하지 않는다**. 보완점 반영 경로는 두 가지다:
-
-| 경로 | 대상 | 적용 범위 |
-|------|------|----------|
-| **로컬 오버라이드** | `.claude/fe-harness/{common,skills,agents}/...` | 현 프로젝트에만 |
-| **커뮤니티 피드백 PR** | 플러그인 레포 `fe-harness/community-feedback/...` | 큐레이션 후 모든 사용자에게 |
-
-상세 규약: 플러그인 루트 `OVERRIDES.md` + `community-feedback/README.md`.
-
-> "보완점 반영 방식을 선택하세요:
-> 1. **로컬에만 저장** (기본값) — `.claude/fe-harness/...` 에 append.
-> 2. **로컬 저장 + 플러그인 레포에 PR** — `/common:submit-feedback` 호출. community-feedback 영역에 PR.
-> 3. **건너뛰기**."
-
-옵션 2 선택 시 각 보완점마다 `generality`(범용 / 특정 조건 / 프로젝트 한정)를 수집. `프로젝트 한정`은 PR 대상에서 제외.
-
-### lint 설정 반영 (`강제 수단: lint` 항목)
-
-옵션 1·2에서 Y로 승인된 `lint` 항목은 오버라이드 문서 대신 **프로젝트 lint 설정 파일**(성찰의 `저장 경로`)에 반영한다. 자연어 규칙보다 lint가 같은 실수를 결정적으로 막는다.
-
-- **시점**: 결정 단계 5(`finalization.md` 재검증·commit/push·아카이브)가 모두 끝난 뒤 마지막에 적용한다. 이 변경은 이번 실행의 검증·소유 파일·커밋·push 범위 밖이다 — 먼저 적용하면 tested tree가 바뀌어 기존 검증이 stale이 되고, 반영 Gate가 이 파일을 함께 커밋할 수 있다.
-
-1. 대상 파일의 현재 내용을 `{RUN_DIR}/lint-config-backup/`에 원본 그대로 보관한다.
-2. 성찰의 "lint 규칙 초안"을 그 파일 형식에 맞게 추가한다. 기존 규칙을 지우거나 다시 쓰지 않는다. `필요 패키지`는 설치하지 않고 보고에 적는다 (설치는 유저가 결정).
-3. FE Phase 7.6과 같은 helper(`profile.py run --domain fe --key lintCommand`)를 1회 실행해 PASS/FAIL·새 위반 수·로그 경로를 보고한다. 빈 명령이면 `SKIPPED:PROFILE_EMPTY`로 보고한다.
-4. FAIL이면 질문한다: "1. 유지 — 기존 코드 위반은 다음 작업에서 정리 2. 되돌리기 — 보관한 원본으로 복원". 되돌리면 그 항목을 `문서`로 내려 아래 append 규칙으로 저장할지 묻는다.
-5. 커밋하지 않는다 (로컬 변경). 최종 응답에 파일 경로·결과·"미커밋"을 적고, 다음 작업에서 커밋하도록 안내한다.
-6. 옵션 2(PR 제출)에서는 초안을 `proposal` 본문에 그대로 넣는다. 제출 형식은 바꾸지 않는다.
-
-`script·hook` 항목은 자동 설치하지 않는다. 초안을 포함해 아래 append 규칙으로 오버라이드 문서에 저장한다.
-
-### 옵션 2 세부 흐름
-
-1. 로컬 오버라이드 append 먼저.
-2. PR 후보 정리 후 `Skill tool`로 `/common:submit-feedback` 호출.
-3. submit-feedback의 `LOCAL_ONLY`/`UNKNOWN`/`NO_CHANGES`/`ALREADY_SUBMITTED`/`SUBMITTED` 상태와 artifact 경로/hash, 중복·제외 개수, 원격 readback 필요 여부를 그대로 최종 보고에 반영한다. 이미 승인해 적용한 로컬 override와 제출 보존 artifact를 구별하며, artifact 재저장·자동 재전송은 하지 않는다.
-4. 성공 시 PR URL을 최종 보고서에 포함.
-
-### append 규칙
-
-| 대상 | 경로 |
-|------|------|
-| 스킬 | `.claude/fe-harness/skills/{skill-name}.md` |
-| 에이전트 | `.claude/fe-harness/agents/{agent-name}.md` |
-| 공통 | `.claude/fe-harness/common.md` |
-
-파일이 없으면 아래 형식으로 생성:
-
-```markdown
----
-scope: skill:{name}          # 또는 agent:{name} / common
-applies-to: fe-harness@{버전}+
-updated: {YYYY-MM-DD}
----
-
-# Project Override: {대상}
-
-## 보완점 (auto-appended {YYYY-MM-DD HH:mm})
-- [보완 내용 1]
-```
-
-이미 있으면 기존 내용 뒤에 새 `## 보완점 (auto-appended ...)` 섹션을 append. 동일 내용이면 건너뜀.
-
-추가 후 해당 파일 경로를 유저에게 보고한다:
-
-> "프로젝트 오버라이드 업데이트 완료: [경로 목록]. 다음 워크플로우 실행 시 자동 로드. Git 커밋 권장."
+`티어 판정 기록` 줄: `-` = 그 단계를 실행하지 않음. 수정 = 그 단계의 지적으로 프로덕션 코드를 고친 건수. 원인 = 계산 티어를 정한 판정표 요소와 금지 조건의 이름(`references/verification-tier.md` §2의 표기 그대로). 완화 = 이 실행의 판정에 쓰인 것(구조: 구조·범위 요소 허용 / 외부연동·개인정보: 금지 조건 정의의 제외). 품질리뷰 = convention lint·scope 리뷰 (simplify 후보는 고치지 않으므로 세지 않는다). 판정 의견은 적지 않는다 — `scripts/tier_review.py`가 이 줄을 모은다.

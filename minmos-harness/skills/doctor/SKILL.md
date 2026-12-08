@@ -40,7 +40,6 @@ user-invocable: true
 | secret/.env | 파일 존재 확인 | e2e-test |
 | CLAUDE.md | 파일 존재 확인 | convention-check |
 | .conventions.json | 파일 존재 확인 | convention-check |
-| infra/flyway/migrations/ | 디렉토리 존재 확인 | db-gen-committed |
 
 ### 4. 외부 플러그인
 
@@ -48,8 +47,7 @@ user-invocable: true
 |------|----------|----------|
 | **be-harness (필수)** | `/be-harness:start-workflow` 스킬 존재 여부 | start-workflow 전체 — minmos 는 be-harness 위에 오버레이를 얹는 플러그인 |
 | common (권장) | `/common:start-workflow` 스킬 존재 여부 | 풀스택 전환·커밋/PR 워크플로우 |
-| db-tools | `db-tools:db-gen` 스킬 사용 가능 여부 | db-gen-committed |
-| Codex (선택) | 세션 도구 목록에 `mcp__codex__codex` 존재 (be profile `codexMode` ≠ none일 때) | start-workflow (Plan 검증 루프·Phase 8+ 리뷰 — codexMode mix/max) |
+| Codex (선택) | 세션 도구 목록에 `mcp__codex__codex` 존재 (be profile `codexMode` ≠ none일 때) | start-workflow (Plan 리뷰·Phase 8+ 리뷰 — codexMode mix/max) |
 | Codex providers (선택) | be profile `codexMode` ≠ none이고 `codexModels`가 있을 때(없으면 N/A): 슬롯(`review`·`explore`·`judge`·`write`) 레코드 검증(무효 → `INVALID_SLOT`) + `openai`·`ollama`·`lmstudio` 외 provider마다 `${CODEX_HOME:-$HOME/.codex}/config.toml`의 `[model_providers.{id}]` 테이블(`grep -E '^\[model_providers\.("?){id}\1\]'`)·인증(`env_key` 변수 설정 여부 / `experimental_bearer_token` / `[….auth]`)·`wire_api` 점검 — WARN 코드 `NO_TABLE`·`ENV_UNSET`·`BEARER_TOKEN`·`WIRE_API`·`PROJECT_ONLY`·`INVALID_SLOT`. 키·URL 값은 출력하지 않는다 | start-workflow (Phase 8+ 리뷰는 `review` 슬롯) |
 
 OCR은 비필수 실행 의존성이다. `shutil.which('ocr')`로 존재만 확인하고 AVAILABLE/WARN과 비필수 여부를 보고한다. 이 점검에서는 version/preview/rule·설치·업데이트를 실행하지 않는다. AVAILABLE은 delegation 계약·실행 성공이나 리뷰 통과의 증거가 아니다. 없거나 실제 품질 리뷰에서 수집에 실패해도 사유를 남기고 기존 reviewer로 진행한다. 별도 OCR LLM key/provider는 요구하지 않는다.
@@ -115,12 +113,10 @@ OCR은 비필수 실행 의존성이다. `shutil.which('ocr')`로 존재만 확�
 | secret/.env | OK / MISSING | |
 | CLAUDE.md | OK / MISSING | |
 | .conventions.json | OK / DEFAULT | 없으면 기본값 사용 |
-| infra/flyway/migrations/ | OK / MISSING | |
 
 ### 외부 플러그인
 | 항목 | 상태 | 비고 |
 |------|------|------|
-| db-tools | OK / MISSING | |
 | Codex | OK / WARN / N/A(codexMode=none) | 선택 — WARN이면 실행 시 Claude 패널 폴백 (비차단) |
 | Codex providers | OK / WARN({id}:{코드}, …) / N/A | 선택 — 비차단, 실행 시 해당 provider·슬롯만 Claude 패널 폴백 |
 
@@ -163,7 +159,6 @@ OCR은 비필수 실행 의존성이다. `shutil.which('ocr')`로 존재만 확�
 | secret/.env | **필수** | 서버 실행, JWT 생성 |
 | Go 설치/빌드 | **필수** | 빌드 및 테스트 |
 | CLAUDE.md | **필수** | 컨벤션 기준 |
-| db-tools | **필수** | migration 생성 |
 | APIDOG_ACCESS_TOKEN | 선택 | Push 기능 전용 |
 | APIDOG_PROJECT_ID | 선택 | Push 기능 전용 |
 | Codex | 선택 | codexMode mix/max에서 사용, 없으면 Claude 패널 폴백 |

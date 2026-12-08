@@ -66,6 +66,9 @@ class ContractChecksTests(unittest.TestCase):
     def test_phase_and_override_drift_fail(self):
         errors = self.changed('be-harness/skills/start-workflow/references/templates.md', lambda s: s.replace('| 12 | orchestrator', '| 99 | orchestrator'))
         self.assertTrue(any('phase assignment/canonical' in e for e in errors))
+        # A removed phase may leave a gap (the repository itself has one); a repeated number may not.
+        errors = self.changed('be-harness/skills/start-workflow/SKILL.md', lambda s: s.replace('## Phase 12: 최종 보고', '## Phase 10: 최종 보고'))
+        self.assertTrue(any('not increasing and unique' in e for e in errors))
         errors = self.changed('common/OVERRIDES.md', lambda s: s.replace('**오버라이드가 우선**', '**기본값이 우선**'))
         self.assertTrue(any('conflict rule' in e for e in errors))
 

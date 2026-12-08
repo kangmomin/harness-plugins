@@ -150,6 +150,11 @@ class CheckNewCommentsTests(unittest.TestCase):
                             '// Loader 다른 이름\nfunc Load2() {}\n// load 소문자\nfunc load() {}\n')
         self.assertEqual(self.reason_lines(self.run_base()[1]), ['13', '15'])
 
+    def test_go_doc_comment_on_indented_exported_member_is_allowed(self):
+        self.append('p.go', '\ntype S interface {\n\t// Load는 설정을 읽는다.\n\tLoad() error\n\t// 다른 이름\n\tSave() error\n}\n'
+                            'const (\n\t// Max is the limit.\n\tMax = 3\n\t// lower 소문자\n\tlower = 1\n)\n')
+        self.assertEqual(self.reason_lines(self.run_base()[1]), ['12', '18'])
+
     def test_line_added_inside_legacy_block_is_judged_by_block_head(self):
         self.write('p.go', LEGACY_GO.replace('// 주석\n', '// 주석\n// Why: 새 줄\n'))
         code, out = self.run_base()

@@ -1,10 +1,7 @@
-> 일반 위임 프롬프트에는 [작업 계약과 실행 원칙](execution-policy.md)의 인계 항목과 정책 경로를 포함한다. 격리 Read-back에는 적용하지 않는다.
+> **읽기 전용 agent 입력 계약**: code-verifier/scope-reviewer/component-reviewer/a11y-reviewer 호출 시 오케스트레이터가 검증한 `PROJECT_ROOT`, 현재 실행 범위의 Git diff/log/stat, 이미 실행한 검사 결과를 전달한다. 리뷰어는 Read/Glob/Grep으로 확인한 근거와 누락 자료를 반환하며, 명령 실행·질문·상태 파일 기록은 오케스트레이터가 처리한다.
 
-> **읽기 전용 agent 입력 계약**: code-analyzer/code-verifier/edge-case-analyzer/scope-reviewer/component-reviewer/a11y-reviewer/workflow-reflection 호출 시 오케스트레이터가 검증한 `PROJECT_ROOT`, 현재 실행 범위의 Git diff/log/stat, 이미 실행한 검사 결과를 전달한다. 리뷰어는 Read/Glob/Grep으로 확인한 근거와 누락 자료를 반환하며, 명령 실행·질문·상태 파일 기록은 오케스트레이터가 처리한다.
-
-> 이 문서는 `start-workflow` 스킬의 Phase 5.2(구현), 6(빌드/타입 체크), 7(품질 루프), 8(리뷰), 9(PR), 10(성찰)에서 로드된다. 단독 실행 금지.
+> 이 문서는 `start-workflow` 스킬의 Phase 5.2(구현), 6(빌드/타입 체크), 7(품질 루프), 8(리뷰), 9(PR)에서 로드된다. 단독 실행 금지.
 > Phase 5.1(Red)의 프롬프트는 `references/tdd.md`에 있다.
-> `{STATE_FILE}`, `{buildCommand}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다.
 > 각 `model:`/`effort:`는 Claude 경로 기본값이다. `## Flags`의 `CODEX: max`면 `references/codex-mode.md`의 플러그인 매핑대로 해당 Agent 호출을 Codex 슬롯(`explore`/`judge` 읽기 · `write` 쓰기) 호출로 치환하고, Skill tool을 실행하는 러너 프롬프트(7.2·7.4)에는 §8 포인터 1줄을 추가한다. 쓰기 호출은 §5 쓰기 안전 규칙을 따른다.
 
 # 서브 에이전트 프롬프트 모음
@@ -34,7 +31,7 @@ Agent tool:
     상태 파일 `{STATE_FILE}`을 읽고 Plan에 따라 코드를 구현하세요.
     프로젝트 루트: {현재 작업 디렉토리}
     현재 Phase: Phase 5.2
-    남은 Phase: Phase 6, 7, 8, 9, 10, 11
+    남은 Phase: Phase 6, 7, 8, 9, 11
     배정 model/effort: {model}/{effort}
 
     [Assumption 규칙]
@@ -118,7 +115,7 @@ Agent tool:
   prompt: |
     프로젝트 루트 {CWD}에서 `{buildCommand}` / `{typeCheckCommand}` 에러를 수정하세요.
     상태 파일 `{STATE_FILE}`을 읽고 Phase 6 상태를 갱신하세요.
-    남은 Phase: Phase 7, 8, 9, 10, 11
+    남은 Phase: Phase 7, 8, 9, 11
     배정 model/effort: {model}/{effort}
     에러 메시지: {빌드 에러 출력}
     수정 후 빌드가 성공하는지 확인하세요.
@@ -223,7 +220,7 @@ Agent tool:
     현재 구현된 코드를 검증하세요.
     프로젝트 루트: {CWD}
     현재 Phase: Phase 7.5
-    남은 Phase: Phase 7.6, 8, 9, 10, 11
+    남은 Phase: Phase 7.6, 8, 9, 11
     배정 model/effort: {model}/{effort}
 
     {`## Quick Test Evidence`가 있으면}
@@ -298,10 +295,9 @@ Agent tool:
 
 ## Phase 7.7: Spec 정합 Read-back (루프 밖, 1회)
 
-품질 루프(7.1~7.6)가 종료된 뒤 **정확히 1회** 실행한다 (7.2 simplify 스캔을 실행하면 같은 메시지에서 함께 호출한다). 루프 안에서 반복하지 않는다 — 수렴 전 산출물을 읽으면 곧 사라질 차이가 Diff로 잡혀 무의미하다.
+품질 루프(7.1~7.6)가 종료된 뒤 **정확히 1회** 실행한다 (7.2 simplify 스캔을 실행하면 같은 메시지에서 함께 호출한다). 루프 안에서 반복하지 않는다.
 
 **목적**: 구현·테스트 산출물이 *실제로 보장하는 것*을 **Spec을 모르는 에이전트가 복원**하고, 그 복원본을 Spec과 대조해 조용한 이탈을 드러낸다.
-자기가 쓴 Spec을 자기가 읽으면 언제나 일치해 보인다. **격리가 이 단계의 전부다.**
 
 ### 입력 소스 선정
 
@@ -321,9 +317,7 @@ Agent tool:
 1. `{STATE_FILE}` 경로를 전달하지 않고, 읽지 말라고 명시한다 (Spec·Plan·엣지 케이스 표 전문이 들어있다).
 2. Spec / Plan / 엣지 케이스 표를 프롬프트 본문에 넣지 않는다.
 3. 다른 Phase 프롬프트와 달리 **"상태 파일을 읽고 상태를 갱신하세요" 문구를 넣지 않는다.** 상태 갱신은 오케스트레이터가 대신 수행한다.
-4. **`## TDD Test Map`을 전달하지 않는다.** Test Map은 Spec ID ↔ 테스트 매핑이므로, 이를 본 에이전트는 Spec을 역추론하게 되어 격리가 무너진다. Test Map은 오케스트레이터의 대조 입력으로만 쓴다.
-
-> 이 네 줄이 Phase 7.7의 유일한 실효 장치다. 하나라도 빠지면 에이전트가 Spec을 읽고 그대로 옮겨 적어 **Diff가 항상 0건**이 되고, 이 단계는 요식 행위가 된다.
+4. **`## TDD Test Map`을 전달하지 않는다.** Test Map은 오케스트레이터의 대조 입력으로만 쓴다.
 
 `subagent_type: Plan` 에이전트는 호스트가 타입을 거부하면 `general-purpose`로 바꾸고, 사망 재시도도 `general-purpose`로 실행한다 (`codex-mode.md` §6).
 
@@ -373,7 +367,7 @@ Agent tool:
 | **D. 해석 불가** | 에이전트가 분리한 항목 | 그대로 승계 |
 | **E. 컨벤션 이탈** | 복원본이 **기존 코드**와 다름 | Spec 엣지 케이스 표의 `참조 구현` 열(`file:line`)과 대조 |
 
-**E가 이 단계의 고유 가치다.** A~D는 Spec 기준 대조라 Spec 자체가 프로젝트 패턴에서 벗어나 있으면 아무것도 잡지 못한다. 참조 구현 열이 `-`이거나 없는 행은 E 판정 대상이 아니다.
+참조 구현 열이 `-`이거나 없는 행은 E 판정 대상이 아니다.
 
 ### 판정
 
@@ -449,26 +443,8 @@ Agent tool:
     상태 파일 `{STATE_FILE}`을 읽고 PR을 생성하세요.
     프로젝트 루트: {현재 작업 디렉토리}
     현재 Phase: Phase 9
-    남은 Phase: Phase 10, 11
+    남은 Phase: Phase 11
     배정 model/effort: {model}/{effort}
     PR URL을 반드시 보고하세요.
     Assumption Gate에 걸리면 push/PR 없이 BLOCKED:ASSUMPTION_UNRESOLVED와 태그 목록을 보고하세요.
-```
-
-## Phase 10: 성찰 (workflow-reflection)
-
-`$REFLECT = true`일 때만 호출한다 (기본은 `SKIPPED:REFLECT_NOT_REQUESTED` — SKILL.md Phase 10). `## Flags`의 `REFLECT`가 `false`면 이 프롬프트를 실행하지 않는다.
-
-```
-Agent tool:
-  subagent_type: fe-harness:workflow-reflection
-  model: [워크플로우 변경량 기준 선택]
-  effort: [워크플로우 변경량 기준 선택]
-  prompt: |
-    상태 파일 `{STATE_FILE}`을 읽고 워크플로우 성찰을 수행하세요.
-    프로젝트 루트: {현재 작업 디렉토리}
-    현재 Phase: Phase 10
-    남은 Phase: Phase 11
-    배정 model/effort: {model}/{effort}
-    성찰 결과와 스킬 보완점을 보고하세요.
 ```

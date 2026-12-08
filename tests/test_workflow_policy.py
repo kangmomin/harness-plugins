@@ -16,13 +16,13 @@ INSTALLED = dict(be='codex-be:start-workflow', fe='other-fe:start-workflow',
 
 
 class WorkflowPolicyTests(unittest.TestCase):
-    def test_domain_mode_matrix_and_aliases_never_dispatch_unsupported(self):
+    def test_removed_mode_flags_are_rejected_in_every_domain(self):
         for domain in ('be', 'fe', 'fs'):
-            for flag in ('', '--analyze', '-a', '--verify', '-v'):
+            for flag in ('', '--analyze', '-a', '--verify', '-v', '--verify=src'):
                 args = ['--' + domain] + ([flag] if flag else [])
                 result = policy.route(dict(arguments=args, installed=INSTALLED))
-                if flag and domain != 'be':
-                    self.assertTrue(result['status'].startswith('BLOCKED:UNSUPPORTED_MODE'), result)
+                if flag:
+                    self.assertEqual(result['status'], 'BLOCKED:UNSUPPORTED_MODE:' + flag, result)
                     self.assertEqual(result['actions'], [])
                 else:
                     self.assertEqual(result['status'], 'READY', result)
@@ -39,7 +39,7 @@ class WorkflowPolicyTests(unittest.TestCase):
             self.assertEqual(auto['dispatch'], INSTALLED[overlay])
             self.assertEqual(wrapper['dispatch'], INSTALLED[domain])
             self.assertEqual(wrapper['overlay'], overlay)
-        self.assertEqual(policy.route(dict(entry='be', arguments=['-a']))['mode'], 'analyze')
+        self.assertEqual(policy.route(dict(entry='be', arguments=['-a']))['status'], 'BLOCKED:UNSUPPORTED_MODE:-a')
         self.assertEqual(policy.route(dict(entry='fe'))['status'], 'READY')
         self.assertEqual(policy.route(dict(entry='hd', arguments=['-v'], installed=INSTALLED))['actions'], [])
         self.assertEqual(policy.route(dict(arguments=['--mm']))['actions'], [])
@@ -52,10 +52,10 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertTrue(got['resume_validation_required'])
         self.assertEqual(policy.route(dict(data, arguments=data['arguments'] + ['-a']))['actions'], [])
         self.assertEqual(policy.route(dict(data, resume_publish_policy='push'))['actions'], [])
-        saved_analyze = policy.route(dict(resume_mode='analyze', resume_hard=False, installed=INSTALLED))
-        self.assertEqual(saved_analyze['mode'], 'analyze')
-        self.assertIn('--analyze', saved_analyze['arguments'])
-        self.assertEqual(policy.route(dict(entry='fe', resume_mode='analyze', resume_hard=False))['actions'], [])
+        for mode in ('analyze', 'verify'):  # runs of the removed modes do not resume
+            for entry in ('common', 'fe'):
+                saved = policy.route(dict(entry=entry, resume_mode=mode, resume_hard=False, installed=INSTALLED))
+                self.assertEqual(saved['status'], 'BLOCKED:RUN_MISMATCH')
         self.assertEqual(policy.route(dict(entry='fe', arguments=['--resume', '/tmp/missing']))['actions'], [])
         local_be = policy.route(dict(entry='common', resume_mode='be', resume_hard=True,
                                      resume_publish_policy='local', resume_route_target='be', installed=INSTALLED))
@@ -77,8 +77,10 @@ class WorkflowPolicyTests(unittest.TestCase):
             result = policy.route(dict(entry=entry, inherited_publish_policy='local', installed=INSTALLED))
             self.assertEqual(result['publish_policy'], 'local')
             self.assertTrue(result['hard'])
-        for mode in ('analyze', 'verify'):
-            self.assertEqual(policy.route(dict(entry='fs', inherited_mode=mode, installed=INSTALLED))['actions'], [])
+        for mode in ('analyze', 'verify'):  # an older common entry forwards the removed mode
+            for entry in ('be', 'fs'):
+                got = policy.route(dict(entry=entry, inherited_mode=mode, installed=INSTALLED))
+                self.assertEqual(got['status'], 'BLOCKED:UNSUPPORTED_MODE:' + mode)
         for entry in ('be', 'fe', 'fs'):
             result = policy.route(dict(entry=entry, inherited_mode='build', inherited_publish_policy='push', installed=INSTALLED))
             self.assertEqual(result['publish_policy'], 'local' if entry == 'fs' else 'push')
@@ -88,6 +90,7 @@ class WorkflowPolicyTests(unittest.TestCase):
         got = policy.route(dict(entry='fe', arguments=['--codex-models', '--analyze', '--', '--fs']))
         self.assertEqual(got['domain'], 'fe')
         self.assertEqual(got['arguments'], ['--codex-models', '--analyze', '--', '--fs'])
+        self.assertEqual(policy.route(dict(entry='be', arguments=['--', '-v', '--analyze']))['status'], 'READY')
 
     def test_tier_value_is_validated_before_routing_or_ignoring(self):
         for tier in ('quick', 'light', 'standard'):
@@ -95,7 +98,8 @@ class WorkflowPolicyTests(unittest.TestCase):
             self.assertEqual(got['status'], 'READY')
             self.assertEqual(got['arguments'], ['--tier', tier])
         self.assertEqual(policy.route(dict(entry='fe', arguments=['--tier', 'quick', '--tier', 'quick']))['status'], 'READY')
-        self.assertEqual(policy.route(dict(entry='be', arguments=['--analyze', '--tier', 'quick']))['mode'], 'analyze')
+        self.assertEqual(policy.route(dict(entry='be', arguments=['--analyze', '--tier', 'quick']))['status'],
+                         'BLOCKED:UNSUPPORTED_MODE:--analyze')
         for args in (['--tier', '--verify'], ['--fs', '--tier', '--verify'], ['--tier', 'fast'],
                      ['--tier', 'quick', '--tier', 'light'], ['--tier']):
             with self.assertRaises(ValueError, msg=args):
@@ -120,10 +124,10 @@ class WorkflowPolicyTests(unittest.TestCase):
                              ('hooks', 'BLOCKED:CODEX_REVIEW'), ('fresh', False)]:
             got = policy.fullstack(dict(green, **{key: failure}, tdd=False))
             self.assertFalse(got['prerequisites_met'])
-            self.assertEqual(got['actions'], ['skip_reflect', 'final_decision', 'report'])
-            self.assertEqual(got['next_phases'][-1], 11)
-        trace = policy.fullstack(dict(green, publish_policy='local', reflect=True))
-        self.assertEqual(trace['actions'], ['commit', 'reflect', 'final_decision', 'report'])
+            self.assertEqual(got['actions'], ['final_decision', 'report'])
+            self.assertEqual(got['next_phases'], [9, 11])
+        trace = policy.fullstack(dict(green, publish_policy='local'))
+        self.assertEqual(trace['actions'], ['commit', 'final_decision', 'report'])
         self.assertEqual(policy.fullstack(green)['actions'][:4], ['commit', 'assumption_gate', 'push', 'pr'])
 
     def test_contract_three_way_comparison_detects_same_direction_drift(self):
@@ -135,15 +139,14 @@ class WorkflowPolicyTests(unittest.TestCase):
                                             'fe:contract': ['response.total type'], 'be:fe': []})
         self.assertEqual(policy.compare(dict(contract=contract, be=contract, fe=contract))['status'], 'PASS')
 
-    def test_overlay_forward_plan_covers_skipped_request_and_no_api_docs_file(self):
+    def test_overlay_forward_plan_covers_no_api_docs_file(self):
         manifest = json.loads((ASSETS / 'fullstack_overlays.json').read_text())
         data = dict(selected=['minmos-harness', 'hyeondongs-harness'],
-                    facts=dict(request_needed=False, codex_enabled=False, e2e=True, api_change=True),
+                    facts=dict(codex_enabled=False, e2e=True, api_change=True),
                     capabilities=['review', 'http-or-grpc', 'apidog-read', 'apidog-import-authorized'])
         plan = policy.overlays(data, manifest)
         ready = [h['id'] for h in plan['hooks'] if h['status'] == 'READY']
         self.assertEqual(plan['status'], 'READY')
-        self.assertNotIn('mm.request', ready)
         self.assertIn('mm.e2e-flow', ready)
         self.assertIn('mm.doc-sync', ready)  # no apiDocsPath condition
         self.assertLess(ready.index('mm.e2e'), ready.index('mm.quality-review'))
