@@ -17,11 +17,11 @@ user-invocable: true
 전체 프론트엔드 개발 라이프사이클을 **오케스트레이션 패턴**으로 실행한다.
 각 자율 실행 Phase를 전용 서브 에이전트에 위임하여, 단일 컨텍스트 소진 없이 전 단계를 완주한다.
 
-**플레이스홀더 정의** (본문·references 공통, 값 변경은 여기 한 곳만 수정):
+**플레이스홀더 정의** (본문·references 공통):
 
 - `{RUN_DIR}`·`{RUN_ID}` = `references/run-lifecycle.md`의 생성·재개 검증 결과
 - `{STATE_FILE}` = `{RUN_DIR}/workflow-state.md` · `{IMPL_NOTES}` = `{RUN_DIR}/implementation-notes.md`
-- `{REPORT_DIR}` = run-lifecycle create/resume 출력의 `REPORT_DIR` (위치는 helper가 profile `reportDir`로 정함)
+- `{REPORT_DIR}` = run-lifecycle create/resume 출력의 `REPORT_DIR`
 - `{WORK_REPORT}` = `{RUN_DIR}/workflow-report.md`
 - `{QL_MAX}` = Phase 7 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
 - `{CWD}` = 현재 작업 디렉토리 (프로젝트 루트)
@@ -29,7 +29,7 @@ user-invocable: true
 
 ## 진입 검사
 
-먼저 `references/entry-contract.md`를 Read하고 동봉 `assets/workflow_policy.py route`를 `entry: "fe"`로 실행한다. init/Plan/profile 저장/RUN 생성보다 앞서며 미지원·상충 조합은 종료한다. 직접 호출·오버레이 위임·재개도 동일하다. 유효 `PUBLISH_POLICY`를 상태에 보존한다.
+먼저 `references/entry-contract.md`를 Read하고 동봉 `assets/workflow_policy.py route`를 `entry: "fe"`로 실행한다. 유효 `PUBLISH_POLICY`를 상태에 보존한다.
 
 ## Flags
 
@@ -54,17 +54,16 @@ user-invocable: true
 ## 상태 추적
 
 신규 실행의 Phase 4에서만 `{STATE_FILE}`을 만들고 (검증된 재개는 덮어쓰기 금지), Phase 진입/완료 때마다 갱신한다 (템플릿: `references/templates.md`).
-상태 파일은 `Run` / `Flags` / `Current Phase` / `Phase Assignments` / `Remaining Phases` / `Verification Tier` / `Codex Runtime` / `Related E2E Specs` / `Global Impact Paths` / `Phase Results` 섹션을 항상 포함한다.
 
 - 에이전트 생성 전: 해당 Phase를 `IN_PROGRESS`로 갱신
 - 완료 후: `DONE` / `SKIPPED:{사유}` / `BLOCKED:{사유}` 와 결과 기록
 - 모든 에이전트 프롬프트에 상태 파일 경로, 현재 Phase, 남은 Phase, 배정 model/effort 포함
-- Agent 호출의 `description`은 `Phase {번호}`로 시작한다 (예: `Phase 7.5 scope review`) — 진행 표시와 `scripts/phase_cost.py`가 이 값을 읽는다
-- `## Flags`(MODE·HARD_MODE·TDD·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)는 컨텍스트 요약·세션 재개로 CLI 인자를 잃은 뒤 이어갈 때 **유일한 기준** — CLI 인자와 충돌하면 기록값 우선 + 고지. `run-lifecycle.md`의 재개 검증 성공이 선행 조건이며, `RUN_ID`는 Pre-flight에서 한 번만 생성한다.
+- Agent 호출의 `description`은 `Phase {번호}`로 시작한다 (예: `Phase 7.5 scope review`)
+- `## Flags`는 컨텍스트 요약·세션 재개로 CLI 인자를 잃은 뒤 이어갈 때 **유일한 기준** — CLI 인자와 충돌하면 기록값 우선 + 고지. `run-lifecycle.md`의 재개 검증 성공이 선행 조건이며, `RUN_ID`는 Pre-flight에서 한 번만 생성한다.
 
 ### Model / Effort 선택 규칙
 
-이 스킬은 모든 Agent 호출에 아래 등급표의 `model`과 `effort`를 요구한다(리뷰·탐색 에이전트 포함). 등급은 Plan 단계에서 동결한 종합 난이도와 표 아래의 조정 규칙으로 정하고, 그 행의 두 값을 Agent 도구의 `model`·`effort` 인자에 넣는다. 프롬프트 템플릿의 `[… 기준 선택]`·`[동일 기준]`·`난이도 기준`은 등급을 고르는 기준이고, 값은 표에서 가져온다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). `effort` 인자는 호스트 Agent 도구에 그 인자가 없을 때만 생략한다 — 프롬프트의 `배정 model/effort` 줄은 인자를 대신하지 않는다. 생략하면 서브에이전트는 에이전트 frontmatter의 `effort:`, 없으면 세션 effort를 상속한다. `CLAUDE_CODE_EFFORT_LEVEL` 환경변수는 `/model`·`/effort` 선택보다 우선해 값을 고정한다.
+이 스킬은 모든 Agent 호출에 아래 등급표의 `model`과 `effort`를 요구한다(리뷰·탐색 에이전트 포함). 등급은 Plan 단계에서 동결한 종합 난이도와 표 아래의 조정 규칙으로 정하고, 그 행의 두 값을 Agent 도구의 `model`·`effort` 인자에 넣는다. 프롬프트 템플릿의 `[… 기준 선택]`·`[동일 기준]`·`난이도 기준`은 등급을 고르는 기준이고, 값은 표에서 가져온다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). `effort` 인자는 호스트 Agent 도구에 그 인자가 없을 때만 생략한다 — 프롬프트의 `배정 model/effort` 줄은 인자를 대신하지 않는다.
 환경별 모델명이 다르면 같은 등급의 사용 가능한 최신 모델로 치환한다.
 
 | 등급 | 기준 | model | effort |
@@ -101,15 +100,7 @@ user-invocable: true
 
 ### Implementation Notes (라이브 판단 기록)
 
-자율 실행 중 발생하는 **설계 결정·편차·트레이드오프·미결 질문**을 코드와 분리해 `{IMPL_NOTES}`에 실시간으로 누적한다.
-유저는 자율 실행 중에도 파일을 직접 열어 비동기로 피드백할 수 있고, Phase 11에서 Workflow Report 부록 C로 원문이 보존된다.
-
-핵심 규칙 (파일 초기화 템플릿·4-섹션 구조: `references/templates.md`):
-
-- 파일을 수정하는 자율 실행 에이전트는 4종 사건 발생 시 **코드 수정 전에** 해당 섹션에 한 줄 append.
-- 읽기 전용 스캔 에이전트는 직접 쓰지 않는다 — 이슈 보고서에 포함하면 통합 수정 단계가 대신 기록.
-- `[Assumption]` 보고와 동일한 항목은 `## 편차` 섹션에 동시 기록 (보고서와 라이브 노트 동기화).
-- **append-only** — 기존 줄 수정·삭제 금지. 마크다운만 작성 (HTML/JSON 금지 — 아카이브 부록에 원문 그대로 삽입된다).
+자율 실행 중의 설계 결정·편차·트레이드오프·미결 질문은 `{IMPL_NOTES}`에 누적한다. 파일 템플릿은 `references/templates.md`, 프롬프트에 넣는 기록 규칙은 `references/agent-prompts.md`의 "Implementation Notes 공통 추가 블록"이다.
 
 ---
 
@@ -119,7 +110,7 @@ user-invocable: true
 - 재개(run-lifecycle 검증 성공)면 `## Flags`의 `CODEX`가 기준 — `--codex`는 무시 + 고지.
 - 신규면 `--codex` > profile `codexMode` > (대화형) 3지선다 질문 / (비대화형) `mix` ephemeral. 난이도는 묻지 않는다 — 선언이 없으면 Plan 초안 뒤에 자동 판정한다. 명시 입력만 writable `.claude/fe-harness.local.md`에 기록한다 (레거시 `.hyeondong-config.json`만 있으면 ephemeral + `/fe-harness:init` 안내). 값은 exact `none|mix|max`로 검증한다. 확정 직후 `--codex-models`도 동형으로 resolve한다 (§2.1 — 재개면 `CODEX_MODELS` 기준·플래그 무시, `none`이면 `N/A`, 명시 입력만 profile `codexModels`에 기록, 슬롯 단위 병합 `플래그 > profile > 기본값`; 결과는 `$CODEX_MODELS`).
 - `none`이 아니면 도구 목록에 `mcp__codex__codex` 존재를 확인한다 — 없으면 `$CODEX_RUNTIME = fallback(global:mcp_missing)` + 고지(profile 불변). `max`이고 세션 모델이 opus/fable 계열이 아니면 1줄 고지한다.
-- 이어서 `references/review-config.md`를 Read해 **공통 설정**(`.claude/harness.config.json`)을 resolve한다 (§1 — `REVIEW`·`STEPS`·`GEMINI_MODEL` → `## Flags`, `STEPS` off 단계 = `SKIPPED:CONFIG`, 재개면 `## Flags` 기준).
+- 이어서 `references/review-config.md`를 Read해 **공통 설정**(`.claude/harness.config.json`)을 resolve한다 (§1).
 
 ## Phase 1: 작업 범위 수집 (Plan 모드 진입)
 
@@ -133,7 +124,7 @@ Spec 형식:
 - 확정 뒤에는 ID를 다시 매기지 않는다.
 - 받은 Spec에 표가 없으면 관측 가능한 조항에만 ID를 붙인다. 없는 요구사항을 만들지 않는다.
 
-> 작업 계약(대상·기준·범위·완료·승인·미결)을 Spec에 포함해 공유한다. 이미 확정된 요구는 다시 확인받지 않으며 결과를 바꾸는 미결 결정만 묻는다. 권한·소유권 조건의 AC/EC를 빠뜨리지 않는다.
+> 작업 계약과 질문 범위는 `references/execution-policy.md`의 "작업 계약"을 따른다. 권한·소유권 조건의 AC/EC를 빠뜨리지 않는다.
 > quick 의무 EC는 `references/verification-tier.md` §2를 따른다.
 
 ### 풀스택 판정
@@ -193,7 +184,7 @@ Plan을 1회 리뷰한다. 리뷰어·입력·출력·처리·기록·실패·�
 **상태 파일 생성**:
 
 > Phase 4 진입 시 MUST: 같은 폴더의 `references/templates.md`를 Read하고
-> ① "상태 파일 템플릿"대로 `{STATE_FILE}`을 생성한다. Spec 전문, 정상 흐름·엣지 케이스 목록, 확정 Plan 전문, profile 주요 설정, **Phase 3.2의 `Plan Verification Log`**를 복사해 넣고, `## Flags`(MODE·HARD_MODE·TDD·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)·`## Verification Tier`·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)·`## Related E2E Specs`(Plan 3.1의 목록)·`## Global Impact Paths`(Plan 3.1의 전역 영향 경로)를 기록한다 (`CODEX_MODELS` = `$CODEX_MODELS` 확정값 — `tiered`는 Phase 3.1에서 동결한 난이도로 확정).
+> ① "상태 파일 템플릿"대로 `{STATE_FILE}`을 생성한다. Spec 전문, 정상 흐름·엣지 케이스 목록, 확정 Plan 전문, profile 주요 설정, **Phase 3.2의 `Plan Verification Log`**를 복사해 넣고, `## Flags`·`## Verification Tier`·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)·`## Related E2E Specs`(Plan 3.1의 목록)·`## Global Impact Paths`(Plan 3.1의 전역 영향 경로)를 기록한다 (`CODEX_MODELS` = `$CODEX_MODELS` 확정값 — `tiered`는 Phase 3.1에서 동결한 난이도로 확정).
 > ② "Implementation Notes 라이브 파일 초기화" 템플릿대로 `{IMPL_NOTES}`를 생성한다 (신규 실행만 생성, 재개 시 보존).
 
 **회귀 Baseline 수집 (TDD 활성 시)**:
@@ -214,32 +205,24 @@ TDD SKIP 판정 시 사유를 `## Test Baseline`에 기록하고, Phase 5는 5.1
 
 ### Phase 5: TDD 구현 (Red → Green)
 
-> Phase 5 진입 시 MUST: 같은 폴더의 `references/tdd.md`를 Read한다. Phase 5.1의 프롬프트·판정은 이 문서를 따른다.
+> Phase 5 진입 시 MUST: `references/tdd.md`가 미로드면 Read한다. Phase 5.1의 프롬프트·판정은 이 문서를 따른다.
 
 `$TDD = false`이거나 Phase 4에서 `SKIPPED:*` 판정이면 **Phase 5.1을 건너뛰고 5.2만 실행한다**. quick도 5.1을 `SKIPPED:TIER_QUICK`으로 건너뛴다.
 
 #### Phase 5.1: 테스트 우선 (Red)
 
 Spec의 추적 ID(`AC-nn`·`EC-nn`)를 근거로 **실패하는 테스트를 먼저 작성**한다. 근거 표 밖의 테스트는 작성하지 않는다.
-`general-purpose` 에이전트가 `/fe-harness:unit-test --red` 를 실행하고, 오케스트레이터가 Test Map 기록과 Red 커밋을 수행한다 (`codexMode: max`: 러너 프롬프트에 codex-mode.md §8 포인터 1줄, 테스트·스텁 작성 리프는 Codex `write` 슬롯 — `references/tdd.md`).
-
-| 종료 조건 | 결과 |
-|----------|------|
-| 모든 ID가 `red_assertion` / `already_satisfied` / `deferred_e2e` | `DONE` → Phase 5.2 |
-| 일부 ID가 `cannot_compile` | `DONE` — 해당 ID 제외하고 Phase 5.2 |
-| 전체 ID가 `cannot_compile` | `BLOCKED:NO_VALID_RED` — TDD SKIP 후 Phase 5.2 진행 |
-| baseline에 없던 기존 테스트가 실패 | `BLOCKED:REGRESSION_AT_RED` — 기록 후 Phase 5.2 진행 |
+`general-purpose` 에이전트가 `/fe-harness:unit-test --red` 를 실행하고, 오케스트레이터가 Test Map 기록과 Red 커밋을 수행한다.
 
 Plan에 이름 계약·Red 영역 표(2~4개)가 있고 병렬 조건을 충족하면 영역 리프를 병렬로 돌리고, 실행·분류 확정·Test Map(정확 ID)·Red 커밋은 오케스트레이터가 배리어에서 한다 (`references/tdd.md` "Red 영역 병렬").
-`BLOCKED:*`여도 자율 실행은 멈추지 않는다. 선택지 제시는 Phase 11로 이연한다.
+종료 판정은 `references/tdd.md`의 "Phase 5.1 종료 판정"을 따른다. `BLOCKED:*`여도 자율 실행은 멈추지 않는다 (선택지는 Phase 11로 이연).
 
 #### Phase 5.2: 구현 (Green)
 
-`fe-harness:workflow-implementer` 에이전트로 구현 + 커밋 (컴포넌트 1개 = 커밋 1개 원칙). `codexMode: max`: Codex `write` 슬롯(`workspace-write`), 쓰기 안전 = codex-mode.md §5.
+`fe-harness:workflow-implementer` 에이전트로 구현 + 커밋 (컴포넌트 1개 = 커밋 1개 원칙).
 Plan 커밋 단위 표가 있으면 **위임 묶음**대로 위임한다 — 작은 커밋 2~3개를 에이전트 1개에(커밋은 단위별), 계약·스냅샷 교체·BFF·프록시·전역 레이아웃·셸·가장 큰 화면은 단독. 커밋마다·위임 끝 검증(`--expect` 누적 기대)과 `Workflow-Unit` trailer 재개: `references/tdd.md` "위임 묶음·커밋별 검증".
 위임의 커밋이 `## Global Impact Paths`에 해당하면(quick 제외) 그 위임 뒤 중간 E2E를 실행한다 — 진단 이력이며 최종 판정은 7.4, 5.2 종료 전 모두 회수 (`references/agent-prompts.md` "중간 E2E").
-TDD 활성 시 **테스트 파일 수정 금지** 규칙과 `[TestConflict]` 보고 규칙을 프롬프트에 추가한다 (`references/tdd.md`).
-quick + TDD 활성이면 대신 quick 테스트 동반 모드 블록을 추가하고, 반환된 Spec ID ↔ 테스트 ID 목록을 `## Quick Test Evidence`에 기록한다 (`references/verification-tier.md` §4.1).
+TDD 활성 시 **테스트 파일 수정 금지** 규칙과 `[TestConflict]` 보고 규칙을 프롬프트에 추가한다. quick이면 대신 quick 테스트 동반 모드 블록을 추가한다 (`references/tdd.md` "Phase 5.2").
 완료 직후 T < standard면 **승격 ② 재판정**(`references/verification-tier.md` §5) → 상향 시 기록하고 Phase 6으로.
 
 ### Phase 6: 빌드/타입 체크 (MANDATORY — 구현 직후 강제 실행)
@@ -272,10 +255,8 @@ for iteration in 1..{QL_MAX}:
 [루프 종료 후 1회] 7.2 simplify 스캔(보고 전용) + 7.7 Spec 정합 Read-back — 판정만, 코드 수정 없음
 ```
 
-**light**: 7.2 = `SKIPPED:TIER_LIGHT`, 7.4 = `test-loop --smoke`, 7.7 = `SKIPPED:TIER_LIGHT`. 승격 ③·⑥·⑦(회귀 · E2E 실패 잔존 · 재판정)은 `references/verification-tier.md` §5 — 티어 전환은 아래 종료 조건 평가보다 먼저 적용하고, ⑥·⑦은 새 티어 iteration을 최소 1회 추가한다. 각 iteration 종료 시(T < standard) ⑦을 재판정한다.
+**light·quick**: 생략·축소 단계와 승격 ③·⑥·⑦은 `references/verification-tier.md` §4·§5를 따른다 (단계별 표기는 agent-prompts.md의 Phase 7 절). 각 iteration 종료 시(T < standard) ⑦을 재판정한다.
 **`STEPS` off** (티어 생략이 우선): `simplify=off` → 7.2 = `SKIPPED:CONFIG` · `e2e=off` → 7.4 = `test-loop --unit-only` (E2E 부분 `SKIPPED:CONFIG`, `--max-iter`는 티어 값 그대로 넘긴다).
-**quick**: 7.2·7.3·7.6·7.7 = `SKIPPED:TIER_QUICK`, 7.4 = `test-loop --unit-only`. `## Quick Test Evidence`가 있으면(승격 후에도 유지) 7.4에 Evidence 종료 증거 게이트, 7.5에 Evidence 대응 확인을 더한다 (`references/verification-tier.md` §4.1).
-`codexMode: max`: 7.5 scope-reviewer는 Codex `judge` 슬롯, 7.7 복원은 `explore` 슬롯, 7.1·7.6 수정과 7.4 러너 내부의 수정 리프는 `write` 슬롯으로 위임한다 (7.2·7.4 러너는 항상 Claude — 러너 프롬프트에 §8 포인터 1줄 — `references/codex-mode.md`).
 
 7.4의 테스트 실패는 `assets/test_failures.py --baseline {STATE_FILE}`로 `## Test Baseline`과 대조해 `regression` / `pre_existing` / `new_red` / `flaky`로 분류한다 (절차·폴백: `references/tdd.md`의 "Phase 7: 회귀 대조"). `unparsed`·러너 완주 N 잔존 시 PASS 불가. Test Map이 있으면 단위 판정 실행은 전체 단위 + `--expect expect-final.txt`이고 미관측·중복·skip·baseline 실패 미확인도 판정 불가다. test-loop 보고의 **관측 누적**(이번 호출에서 확정된 regression·판정 불가)은 승격 ③에만, **최종 분류**(최종 트리의 마지막 실행)는 아래 테스트 판정·결과 기록에 쓴다.
 
@@ -288,10 +269,9 @@ for iteration in 1..{QL_MAX}:
 | 그 외 | 커밋 후 다음 iteration |
 | `{QL_MAX}`회 도달 & 미PASS | `BLOCKED:TEST_NOT_GREEN` 기록 → 강제 탈출 → Phase 7.7 |
 
-수정이 0건이어도 테스트가 깨져 있으면 탈출하지 않는다 — 얼어붙은 테스트가 실패하는데 소스 수정이 없으면 루프가 "성공"으로 오종료되기 때문이다.
 `BLOCKED:TEST_NOT_GREEN`이어도 **자율 실행은 중단하지 않고** 이후 Phase를 계속 진행하며, 선택지는 Phase 11에서 제시한다.
 
-**Phase 7.7은 루프 밖에서 1회만 실행한다** (최종 트리 변경 후 재검증은 `references/finalization.md`의 예외 적용) (light: `SKIPPED:TIER_LIGHT` · quick: `SKIPPED:TIER_QUICK`). Spec을 모르는 격리된 에이전트가 테스트·구현 산출물에서 보장 동작을 복원하고, 오케스트레이터가 그것을 Spec·기존 코드와 대조해 이탈을 판정한다. 코드는 수정하지 않으며 결과는 Phase 11에서 유저에게 보고한다. 판정이 `FAIL`이어도 자율 실행은 멈추지 않는다.
+**Phase 7.7은 루프 밖에서 1회만 실행한다** (최종 트리 변경 후 재검증은 `references/finalization.md`의 예외 적용).
 프롬프트·Diff 분류·판정 기준: `references/agent-prompts.md`의 "Phase 7.7" 섹션.
 
 ### Phase 8: 컴포넌트/접근성 리뷰 (조건부)
@@ -316,10 +296,6 @@ Phase 8에서 코드가 수정됐으면 agent-prompts.md의 수정 후 재검증
 
 > Phase 11 진입 시 MUST: 같은 폴더의 `references/templates.md`를 Read하고 "Phase 11 실행 절차", "Workflow Report 템플릿", "md 아카이브"를 따른다.
 
-절차 요약 (각 항목의 상세 규칙: templates.md의 "Phase 11 실행 절차" — 순서 변경 금지):
-① `{WORK_REPORT}`에 슬림 Workflow Report 초안 Write(채팅에는 경로·§1·유저 결정 항목만. 미결 질문은 `{IMPL_NOTES}`의 `## 미결 질문`만 읽어 상단 표면화) → ② TDD 미해결 항목 유저 결정 (첫 결정 지점) → ③ Read-back Diff 유저 결정 → ④ `references/finalization.md`대로 승인 수정의 재검증·commit/push·보고서 갱신 완료 후 상태 파일 마감, `assets/workflow_archive.py`로 `{REPORT_DIR}`에 md 아카이브(부록 A 실행 요약 / B 상태 파일 전문 / C Implementation Notes) 생성.
-수정이 필요한 결정은 유저 승인 후에만 수행한다 (Spec 외 변경 금지 원칙). ②·③의 결정은 받는 즉시 `## Final Decisions`에 기록한다 (재개 시 재질문 금지).
-
 ## 상태 코드
 
 | 코드 | 의미 |
@@ -330,7 +306,7 @@ Phase 8에서 코드가 수정됐으면 agent-prompts.md의 수정 후 재검증
 | `PASS` / `WARN` / `FAIL` | 테스트 판정, Read-back 판정 |
 
 TDD 진단 분류(`red_assertion`·`already_satisfied`·`cannot_compile`·`deferred_e2e`·`regression`·`pre_existing`·`new_red`·`flaky`·`unparsed`·`rerun_incomplete`)는 **상태 코드가 아니라 데이터**다.
-`## TDD Test Map`과 회귀 대조 표의 셀 안에서만 쓰고, 티어 승격 `tier_escalated({트리거})`·스크립트 폴백 `script_fallback({스크립트}:{사유})`·Codex 폴백 `codex_fallback({단계}:{사유})`은 `Phase Results`·보고서 "축소 실행 내역" 표의 `진단` 셀 안에서만 쓴다. Phase Assignments의 Status 열에는 등장시키지 않는다 (`docs/skill-authoring.md` §5).
+`## TDD Test Map`과 회귀 대조 표의 셀 안에서만 쓰고, 티어 승격 `tier_escalated({트리거})`·스크립트 폴백 `script_fallback({스크립트}:{사유})`·Codex 폴백 `codex_fallback({단계}:{사유})`은 `Phase Results`·보고서 "축소 실행 내역" 표의 `진단` 셀 안에서만 쓴다. Phase Assignments의 Status 열에는 등장시키지 않는다.
 
 ## References
 
