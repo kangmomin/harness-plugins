@@ -51,11 +51,10 @@ START_SHA=$(git rev-parse HEAD 2>/dev/null || echo 없음)
 - C0 (4.1): {quick|light|standard} — 판정 #{n}, A [a]/10, B [b]/10
 - 승인 기준 R0 (4.4): 판정 #{n} / A·B 요소값 / 소스 {N}개 ({목록}) / 금지 조건 {해당 없음|{항목}} / 계약 {변경 없음|{요약}} / TDD {적용|SKIP:{사유}} / deferred_e2e {없음|{ID}} / 전략 {sequential|parallel-slices} / 선언 유지 사유 {없음|{원인}}
 - 유효 티어: {quick|light|standard}
-- Plan 깊이: {quick|light|standard} — P#{n}{, 선언 상한}{, 제외: {요소}←{금지 항목}} / 4.2 {3에이전트|1에이전트|SKIPPED:PLAN_PANEL|SKIPPED:PLAN_QUICK} / PLAN_MAX {3|2|0} {/ 변경: {4.1 값} → {최종} ({4.4 재판정|선언 변경|①})}
 - 수용 예외: {없음 | {금지 항목} · {정규화 경로} · {행위·대상} · Plan v{N}, …}
 - 근거: {요소별 밴드 요약 + risk_facts.py 출력 요약}
 - 시작 커밋: {START_SHA}
-- 축소 항목 (T 기준 — 4.2·4.3·PLAN_MAX는 `Plan 깊이` 줄): {light: QL_MAX 2 / 8.2 SKIP / 8.6 smoke / 8.8 SKIP | quick: 6.1·8.2·8.3·8.6·8.8 SKIP / QL_MAX 2 | 없음}
+- 축소 항목: {light: QL_MAX 2 / 8.2 SKIP / 8.6 smoke / 8.8 SKIP | quick: 4.2·6.1·8.2·8.3·8.6·8.8 SKIP / QL_MAX 2 | 없음}
 
 | 시점 | 트리거 | 근거 | 조치 | 의무 | 완료 |
 |------|--------|------|------|------|------|
@@ -141,7 +140,7 @@ Phase 5 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 [확정된 Plan 전문 그대로 복사]
 
 ## Plan Verification Log
-[Phase 4.3 검증 루프의 Iteration Diff Log — Phase 5 ①에서 복사]
+[Phase 4.2 Plan 리뷰 결과(Verdict / 반영 / 기각+사유) — Phase 5 ①에서 복사. 건너뛰었으면 `SKIPPED:TIER_QUICK` 한 줄]
 
 ## API Contract
 [Phase 4.4 계약 승인·4.5 FE 이슈 결과 — Phase 5 ①에서 복사 (`references/api-contract.md` §5). API 작업이 아니면 `SKIPPED:NO_API_CHANGE` 한 줄]
@@ -185,7 +184,7 @@ Phase 5 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 [Plan에서 정의한 Slice 정보 그대로 복사]
 ```
 
-light·quick 티어: 생략 단계(`SKIPPED:TIER_LIGHT`·`SKIPPED:TIER_QUICK`)를 `Phase Results`·Phase Assignments에 미리 기록하지 않는다 — 승격으로 실행될 수 있으므로 해당 단계 도달 시점에 기록한다. 4.2·4.3의 `SKIPPED:PLAN_QUICK`과 4.2의 `SKIPPED:PLAN_PANEL`은 4.4 확정 뒤 이 상태 파일을 만들 때 기록한다.
+light·quick 티어: 생략 단계(`SKIPPED:TIER_LIGHT`·`SKIPPED:TIER_QUICK`)를 `Phase Results`·Phase Assignments에 미리 기록하지 않는다 — 승격으로 실행될 수 있으므로 해당 단계 도달 시점에 기록한다. 4.2의 `SKIPPED:TIER_QUICK`은 4.4 확정 뒤 이 상태 파일을 만들 때 기록한다.
 
 ## Phase 5: Implementation Notes 라이브 파일 초기화
 
@@ -259,8 +258,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
 ### 1. 작업 요약
 - **작업 유형**: [생성/수정/검토/디버깅]
 - **난이도**: [N]/10 (산정) → [M]/10 (체감)
-- **검증 티어**: [{T} (선언 {D|없음}, 계산 {C0}) | {이전} → {최종} ({트리거}, 미재실행: {목록})] · Plan 깊이 {P | 구 상태면 `-`}
-- **티어 판정 기록**: 규칙 2; 원인 {요소·금지 조건 이름, 쉼표 구분 | 없음}; 완화 {없음 | 구조, 외부연동, 개인정보, Plan깊이 중 적용된 것}; Plan 리뷰 {N}회 1회차 {APPROVE|CONCERN|REJECT|-}; 승격 {없음 | ①…⑦}; 구현 뒤 수정 품질리뷰 {n|-} E2E {n|-} Read-back {n|-}
+- **검증 티어**: [{T} (선언 {D|없음}, 계산 {C0}) | {이전} → {최종} ({트리거}, 미재실행: {목록})]
+- **티어 판정 기록**: 규칙 3; 원인 {요소·금지 조건 이름, 쉼표 구분 | 없음}; 완화 {없음 | 구조, 외부연동, 개인정보 중 적용된 것}; Plan 리뷰 {0|1}회 1회차 {APPROVE|CONCERN|REJECT|-}; 승격 {없음 | ②③④⑥⑦ 중 발생한 것}; 구현 뒤 수정 품질리뷰 {n|-} E2E {n|-} Read-back {n|-}
 - **Codex 모드**: [none | mix | max] · 모델: [기본 | {CODEX_MODELS}]{ · runtime: fallback({항목}, …)}
 - **리뷰·단계**: 리뷰: {REVIEW} · 단계: {STEPS}{ · gemini: fallback({사유})}
 - **PR**: [PR URL]
@@ -325,7 +324,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
 |-------|--------|------|---------------|------------|
 | 8.4 | DONE | `degraded_fallback` | 세션 한계 사망 ×2 — 오케스트레이터 직접 scope 검토 (독립성 상실) | Y — `scope-reviewer` 재실행 |
 | 9 | SKIPPED:BUDGET_PRESERVED | - | 검증 예산 보존 | Y — 문서 동기화 별도 실행 |
-| 8 | DONE | `tier_escalated(②)` | 재판정 C′ standard (A 파일 수 9 = 높음) — light → standard, 4.2는 light로 실행 | N |
+| 8 | DONE | `tier_escalated(②)` | 재판정 C′ standard (A 파일 수 9 = 높음) — light → standard | N |
 ```
 
-`티어 판정 기록` 줄: `-` = 그 단계를 실행하지 않음. 수정 = 그 단계의 지적으로 프로덕션 코드를 고친 건수. 원인 = 계산 티어를 정한 판정표 요소와 금지 조건의 이름(`references/verification-tier.md` §2의 표기 그대로). 완화 = 이 실행의 판정에 쓰인 것(구조: 구조·범위 요소 허용 / 외부연동·개인정보: 금지 조건 정의의 제외 / Plan깊이: 금지 조건인데 P light). 품질리뷰 = convention lint·scope 리뷰 (simplify 후보는 고치지 않으므로 세지 않는다). 판정 의견은 적지 않는다 — `scripts/tier_review.py`가 이 줄을 모은다.
+`티어 판정 기록` 줄: `-` = 그 단계를 실행하지 않음. 수정 = 그 단계의 지적으로 프로덕션 코드를 고친 건수. 원인 = 계산 티어를 정한 판정표 요소와 금지 조건의 이름(`references/verification-tier.md` §2의 표기 그대로). 완화 = 이 실행의 판정에 쓰인 것(구조: 구조·범위 요소 허용 / 외부연동·개인정보: 금지 조건 정의의 제외). 품질리뷰 = convention lint·scope 리뷰 (simplify 후보는 고치지 않으므로 세지 않는다). 판정 의견은 적지 않는다 — `scripts/tier_review.py`가 이 줄을 모은다.

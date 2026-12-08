@@ -66,7 +66,7 @@ hyeondongs-harness 자체 에이전트는 없다. 사용되는 에이전트는 �
 Phase 1 : 기능 정의 + Feature Matrix (Plan 모드 진입)
 Phase 2 : 통신 계약 정의
 Phase 3 : 계약 리뷰 (읽기 전용 advisor 교차 리뷰)
-Phase 4 : BE/FE/공용 Plan 분리 + Codex 검증 루프
+Phase 4 : BE/FE/공용 Plan 분리 + Plan 리뷰 1회
 Phase 5 : 브랜치 + 상태 파일 + 도메인별 baseline
 Phase 6 : 계약 기반 TDD (Red 배리어 → 병렬 Green)
 Phase 7 : 도메인별 품질 루프 (최대 3회)

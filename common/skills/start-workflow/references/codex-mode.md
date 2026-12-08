@@ -9,15 +9,15 @@
 
 | 지점 (슬롯) | `none` | `mix` | `max` |
 |------|--------|-------|-------|
-| Plan 검증 루프 리뷰어 (`review` — 입력은 기존대로 Spec·Plan 전문) | **Claude 패널** (§6) | Codex `review` 슬롯 | mix와 동일 |
+| Plan 리뷰 (`review` — 1회, 입력은 Spec·Plan 전문) | **Claude `Plan` 에이전트** (§6) | Codex `review` 슬롯 | mix와 동일 |
 | 특화 하네스 품질 리뷰 (`review` — 오버레이가 삽입하는 Codex 리뷰 단계) | Claude `general-purpose` 1개 = 정규 경로 (상한 불변) | Codex `review` 슬롯 | 동일 |
 | 탐색·수집 / 이해·요약 (`explore` — haiku·sonnet급 작업) | Claude | Claude | Codex `explore` 슬롯, `read-only` |
 | 읽기 전용 판정 (`judge` — 스코프·품질·접근성 리뷰어, 검증기, simplify 스캐너) | Claude 등급표 | Claude 등급표 | Codex `judge` 슬롯, `read-only` — **검사만** 수행. 빌드·테스트 명령은 오케스트레이터/러너가 실행해 로그 경로를 전달 |
 | 쓰기 (`write` — 구현, Red 테스트 작성, 빌드·품질·E2E 수정, 문서 동기화) | Claude 등급표 | Claude 등급표 | Codex `write` 슬롯, `workspace-write` (§5 쓰기 안전) |
 | 오케스트레이션 — 항상 Claude | ① 오케스트레이터 ② **스킬 러너** (Codex는 Skill tool을 못 부르므로 스킬 실행은 Claude `general-purpose`; `max`면 내부 리프를 이 계약으로 위임) ③ PR 에이전트 (Assumption Gate 유저 확인 + push 네트워크) | 〃 | 〃 |
 
-- 세 모드 모두 **절차·상한·종료 조건·티어 규칙 불변** — 실행 주체와 리뷰어의 모델·effort만 바뀐다. 검증 티어와 직교한다. 예외: be·fe SKILL.md의 Plan 보강 실행 수는 `REVIEW`의 `plan`을 본다.
-- **슬롯 라우팅 원칙**: Plan 검증 루프·특화 하네스 품질 리뷰 = `review`, 그 외 읽기 전용 판정 = `judge`, 탐색·요약 = `explore`, 쓰기 = `write`. sandbox는 슬롯에 고정된다 (provider·모델과 무관). 두 리뷰 지점의 실행 주체는 공통 설정 `REVIEW`가 최종 결정한다 — `codex`일 때만 이 표의 `review` 슬롯, `gemini`·`claude`는 `review-config.md` §2.
+- 세 모드 모두 **절차·상한·종료 조건·티어 규칙 불변** — 실행 주체와 리뷰어의 모델·effort만 바뀐다. 검증 티어와 직교한다.
+- **슬롯 라우팅 원칙**: Plan 리뷰·특화 하네스 품질 리뷰 = `review`, 그 외 읽기 전용 판정 = `judge`, 탐색·요약 = `explore`, 쓰기 = `write`. sandbox는 슬롯에 고정된다 (provider·모델과 무관). 두 리뷰 지점의 실행 주체는 공통 설정 `REVIEW`가 최종 결정한다 — `codex`일 때만 이 표의 `review` 슬롯, `gemini`·`claude`는 `review-config.md` §2.
 - **슬롯 기본값** — profile `codexModels`로 슬롯 단위 교체 (§2.1). 아래 표가 저장소 내 OpenAI 모델 리터럴의 유일한 위치다:
 
 <!-- codex-mode:defaults-begin -->
@@ -44,9 +44,9 @@
 - 상태 파일: `## Flags`에 `CODEX: {mode}` (불변) + `CODEX_MODELS` (§2.1) + `## Codex Runtime` (`상태: active | fallback(…)` — 문법은 §7 / `pending` 표). 새 `RUN_ID`에서만 초기화한다.
 - 질문 문구 (`AskUserQuestion` 3지선다, 권장 `mix`):
   > "Codex 사용 모드를 선택하세요 (profile `codexMode`에 저장됩니다):
-  > 1. `mix` (권장) — Plan 검증 리뷰만 Codex `review` 슬롯(기본 OpenAI sol)이 수행
+  > 1. `mix` (권장) — Plan 리뷰만 Codex `review` 슬롯(기본 OpenAI sol)이 수행
   > 2. `max` — mix + 탐색·판정·구현 서브에이전트를 Codex 슬롯 모델(`explore`·`judge`·`write` — 기본 OpenAI luna·sol)로 위임해 Claude 토큰 최소화
-  > 3. `none` — Codex 미사용, 리뷰는 Claude 다관점 패널"
+  > 3. `none` — Codex 미사용, 리뷰는 Claude 에이전트"
 - doctor: `codexMode ≠ none`이면 Codex MISSING = **WARN**("실행 시 Claude 폴백 예정", 비차단). `none`이면 `N/A(codexMode=none)`. provider 점검은 §7 doctor 항목.
 - Workflow Report §1에 `Codex 모드: {mode} · 모델: 기본 | {CODEX_MODELS}{ · runtime: fallback(…)}` 1줄을 적는다.
 
@@ -75,7 +75,7 @@
 - **검증** (모든 입력원 동일): 명시 입력(플래그·init/질문 응답)이 무효 → 대화형: 잘못된 항목 고지 + 재입력 1회 (2차 무효 → profile·상태 파일 불변, 입력 오류로 종료) / 비대화형: 플래그 무시 + 경고, profile 불변. 저장된 profile의 무효 슬롯 → 그 슬롯만 기본값 + 경고 (실행 계속, profile 불변, doctor `INVALID_SLOT`).
 - **profile 기록**: 명시 입력이 있을 때만, `codexMode`와 같은 writable profile의 `codexModels`에 유효 슬롯만 병합 기록 (`default` = 키 삭제). profile 부재·레거시만 → ephemeral + `init` 안내 (파일 생성·수정은 `init` 소유). 시점 = Pre-flight, `codexMode` resolve **직후**.
 - **resolve 순서(고정)**: ① `CODEX` 확정 → ② `none`이면 terminal — `CODEX_MODELS: N/A`, provider 점검·dispatch·latch·minmos 매핑 전부 N/A (profile `codexModels` 무시) → ③ 그 외에만 슬롯 resolve.
-- **상태 파일**: `## Flags`에 `- CODEX_MODELS: review={provider}/{model}@{effort},explore=…,judge=…,write=…` — 4슬롯 고정 순서, effort는 **확정값만**: enum 값 = 그대로 전송 / `-` = `model_reasoning_effort` 키 생략 (문자열 `-` 전송 금지) / `tiered`는 기록 금지 — 해당 워크플로우가 확정한 종합 난이도로 `xhigh|max`를 확정해 기록 (확정 후 불변). 불변, `CODEX: none`이면 `N/A`. 상태 파일 생성 이전에는 세션 변수 `$CODEX_MODELS` (난이도 확정 전엔 `tiered` 심볼, 확정 시 값으로 치환 — Plan 루프 dispatch는 그 값). 호출은 이 문자열만으로 결정된다 — 재개 중 profile 재독 없음 (상태 `review=openai/{model}@max` + 그 사이 profile이 `zai`로 바뀜 → 호출은 여전히 `openai/{model}@max`).
+- **상태 파일**: `## Flags`에 `- CODEX_MODELS: review={provider}/{model}@{effort},explore=…,judge=…,write=…` — 4슬롯 고정 순서, effort는 **확정값만**: enum 값 = 그대로 전송 / `-` = `model_reasoning_effort` 키 생략 (문자열 `-` 전송 금지) / `tiered`는 기록 금지 — 해당 워크플로우가 확정한 종합 난이도로 `xhigh|max`를 확정해 기록 (확정 후 불변). 불변, `CODEX: none`이면 `N/A`. 상태 파일 생성 이전에는 세션 변수 `$CODEX_MODELS` (난이도 확정 전엔 `tiered` 심볼, 확정 시 값으로 치환 — Plan 리뷰 dispatch는 그 값). 호출은 이 문자열만으로 결정된다 — 재개 중 profile 재독 없음 (상태 `review=openai/{model}@max` + 그 사이 profile이 `zai`로 바뀜 → 호출은 여전히 `openai/{model}@max`).
 - **재개**: `CODEX_MODELS`가 기준 — `--codex-models` 무시 + 고지, profile 미기록. 구 상태 파일(`CODEX_MODELS` 없음) → `CODEX` 확정 후(`none`이면 `N/A`) **기본값**으로 보완 기록 + 고지 (profile 재독 금지). 상태 파일 생성 이전 중단은 재개 대상이 아니다 — Pre-flight부터 재시작 (명시 입력은 Pre-flight에서 이미 profile에 기록됨. 비대화형 ephemeral만 재입력).
 - **풀스택**: `--fs` 경로에서만 소비·resolve·기록 (단일 도메인 위임은 플래그 통과). 읽기 = `codexModels` **블록 단위** — be profile 블록 → 없으면 fe 블록 → 둘 다 없으면 기본값 (슬롯 교차 병합 없음) → 플래그는 그 위에 슬롯 단위 덮어쓰기. 기록 = 명시 입력을 존재하는 writable be·fe profile **모두**에 병합 — 대상 profile에 `codexModels` 블록이 없으면 resolve에 사용한 블록을 먼저 복사한 뒤 명시 슬롯을 적용한다 (다음 실행의 블록 단위 읽기 = 이번 resolve 결과) (레거시 fe → fe `init` 안내, writable 대상 없음 → ephemeral, 어느 경우도 profile 생성 없음). 하위 에이전트는 상태 파일 `CODEX_MODELS`만 소비 (재-resolve·재저장 금지).
 
@@ -93,7 +93,7 @@
 절감 대상은 **Claude가 직렬화하는 프롬프트·결과(오케스트레이터 컨텍스트)**다. Codex 측 입력 토큰·총비용은 보장 대상이 아니다.
 - 상태 파일 생성 이후의 위임은 파일 내용 대신 **절대 경로 + `required_reads`(파일·섹션 목록)**를 전달한다 — 상태 파일·역할 정의·스킬 규칙은 Codex가 직접 읽는다.
 - 결과 상한: 기존 보고 형식 유지 + 요약 ≤ 15줄 · 근거 `파일:줄` ≤ 5건 · 실패 로그 ≤ 20줄. diff·로그 전문 반환 금지 (상세는 파일에 남긴다).
-- Plan 검증 루프 리뷰는 예외 — 상태 파일 이전 단계이므로 기존대로 Spec·Plan 전문을 전달한다.
+- Plan 리뷰는 예외 — 상태 파일 이전 단계이므로 Spec·Plan 전문을 전달한다.
 
 ## 5. 쓰기 안전 상태 머신 (Codex `workspace-write` 호출과 그 Claude 폴백에만 적용)
 
@@ -123,11 +123,15 @@
 
 ## 6. Claude 패널 (`none`의 정규 리뷰 경로 · `mix`/`max`의 리뷰 폴백)
 
-- **`Plan` 타입 읽기 전용 에이전트**: `subagent_type: Plan`으로 실행한다 (시작 컨텍스트가 `general-purpose`보다 작다). 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 그 실행의 남은 `Plan` 타입 호출도 `general-purpose`로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. Plan 리뷰(Plan 보강 · Plan 검증 루프 패널) 프롬프트에는 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). Plan 리뷰 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
+- **`Plan` 타입 읽기 전용 에이전트**: `subagent_type: Plan`으로 실행한다 (시작 컨텍스트가 `general-purpose`보다 작다). 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 그 실행의 남은 `Plan` 타입 호출도 `general-purpose`로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. Plan 리뷰 프롬프트에는 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). Plan 리뷰 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
   - 사망 재시도: 이 타입의 에이전트가 사망 규약에 걸리면 1차·2차 재시도는 타입만 `general-purpose`로 바꿔 실행한다 (model·effort는 사망 규약 그대로). 그 호출에만 적용한다.
-- **Plan 검증 루프 패널**: Logic / Architecture / Edge Cases 3관점 Plan 리뷰 에이전트 병렬 (난이도 ≤ 6 sonnet, ≥ 7 opus, effort는 등급표 — 두 값을 Agent 도구의 `model`·`effort` 인자에 넣고 `description`은 `Phase {번호}`로 시작한다). 입력·출력 형식·판정 이후 처리(CONCERN/REJECT·상한·카운터·티어)는 기존 루프와 동일하다.
-  - 슬롯 사망 → 사망 규약(동일 조건 → 강등 재시도) → 그래도 없으면 오케스트레이터가 그 관점을 축소 수행(`degraded_fallback`) → 세션 한계로 불가하면 슬롯 무효. 응답은 왔지만 verdict 누락·범위 밖(APPROVE/CONCERN/REJECT 외)도 슬롯 사망과 동일하게 처리한다.
-  - 종합 (우선순위): ① 유효 REJECT ≥ 1 → **REJECT** ② 유효 verdict 3개 전원 APPROVE → **APPROVE** ③ 유효 3개·REJECT 없음 → **CONCERN** ④ REJECT 없이 유효 3개 미달 → **패널 실패 = `CODEX-UNAVAILABLE`** (light 승격 ⑤는 이때만 발동).
+- **Plan 리뷰** (1회 — be·fe·풀스택 공통. 생략 조건과 관점은 각 Phase가 정한다):
+  1. 리뷰어 = `REVIEW`의 `plan` (codex / gemini / claude). claude면 위 `Plan` 타입 에이전트 1개다 — 난이도 ≤ 6 sonnet, ≥ 7 opus, 금지 조건이 있으면 등급표 `Complex` 이상, effort는 등급표. 두 값을 Agent 도구의 `model`·`effort` 인자에 넣고 `description`은 `Phase {번호}`로 시작한다.
+  2. 입력: Spec 전문, Plan 전문, 실행 전략, 난이도 근거, 그 Phase의 관점. 출력: `**Verdict**: APPROVE / CONCERN / REJECT` · `**Issues**` · `**Suggestions**`.
+  3. 처리: 근거(`file:line`, Spec ID, 계약 조항)가 있는 지적만 Plan에 반영한다. 나머지는 사유를 적고 기각한다. 다시 리뷰하지 않는다.
+  4. 기록: 결과(Verdict, 반영, 기각+사유)를 승인 화면에 보여 주고 상태 파일 `## Plan Verification Log`에 적는다.
+  5. 실패: Codex 호출 실패는 §7, gemini 실패는 `review-config.md` §4대로 위 `Plan` 에이전트가 대신한다. 그 에이전트가 죽거나 Verdict가 없으면 사망 규약을 따른다 (재시도 → 오케스트레이터 축소 리뷰, `degraded_fallback`).
+  6. 승인: Verdict가 `REJECT`이거나 리뷰가 `degraded_fallback`이면 Plan 확정에서 기존 승인을 재사용하지 않는다 (`execution-policy.md` "계획 공유와 승인"). 지적과 기각 사유(또는 축소 리뷰였다는 사실)를 보여 주고 승인받는다.
 - **특화 하네스 품질 리뷰 패널**: `general-purpose` 1개 (리뷰 관점 전체를 한 프롬프트로). 유효 verdict 1개 = 최종값. 사망·무효 verdict → 사망 규약 → `degraded_fallback` (오케스트레이터 축소 리뷰 — 읽기 전용 작업이라 항상 verdict를 낸다). 기존 Verdict 처리·상한 불변.
 
 ## 7. 실패 정책 (진단 = `Phase Results`의 `진단` 셀, Status는 표준 코드)
@@ -143,11 +147,11 @@
 - **판정 순서** (앞 단계 우선, 불일치는 `tool_error`; 상태 코드 없는 단순 키워드로는 latch하지 않는다): ① 설정 로드 오류(세션 생성 전 — "Model provider `X` not found"·`wire_api` 불일치/"unsupported wire_api") → `model_unavailable(provider)` ② 5xx·타임아웃·connection refused·DNS → `tool_error` ("authentication" 등이 섞여도 일시 장애. base_url이 localhost면 "프록시 기동 확인" 힌트) ③ 429·"usage limit"·"rate limit"·"quota"·"insufficient_quota"·"credits"·"try again at" → `quota_exhausted` ④ "Missing environment variable: `X`"(X = 슬롯 provider의 `env_key`일 때만 — 그 외 변수명은 `tool_error`)·"not logged in"·"invalid api key"·401/403 → `auth_failed` ⑤ "reasoning"·"effort"를 언급하는 거부(400) → `model_unavailable(effort)` ⑥ 구조화된 모델 오류(`model_not_found` 또는 슬롯 모델명을 지칭하는 "not found|does not exist|unknown model|not supported", 404/400 — 실측 예: 400 `invalid_request_error` "The 'X' model is not supported …"; `/responses` 경로여도 본문이 모델 오류면 여기) → `model_unavailable(model)` ⑦ 모델 오류 본문이 없는 `/responses` route 404/405 → `model_unavailable(provider)` + 고지 "Responses API 미제공 — 프록시/OpenRouter 필요" ⑧ 그 외 → `tool_error`.
 - **`## Codex Runtime` 직렬화**: `- 상태: active` 또는 `- 상태: fallback({항목}, …)` — 항목 = `global:{사유}` | `provider:{id}:{사유}` | `slot:{슬롯}:{사유}`, 발생 순서(병렬 묶음의 결과는 dispatch 순서로 분류), (범위, 대상) 중복 시 최초 1건만, 삭제 없음. 예 `fallback(provider:zai:auth_failed, slot:write:model_unavailable(effort))`. 구 형식 `fallback({사유})`(접두 없음)는 재개 시 1회 `global:{사유}`로 정규화 기록 + 고지 (구 실행은 전 슬롯 openai — 전체 latch와 동치). 상태 파일 생성 이전의 latch는 세션 변수 `$CODEX_RUNTIME`에 같은 문자열로 보유하고, 상태 파일 생성 시 바이트 동일 복사한다 (`active`로 초기화하지 않는다).
 - **전이**: 오류 분류 → `상태` 갱신(latch면) → §5 pending 처리 → 진단 `codex_fallback({단계}:{사유})`. dispatch 판정 = `global` 항목 / 슬롯 provider와 일치하는 `provider` 항목 / 슬롯명 일치 `slot` 항목 중 하나라도 있으면 Claude. **대표 사유** = 적용 가능한 항목 중 `상태` 발생 순서상 최초 항목의 사유 — 진단·minmos 매핑·고지에 동일하게 쓴다. latch는 **dispatch 시점** 판정이다: 확정 이후 그 범위의 신규 dispatch 금지, 진행 중인 호출은 규칙대로 완료·판정 (성공 결과는 유효). 병렬 묶음은 dispatch 전에 MCP 확인·latch 확정 후 한 메시지로 보낸다. 러너의 `mcp_missing` 보고 = latch 확정. latch 사유로 실패한 쓰기 호출은 §5 매트릭스의 `retry`·`continue`를 건너뛰고 `fallback` 행 직행 (무진행 → Claude 처음부터 / 진행·parallel → Claude 이어서). `pending` 표는 §5 그대로 `workspace-write`(= `write` 슬롯) 전용 — provider는 `CODEX_MODELS`에서 복원, 읽기 호출은 pending 없음 (재개 시 그 단계 재실행).
-- 리뷰 폴백 = §6 패널이 리뷰를 수행한다 (`codex_fallback(plan_review:{사유})`, 승격 ⑤ 미발동). `review` 슬롯 latch → 그 리뷰 전체가 패널 (부분 혼합 없음). **`CODEX-UNAVAILABLE`은 §6 패널 실패만을 뜻한다.**
+- 리뷰 폴백 = §6이 리뷰를 수행한다 — Plan 리뷰는 `Plan` 에이전트, 특화 하네스 품질 리뷰는 패널 (`codex_fallback(plan_review:{사유})`). `review` 슬롯 latch → 그 리뷰 전체가 §6 경로 (부분 혼합 없음).
 - 특화 하네스의 `SKIPPED:CODEX_*`는 "Codex 호출 항목은 건너뛰고 리뷰는 패널이 수행"이다 — `review` 슬롯에 적용되는 대표 사유가 `quota_exhausted` → `SKIPPED:CODEX_QUOTA_BLOCKED`, 그 외(`mcp_missing`·`auth_failed`·`model_unavailable(…)`) → `SKIPPED:CODEX_UNAVAILABLE`. latch 없는 작업 단위 실패(`tool_error` 재시도 소진·`no_result`·`invalid_result`)로 패널이 수행한 리뷰는 `SKIPPED:CODEX_*` 없이 진단 `codex_fallback({단계}:{사유})`만 기록한다. 리뷰 상한·`BLOCKED:*`·재실행 규칙은 불변.
 - Codex 위임 실패는 사망 규약 대상이 아니다. Claude 폴백 에이전트부터 사망 규약을 적용한다.
 - **doctor** (`codexMode: none` → `N/A`): `codexModels`의 비내장 provider(`openai`·`ollama`·`lmstudio` 제외)마다 `${CODEX_HOME:-$HOME/.codex}/config.toml`에서 `grep -E '^\[model_providers\.("?){id}\1\]'`(quoted 표기 허용, exact case) → 없으면 `NO_TABLE`; 있으면 인증 3방식 대등 — `env_key` 변수명만 읽어 설정 여부(`ENV_UNSET`) / `experimental_bearer_token`(`BEARER_TOKEN`, 비권장) / `[model_providers.{id}.auth]`(OK); `wire_api`가 있고 `responses`가 아니면 `WIRE_API`; `{CWD}/.codex/config.toml`에만 정의 → `PROJECT_ONLY`(provider/auth는 `~/.codex/config.toml`로 — 프로젝트 config는 auth 불가); profile 무효 슬롯 → `INVALID_SLOT`. 보고 `| Codex providers | OK / WARN({id}:{코드}, …) / N/A |`, 비차단 (실행 시 해당 범위 latch → Claude 폴백 예정). **키·URL 값은 절대 출력하지 않는다.**
-- **`none`**: 이 표를 적용하지 않는다 — Codex 호출·MCP 확인·`SKIPPED:CODEX_*` 기록 없음. 패널이 정상 경로다 (진단 없음).
+- **`none`**: 이 표를 적용하지 않는다 — Codex 호출·MCP 확인·`SKIPPED:CODEX_*` 기록 없음. §6이 정상 경로다 (진단 없음).
 
 ## 8. 러너·리프 포인터
 
@@ -161,7 +165,7 @@
 
 | 지점 (슬롯) | 대상 | 역할 파일 (`developer-instructions` ①) |
 |------|------|------|
-| Plan 검증 루프 (`review`) | Phase 4.4 — `review` 슬롯 티어링(기본값 표: Simple·Standard → xhigh, Complex·Critical → max) | — (Spec·계약·Plan 전문 전달) |
+| Plan 리뷰 (`review`) | Phase 4.4 — `review` 슬롯 티어링(기본값 표: Simple·Standard → xhigh, Complex·Critical → max) | — (Spec·계약·Plan 전문 전달) |
 | 특화 하네스 품질 리뷰 (`review`) | 해당 없음 (풀스택은 하위 워크플로우를 중첩 실행하지 않음) | — |
 | 탐색·수집 / 이해·요약 (`explore`) | 8.1 계약 복원 에이전트 ×2 | `{PLUGIN_ROOT}/skills/start-workflow/references/fullstack-agent-prompts.md` "계약 격리 Read-back 프롬프트 (Phase 8.1)" 절 |
 | 읽기 전용 판정 (`judge`) | 3 계약 리뷰 advisor(Batch 1·2) · 8.2 통합 검증 리뷰어 | 3: `{PLUGIN_ROOT}/skills/start-workflow/references/contract-templates.md` "Phase 3" 절 / 8.2: `{PLUGIN_ROOT}/skills/start-workflow/references/fullstack.md` "Phase 8.2" 절 |

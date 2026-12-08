@@ -15,7 +15,7 @@
 | mm.preflight | Phase 1 전 | env·Apidog·DB 실제 기능 및 DB 안전 규칙 확인 |
 | hd.profile / hd.backend | Phase 1 전 | 유효한 FE primary → 실제 부재 시 legacy, 설치된 minmos BE 선택 |
 | mm.e2e-flow | Phase 1 Spec 정리 직후 | E2E 메인 플로우를 1회 수집. 이전 사용자 답은 재질문하지 않고 원문 보존 |
-| mm.plan-review | Phase 4.4 | Codex 사용 시 실패 폴백 기록, 리뷰 상한 승계 |
+| mm.plan-review | Phase 4.4 | Codex 사용 시 실패 폴백 기록 |
 | mm.conventions | Phase 6/7 BE | 구현에 Post-Math 컨벤션 적용. Phase 7의 convention lint는 스크립트만 실행하므로 산문 컨벤션 검사는 `mm.quality-review`가 본다 |
 | mm.e2e | Phase 7 BE E2E | Post-Math 시드/정리·gRPC 확장, DB 작업 전 db-safety 조건도 충족 |
 | mm.quality-review | Phase 7 BE 루프 직후 | standard 리뷰 상한 3회; advisor 결과만 반환 |

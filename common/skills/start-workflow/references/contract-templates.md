@@ -203,7 +203,7 @@ Phase 5 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 [없으면 "없음"]
 
 ## Plan Verification Log
-[Phase 4.4 검증 루프의 Iteration Diff Log — Phase 5 상태 파일 생성 시 복사]
+[Phase 4.4 Plan 리뷰 결과(Verdict / 반영 / 기각+사유)와 통신 계약 승인 시각 — Phase 5 상태 파일 생성 시 복사]
 
 ## Phase Results
 [Phase 완료 시 결과 append]

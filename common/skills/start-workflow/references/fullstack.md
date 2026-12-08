@@ -72,7 +72,7 @@
 | 1 | 오케스트레이터 | 기능 정의 및 도메인 분리 |
 | 2 | 오케스트레이터 | 통신 계약 초안 작성 |
 | 3 | 읽기 전용 리뷰 에이전트 2개 이상 | 계약/분업 리뷰 |
-| 4 | 오케스트레이터 | 프론트/백엔드 Plan 분리 + 검증 루프 |
+| 4 | 오케스트레이터 | 프론트/백엔드 Plan 분리 + Plan 리뷰 1회 |
 | 5 | 오케스트레이터 | 브랜치 + 상태 파일 |
 | 6.1 | BE/FE 에이전트 + 오케스트레이터 배리어 | 계약 기반 실패 테스트 선작성 (Red) |
 | 6.2 | BE/FE workflow-implementer | 병렬 구현 (Green) |
@@ -97,7 +97,7 @@ Agent 호출의 `description`은 `Phase {번호}`로 시작한다 (예: `Phase 4
 | Complex | 다중 API, shared artifact, 상태/DB/권한 영향 | opus | high |
 | Critical | 대규모 계약 변경, 보안/데이터 마이그레이션, 릴리즈 위험 | opus | xhigh |
 
-이 스킬은 모든 Agent 호출에 위 등급표의 `model`과 `effort`를 요구한다(리뷰 패널·탐색 에이전트 포함). 등급은 아래 규칙으로 산정한 값으로 정하고, 그 행의 두 값을 Agent 도구의 `model`·`effort` 인자에 넣는다. 프롬프트 템플릿의 `[… 기준 선택]`·`[동일 기준]`·`난이도 기준`은 등급을 고르는 기준이고, 값은 표에서 가져온다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). `effort` 인자는 호스트 Agent 도구에 그 인자가 없을 때만 생략한다 — 프롬프트의 `배정 model/effort` 줄은 인자를 대신하지 않는다. 생략하면 서브에이전트는 에이전트 frontmatter의 `effort:`, 없으면 세션 effort를 상속한다.
+이 스킬은 모든 Agent 호출에 위 등급표의 `model`과 `effort`를 요구한다(리뷰·탐색 에이전트 포함). 등급은 아래 규칙으로 산정한 값으로 정하고, 그 행의 두 값을 Agent 도구의 `model`·`effort` 인자에 넣는다. 프롬프트 템플릿의 `[… 기준 선택]`·`[동일 기준]`·`난이도 기준`은 등급을 고르는 기준이고, 값은 표에서 가져온다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). `effort` 인자는 호스트 Agent 도구에 그 인자가 없을 때만 생략한다 — 프롬프트의 `배정 model/effort` 줄은 인자를 대신하지 않는다. 생략하면 서브에이전트는 에이전트 frontmatter의 `effort:`, 없으면 세션 effort를 상속한다.
 FE/BE 구현 에이전트는 각 도메인의 작업량으로 등급을 따로 산정한다.
 통합 계약 리뷰와 contract drift 판정은 기본 `Complex` 이상.
 등급표는 Claude 경로에만 적용한다 — `codexMode: max`의 실행 주체·모델(Codex 슬롯 — 기본 OpenAI luna·sol)과 리뷰어 effort는 `codex-mode.md`가 정의한다 (첫 리뷰어/위임 dispatch 직전 1회 Read).
@@ -125,7 +125,7 @@ Spec 또는 계약에 없는 변경이 필요하면: ① 코드를 먼저 바꾸
 ## Phase 1: 기능 정의 + Feature Matrix (Plan 모드 진입)
 
 > **Plan 모드 활성화**: Phase 1 시작 시 `EnterPlanMode`를 활성화한다.
-> Spec(Feature Matrix), 통신 계약, BE/FE/공용 Plan은 모두 같은 Plan 모드 컨텍스트에서 발전하는 단일 산출물이며, `ExitPlanMode`는 Phase 4.4 검증 루프 종료 시 단 한 번만 호출한다.
+> Spec(Feature Matrix), 통신 계약, BE/FE/공용 Plan은 모두 같은 Plan 모드 컨텍스트에서 발전하는 단일 산출물이며, `ExitPlanMode`는 Phase 4.4 리뷰 뒤 단 한 번만 호출한다.
 
 제공된 내용을 통합 Spec으로 직접 정리한다. [작업 계약과 실행 원칙](execution-policy.md)의 대상·기준·범위·완료·승인·미결을 통합 Spec에 기록한다. 이미 확정된 요구는 재질문하지 않으며 결과를 바꾸는 미결 결정만 묻는다. 검토·디버깅을 먼저 실행하지 않는다.
 
@@ -164,39 +164,15 @@ Plan 규칙:
 - 프론트는 계약 확정 전 mock shape를 임의로 만들지 않는다.
 - 백엔드는 프론트 화면 로직을 추측해서 응답 필드를 늘리지 않는다.
 
-### Phase 4.4: Plan Verification Loop (최대 3회)
+### Phase 4.4: Plan 리뷰 (1회)
 
-설치 overlay의 `phase4.review` hook을 적용하고 폴백 기록/상한을 동일 iteration에 반영한다.
+통신 계약 + BE/FE/공용 Plan을 1회 리뷰한다. 리뷰어·입력·출력·처리·기록·실패·승인은 `codex-mode.md` §6 "Plan 리뷰"를 따른다 (첫 dispatch 직전에 codex-mode.md를 Read한다). 설치 overlay의 `phase4.review` hook을 적용한다.
 
-통신 계약 + BE/FE/공용 Plan에 대해 검증 루프를 통과해야 확정된다. **리뷰어 = `REVIEW`의 `plan`** (`review-config.md` §2 — `codex`: Codex `review` 슬롯(`$CODEX_MODELS` — 기본 effort 티어링: Simple·Standard → xhigh / Complex·Critical → max), `gemini`: gemini CLI(§3), `claude`: Claude 3관점 패널(`codex-mode.md` §6)).
+- **입력 추가**: 통신 계약 최신본.
+- **관점**: 계약-Plan 추적성, 파일 소유권 충돌, shared artifact owner 명확성, 책임 전가 여부, 통합 테스트·롤백 조건 누락, 더 단순한 구현 경로.
 
-```
-for iteration in 1..3:
-  ① Plan 리뷰 (Architect 관점, 리뷰어 = REVIEW plan) — stateless 보완을 위해 매회 전달:
-     Spec / 통신 계약 v최신 / BE·FE·공용 Plan v최신
-     / (N≥2) 이전 iteration Diff 요약 + 기각 피드백·사유
-     리뷰 관점: 계약-Plan 추적성, 파일 소유권 충돌, shared artifact owner 명확성,
-               책임 전가 여부, 통합 테스트·롤백 조건 누락, 더 단순한 구현 경로
-  ② 판정: APPROVE → 탈출 / CONCERN → 타당한 항목 반영(또는 기각 사유 기록) / REJECT → 수정
-  ③ Iteration Diff Log를 상태 파일 `Plan Verification Log`에 append
-     (Verdict / 반영 / 기각+사유 / 변경 요약)
-```
-
-| 종료 조건 | 결과 |
-|----------|------|
-| 리뷰어 `APPROVE` | **PROCEED** → 통신 계약·Plan 승인(아래) → ExitPlanMode로 Plan 확정 |
-| 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
-| Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유 기록 후 진행. Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
-| 3회 도달, 미APPROVE | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 |
-
-3회 도달 시 선택지:
-> "Plan 검증 루프가 3회에 도달했습니다. 미해결 이슈: {요약}
-> 1. 현재 Plan으로 진행 2. 중단"
-
-안전장치: 변경 0건 iteration → 즉시 중단·보고.
-
-루프 종료 후 `ExitPlanMode` 전의 승인 화면에서 **통신 계약을 별도 항목으로 먼저** 보여 준다: 최종 Integration Contract(`CT-nn` 표)의 승인 / 수정 / 중단을 받는다 (Plan 승인과 같은 절차 — 따로 한 번 더 묻지 않는다). 수정이면 No Silent Contract Drift대로 Phase 2(해당 조항만) → 3 → 4.1~4.3(영향받는 Plan) → 4.4 루프를 다시 거치고, 바뀐 조항만 재승인받는다. 이 재진입은 바뀐 조항에 대한 새 4.4 루프다 (상한 3회를 새로 센다). 승인 시각은 Plan과 함께 보관했다가 Phase 5에서 `Plan Verification Summary`에 기록한다. FE를 같은 실행에서 구현하므로 FE 레포 이슈는 만들지 않는다 (BE 단일 도메인 Phase 4.5와 다른 점).
-이어서 완료 조건·티어·원격 효과를 포함한 Plan을 공유한다. 같은 Spec·Plan·대상·효과의 기존 승인을 재사용하고 미승인 변경만 구체적으로 승인받는다. `ExitPlanMode`로 Plan을 확정하며 호스트 필수 승인은 따른다. 상태 파일에 `Plan Verification Summary`(Total Iterations / Convergence / 잔존 이슈)를 기록한다.
+리뷰 뒤 `ExitPlanMode` 전의 승인 화면에서 **통신 계약을 별도 항목으로 먼저** 보여 준다: 최종 Integration Contract(`CT-nn` 표)의 승인 / 수정 / 중단을 받는다 (Plan 승인과 같은 절차 — 따로 한 번 더 묻지 않는다). 수정이면 No Silent Contract Drift대로 Phase 2(해당 조항만) → 3 → 4.1~4.3(영향받는 Plan)을 다시 거치고, 바뀐 조항에 4.4 리뷰를 1회 다시 실행한 뒤 바뀐 조항만 재승인받는다. 승인 시각은 Plan과 함께 보관했다가 Phase 5에서 `## Plan Verification Log`에 기록한다. FE를 같은 실행에서 구현하므로 FE 레포 이슈는 만들지 않는다 (BE 단일 도메인 Phase 4.5와 다른 점).
+이어서 완료 조건·티어·원격 효과를 포함한 Plan을 공유한다. 승인은 `execution-policy.md`의 "계획 공유와 승인"을 따른다. `ExitPlanMode`로 Plan을 확정하며 호스트 필수 승인은 따른다.
 
 ## Phase 5: 브랜치 + 상태 파일
 
@@ -205,7 +181,7 @@ for iteration in 1..3:
 > Phase 5 진입 시 MUST: `contract-templates.md`의 "상태 파일 템플릿"대로 `{STATE_FILE}`을 작성하고,
 > `fullstack-tdd.md`의 "TDD 적용 판정"과 "Phase 5: 도메인별 회귀 Baseline 수집"을 수행한다.
 
-상태 파일의 `## Flags`(`MODE: fs / HARD_MODE / TDD / TIER: standard(고정) / CODEX / CODEX_MODELS(`$CODEX_MODELS` 확정값) / RUN_ID / START_SHA`)·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)·`## Plan Verification Log`(Phase 4.4 누적분 복사)는 **최초 작성 시 1회** 기록한다. `## Run`은 `run-lifecycle.md`대로 기록한다. `RUN_ID`는 Pre-flight 결과를 사용하고 `START_SHA`만 템플릿 명령으로 수집하며 이후 재생성·수정하지 않는다 (풀스택은 Test Baseline이 도메인별이라 `START_SHA`가 유일한 시작 커밋 기록이다).
+상태 파일의 `## Flags`(`MODE: fs / HARD_MODE / TDD / TIER: standard(고정) / CODEX / CODEX_MODELS(`$CODEX_MODELS` 확정값) / RUN_ID / START_SHA`)·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)·`## Plan Verification Log`(Phase 4.4 결과 복사)는 **최초 작성 시 1회** 기록한다. `## Run`은 `run-lifecycle.md`대로 기록한다. `RUN_ID`는 Pre-flight 결과를 사용하고 `START_SHA`만 템플릿 명령으로 수집하며 이후 재생성·수정하지 않는다 (풀스택은 Test Baseline이 도메인별이라 `START_SHA`가 유일한 시작 커밋 기록이다).
 
 여기가 **유저와 대화 가능한 마지막 지점**이다 — baseline 수집이 실패하면 자율 실행 진입 전에 선택지를 제시한다.
 TDD 판정은 **도메인별로 따로** 한다. BE만 SKIP되고 FE는 활성일 수 있다.

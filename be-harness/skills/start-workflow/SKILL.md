@@ -20,7 +20,7 @@ user-invocable: true
 - `{RUN_DIR}`·`{RUN_ID}` = `references/run-lifecycle.md`의 생성·재개 검증 결과
 - `{STATE_FILE}` = `{RUN_DIR}/workflow-state.md` · `{IMPL_NOTES}` = `{RUN_DIR}/implementation-notes.md`
 - `{REPORT_DIR}` = run-lifecycle create/resume 출력의 `REPORT_DIR` (위치는 helper가 profile `reportDir`로 정함) · `{WORK_REPORT}` = `{RUN_DIR}/workflow-report.md`
-- `{PLAN_MAX}` = Phase 4.3 상한 (Plan 깊이 P 기준: standard 3 / light 2 / quick 0) · `{QL_MAX}` = Phase 8 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
+- `{QL_MAX}` = Phase 8 상한 (티어 T 기준: standard 3 / light 2 / quick 2)
 - `{CWD}` = 현재 작업 디렉토리 (프로젝트 루트) · `{buildCommand}` 등 profile 변수 = Pre-flight에서 로드
 
 ## 진입 검사
@@ -34,7 +34,7 @@ user-invocable: true
 | `--resume {STATE_FILE}` | | 절대 상태 경로를 명시해 같은 저장소·모드의 미완료 실행을 검증 후 재개 (`references/run-lifecycle.md`). |
 | `--hard` | `-h` | 브랜치 생성/검증을 건너뛰고 현재 브랜치에서 바로 push (Phase 10의 `push` 경로). |
 | `--no-tdd` | | Phase 6.1(테스트 우선)을 건너뛰고 곧바로 구현한다. 회귀 baseline도 수집하지 않는다. 미선언이면 검증 티어 standard (선언 시 `references/verification-tier.md` §3). |
-| `--tier {quick\|light\|standard}` | | 검증 티어(작업 난이도)를 선언한다 (4.4 승인 전까지 변경 가능). 자연어 `작업 난이도: 하\|중\|상`도 같은 선언이며, 선언은 Plan 깊이의 상한이 된다. 값 검증은 진입 검사가 하고, 산정 티어와의 충돌·승격은 `references/verification-tier.md` §1·§2.1·§3·§5를 따른다. |
+| `--tier {quick\|light\|standard}` | | 검증 티어(작업 난이도)를 선언한다 (4.4 승인 전까지 변경 가능). 자연어 `작업 난이도: 하\|중\|상`도 같은 선언이다. 값 검증은 진입 검사가 하고, 산정 티어와의 충돌·승격은 `references/verification-tier.md` §1·§3·§5를 따른다. |
 | `--codex {none\|mix\|max}` | | Codex 사용 모드를 지정하고 profile `codexMode`에 저장한다. 미지정 시 profile → 질문(권장 `mix`). 정의·호출 계약·실패 정책: `references/codex-mode.md` |
 | `--codex-models {슬롯}={provider}/{model}[@{effort}] \| default[,…]` | | Codex 위임 모델 슬롯(`review`·`explore`·`judge`·`write`)을 지정하고 profile `codexModels`에 저장한다 (`--codex none`이면 N/A). 문법·병합·검증: `references/codex-mode.md` §2.1 |
 
@@ -57,7 +57,7 @@ user-invocable: true
 
 ### Model / Effort 선택 규칙
 
-이 스킬은 모든 Agent 호출에 아래 작업 성격 표 또는 등급표의 `model`과 `effort`를 요구한다(리뷰 패널·탐색 에이전트 포함). 등급은 Plan 단계에서 동결한 종합 난이도와 표 아래의 조정 규칙으로 정하고, 그 행의 두 값을 Agent 도구의 `model`·`effort` 인자에 넣는다. 프롬프트 템플릿의 `[… 기준 선택]`·`[동일 기준]`·`난이도 기준`은 등급을 고르는 기준이고, 값은 표에서 가져온다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). `effort` 인자는 호스트 Agent 도구에 그 인자가 없을 때만 생략한다 — 프롬프트의 `배정 model/effort` 줄은 인자를 대신하지 않는다. 생략하면 서브에이전트는 에이전트 frontmatter의 `effort:`, 없으면 세션 effort를 상속한다. `CLAUDE_CODE_EFFORT_LEVEL` 환경변수는 `/model`·`/effort` 선택보다 우선해 값을 고정한다. 환경별 모델명이 다르면 같은 등급의 사용 가능한 최신 모델로 치환한다.
+이 스킬은 모든 Agent 호출에 아래 작업 성격 표 또는 등급표의 `model`과 `effort`를 요구한다(리뷰·탐색 에이전트 포함). 등급은 Plan 단계에서 동결한 종합 난이도와 표 아래의 조정 규칙으로 정하고, 그 행의 두 값을 Agent 도구의 `model`·`effort` 인자에 넣는다. 프롬프트 템플릿의 `[… 기준 선택]`·`[동일 기준]`·`난이도 기준`은 등급을 고르는 기준이고, 값은 표에서 가져온다. `model` 인자는 생략하지 않는다(생략하면 세션 모델을 상속한다). `effort` 인자는 호스트 Agent 도구에 그 인자가 없을 때만 생략한다 — 프롬프트의 `배정 model/effort` 줄은 인자를 대신하지 않는다. 생략하면 서브에이전트는 에이전트 frontmatter의 `effort:`, 없으면 세션 effort를 상속한다. `CLAUDE_CODE_EFFORT_LEVEL` 환경변수는 `/model`·`/effort` 선택보다 우선해 값을 고정한다. 환경별 모델명이 다르면 같은 등급의 사용 가능한 최신 모델로 치환한다.
 
 등급표 적용 전 **작업 성격을 먼저 판정**한다 — 탐색·이해 작업에 상위 모델을 쓰지 않는 것이 컨텍스트 절감의 핵심이다:
 
@@ -225,65 +225,18 @@ Spec 아래에 구현 계획을 추가하여 **Spec+Plan 단일 산출물**로 �
 **parallel-slices 추가 요구사항**: Plan에 `## Slices` 섹션을 명시한다 (Slice별 제목/파일 범위/설명, 최대 3개).
 슬라이스 간 파일 범위가 겹치면 `sequential`로 전략을 변경한다.
 
-**난이도·티어 판정** (Plan 초안 직후 1회): `references/verification-tier.md` §2로 A/B·종합 난이도(여기서 동결)·계산 티어를 산정하고 §3으로 유효 티어 T를, §2.1로 Plan 깊이 P를 정해 §2 형식으로 출력한다. P가 quick이면 4.2·4.3을 `SKIPPED:PLAN_QUICK`으로 건너뛰고 4.4로 간다.
+**난이도·티어 판정** (Plan 초안 직후 1회): `references/verification-tier.md` §2로 A/B·종합 난이도(여기서 동결)·계산 티어를 산정하고 §3으로 유효 티어 T를 정해 §2 형식으로 출력한다.
 
-### Phase 4.2: 다관점 Plan 보강 (Claude, 1회)
+### Phase 4.2: Plan 리뷰 (1회)
 
-검증 루프 진입 전 Claude 측 다관점 리뷰로 Plan을 1회 보강한다. 각 리뷰어는 담당 관점에서 발견한 문제를 심각도와 함께 모두 보고하고, 반영 여부는 아래 종합 단계에서 가린다. **이 단계는 검증 루프가 아니다.**
+Plan을 1회 리뷰한다. 리뷰어·입력·출력·처리·기록·실패·승인은 `references/codex-mode.md` §6 "Plan 리뷰"를 따른다 (첫 dispatch 직전에 codex-mode.md를 Read한다).
 
-리뷰 에이전트의 타입과 프롬프트는 `references/codex-mode.md` §6 "`Plan` 타입 읽기 전용 에이전트"를 따른다 (이 단계가 첫 dispatch이면 여기서 codex-mode.md를 Read한다). 실행 수는 위에서부터 첫 일치를 쓴다:
-- **P quick**: `SKIPPED:PLAN_QUICK`.
-- **P standard 또는 light이고 `REVIEW`의 `plan`이 `claude`**: `SKIPPED:PLAN_PANEL` — 4.3 패널이 같은 모델로 다시 리뷰하므로 건너뛴다. 프로젝트 오버라이드가 4.3을 끄거나 4.2에 리뷰 규칙을 더했으면 건너뛰지 않고 아래의 자기 깊이로 실행한다.
-- **P light**: 1개가 3관점(엣지 케이스 · 기존 코드 영향 · 더 단순한 경로)을 한 번에 리뷰한다. 금지 조건이 있으면 데이터 정합성 · 보안 관점을 더하고 등급표 `Complex` 이상으로 실행한다.
-- **P standard**: 3개 병렬 1배치 — 데이터 정합성 + 보안 / 유지보수성 + 성능 / 엣지 케이스 + 기존 코드 영향.
-
-`SKIPPED:PLAN_PANEL`이면 4.1 초안이 **Plan v1 (검증 루프 입력)**이고, 4.3 패널은 모든 회차에 관점을 더한다: Logic ← 데이터 정합성 · 보안 (이 슬롯은 등급표 `Complex` 이상), Architecture ← 유지보수성 · 성능, Edge Cases ← 기존 코드 영향. P light는 Edge Cases ← 기존 코드 영향만 더한다 — 금지 조건이 있으면 P standard와 같게 더한다. 패널이 `CODEX-UNAVAILABLE`로 끝나면 4.4 승인 화면에 완료된 Plan 리뷰 회차 수를 고지한다 (0회 포함).
-
-각 에이전트 프롬프트에 Spec 전문 + Plan 전문을 전달하고 아래 형식으로 받는다:
-
-```
-**Verdict**: APPROVE / CONCERN / REJECT
-**Issues**: [문제 목록 또는 "없음"]
-**Suggestions**: [개선 제안 또는 "없음"]
-```
-
-종합: REJECT 1개+ → 해당 이슈를 Plan에 반영. CONCERN → 타당한 항목만 자동 반영.
-→ 보강된 Plan을 **Plan v1 (검증 루프 입력)**으로 확정.
-
-### Phase 4.3: Plan Verification Loop (최대 {PLAN_MAX}회)
-
-Plan은 검증 루프를 통과해야 확정된다. **리뷰어 = `REVIEW`의 `plan`** (`references/review-config.md` §2 — `codex`: Codex `review` 슬롯(`$CODEX_MODELS`), `gemini`: gemini CLI(§3), `claude`: Claude 3관점 패널(`references/codex-mode.md` §6)). 첫 dispatch 직전에 codex-mode.md를 Read한다.
-
-```
-for iteration in 1..{PLAN_MAX}:
-  ① Plan 리뷰 (Architect 관점, 리뷰어 = REVIEW plan) — stateless 보완을 위해 매회 전달:
-     Spec 전문 / Plan vN 전문 / 실행 전략 / 난이도 근거
-     / (N≥2) 이전 iteration Diff 요약 + 기각 피드백·사유
-     리뷰 관점: Spec-Plan 추적성, 레이어 책임 분리, 파일 소유권 충돌,
-               테스트/검증 누락, 더 단순한 구현 경로
-  ② 판정 처리:
-     APPROVE → 루프 탈출
-     CONCERN → 타당한 항목 반영 (또는 사유 기록 후 기각) → 다음 iteration
-     REJECT  → Plan 수정 → 다음 iteration
-  ③ Iteration Diff Log를 상태 파일 `Plan Verification Log`에 append:
-     Verdict / 반영 / 기각+사유 / Plan 변경 요약
-```
-
-| 종료 조건 | 결과 |
-|----------|------|
-| 리뷰어 `APPROVE` | **PROCEED** → Phase 4.4 |
-| 사용자가 명시적으로 루프 종료 지시 | **USER-INTERRUPTED** → 잔존 이슈 기록 후 진행 |
-| Claude 패널 실패 (유효 verdict 3개 미달 — codex-mode.md §6) | **CODEX-UNAVAILABLE** → 사유를 상태 파일에 기록하고 진행 (P light면 승격 ⑤ → T standard). Codex 호출 실패 자체는 §7대로 패널 폴백이며 이 코드가 아니다 |
-| `{PLAN_MAX}`회 도달, 미APPROVE | **BLOCKED:MAX_ITERATIONS** → 아래 선택지 제시 (P light는 상한 평가 전에 승격 ① → `{PLAN_MAX}` = 3으로 계속) |
-
-`{PLAN_MAX}`회 도달 시 선택지: "Plan 검증 루프가 {PLAN_MAX}회에 도달했습니다. 미해결 이슈: {요약} — 1. 현재 Plan으로 진행(잔존 이슈를 상태 파일에 기록하고 Phase 4.4로) 2. 중단(워크플로우 종료)"
-
-안전장치:
-- **변경 0건 iteration 발생** → 즉시 중단하고 사용자에게 보고 (무한 핑퐁 방지)
+- **생략**: T가 quick이면 `SKIPPED:TIER_QUICK`.
+- **관점**: Spec-Plan 추적성, 레이어 책임 분리, 파일 소유권 충돌, 테스트/검증 누락, 더 단순한 구현 경로, 엣지 케이스, 기존 코드 영향. 금지 조건이 있으면 데이터 정합성·보안을 더한다.
 
 ### Phase 4.4: Plan 확정
 
-최종 Plan으로 티어 T와 Plan 깊이 P를 재판정해 승인 기준선 R0를 확정한다 (상향만 — P가 올라 건너뛴 4.2·4.3은 새 P로 실행 후 복귀, T만 오르면 재실행 없음, `references/verification-tier.md` §2·§2.1·§3). 작업 계약의 완료 조건·티어·원격 효과를 Plan과 함께 공유하고 같은 Spec·Plan·대상·효과의 기존 승인을 확인한다. 일치하면 추가 확인 질문 없이 재사용하고, 미승인 변경만 구체적으로 승인받는다. API 작업이면 이 승인 화면에서 `## API Contract` 표를 별도 항목으로 먼저 승인받는다 (`references/api-contract.md` §3). 루프 종료 후 `ExitPlanMode`를 실행하며 호스트가 요구하는 승인은 따른다. 상태 파일 하단에 `Plan Verification Summary`(Total Iterations / Convergence / 잔존 이슈)를 기록한다.
+최종 Plan으로 티어 T를 재판정해 승인 기준선 R0를 확정한다 (상향만 — `references/verification-tier.md` §2·§3). T가 quick에서 오르면 건너뛴 4.2를 1회 실행한 뒤 돌아온다. 4.2의 `SKIPPED:TIER_QUICK`은 이 확정 뒤에 기록한다. 작업 계약의 완료 조건·티어·원격 효과를 Plan과 함께 공유한다. 승인은 `references/execution-policy.md`의 "계획 공유와 승인"을 따른다. API 작업이면 이 승인 화면에서 `## API Contract` 표를 별도 항목으로 먼저 승인받는다 (`references/api-contract.md` §3). `ExitPlanMode`를 실행하며 호스트가 요구하는 승인은 따른다.
 
 ### Phase 4.5: FE 이슈 (API 계약 변경 시)
 
@@ -298,7 +251,7 @@ for iteration in 1..{PLAN_MAX}:
 **상태 파일 생성**:
 
 > Phase 5 진입 시 MUST: 같은 폴더의 `references/templates.md`를 Read하고
-> ① "상태 파일 템플릿"대로 `{STATE_FILE}`을 생성한다. Spec 전문, 정상 흐름·엣지 케이스 목록, 확정 Plan 전문, 실행 전략, (parallel-slices 시) Slices, **Phase 4.3의 `Plan Verification Log`**, Phase 4.4·4.5의 API 계약 결과(`## API Contract`)를 복사해 넣고, `## Flags`(MODE·HARD_MODE·TDD·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)·`## Verification Tier`·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)을 기록한다 (`CODEX_MODELS` = `$CODEX_MODELS` 확정값 — `tiered`는 Phase 4.1에서 동결한 난이도로 확정).
+> ① "상태 파일 템플릿"대로 `{STATE_FILE}`을 생성한다. Spec 전문, 정상 흐름·엣지 케이스 목록, 확정 Plan 전문, 실행 전략, (parallel-slices 시) Slices, **Phase 4.2의 `Plan Verification Log`**, Phase 4.4·4.5의 API 계약 결과(`## API Contract`)를 복사해 넣고, `## Flags`(MODE·HARD_MODE·TDD·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)·`## Verification Tier`·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)을 기록한다 (`CODEX_MODELS` = `$CODEX_MODELS` 확정값 — `tiered`는 Phase 4.1에서 동결한 난이도로 확정).
 > ② "Implementation Notes 라이브 파일 초기화" 템플릿대로 `{IMPL_NOTES}`를 생성한다 (신규 실행만 생성, 재개 시 보존).
 
 **회귀 Baseline 수집 (TDD 활성 시)**:
@@ -431,7 +384,7 @@ scope 마감은 references/review-evidence.md의 check-scope와 check-current --
 | 코드 | 의미 |
 |------|------|
 | `DONE` / `IN_PROGRESS` / `PENDING` | Phase 진행 상태 |
-| `SKIPPED:{사유}` | 조건 미충족으로 건너뜀 (예: `SKIPPED:PROFILE_EMPTY`, `SKIPPED:USER_OPT_OUT`, `SKIPPED:NO_TEST_BASIS`, `SKIPPED:TIER_LIGHT`, `SKIPPED:TIER_QUICK`, `SKIPPED:PLAN_QUICK`, `SKIPPED:PLAN_PANEL`, `SKIPPED:BUDGET_PRESERVED`, `SKIPPED:AGENT_DIED`, `SKIPPED:NO_API_CHANGE`, `SKIPPED:NO_EXTERNAL_CHANGE`, `SKIPPED:FRONTEND_REPO_EMPTY`, `SKIPPED:USER_DECLINED`, `SKIPPED:GH_UNAVAILABLE`) |
+| `SKIPPED:{사유}` | 조건 미충족으로 건너뜀 (예: `SKIPPED:PROFILE_EMPTY`, `SKIPPED:USER_OPT_OUT`, `SKIPPED:NO_TEST_BASIS`, `SKIPPED:TIER_LIGHT`, `SKIPPED:TIER_QUICK`, `SKIPPED:BUDGET_PRESERVED`, `SKIPPED:AGENT_DIED`, `SKIPPED:NO_API_CHANGE`, `SKIPPED:NO_EXTERNAL_CHANGE`, `SKIPPED:FRONTEND_REPO_EMPTY`, `SKIPPED:USER_DECLINED`, `SKIPPED:GH_UNAVAILABLE`) |
 | `BLOCKED:{사유}` | 진행 불가 — 사용자 개입 필요 (예: `BLOCKED:BUILD_FAIL`, `BLOCKED:MAX_ITERATIONS`, `BLOCKED:NO_VALID_RED`, `BLOCKED:REGRESSION_AT_RED`, `BLOCKED:TEST_NOT_GREEN`, `BLOCKED:AGENT_DIED`) |
 | `PASS` / `WARN` / `FAIL` | 테스트 판정, Read-back 판정 |
 
@@ -443,7 +396,7 @@ TDD 진단 분류(`red_assertion`·`already_satisfied`·`cannot_compile`·`defer
 
 | 파일 | 로드 시점 |
 |------|----------|
-| `references/verification-tier.md` | Phase 2 (선언), Phase 4.1·4.4 (산정·판정·Plan 깊이·R0), Phase 5·6·8·10 (깊이·승격) |
+| `references/verification-tier.md` | Phase 2 (선언), Phase 4.1·4.4 (산정·판정·R0), Phase 5·6·8·10 (깊이·승격) |
 | `references/templates.md` | Phase 5 (상태 파일·라이브 노트), Phase 12 (보고서·md 아카이브) |
 | `references/tdd.md` | Phase 5 (TDD 판정·baseline), Phase 6 진입 시 |
 | `references/agent-prompts.md` | Phase 6 진입 시 (Phase 6.2/7/9/10 프롬프트) + 에이전트 사망 시 (공통 규약 — 미로드면 즉시 Read) |

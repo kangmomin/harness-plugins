@@ -43,7 +43,7 @@ python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/harness_config.py" res
 
 ## 2. 리뷰 지점 dispatch
 
-`REVIEW`의 `plan` = Plan 검증 루프, `quality` = 특화 하네스 품질 리뷰 (지점 매핑은 codex-mode.md 하단 "플러그인 매핑").
+`REVIEW`의 `plan` = Plan 리뷰, `quality` = 특화 하네스 품질 리뷰 (지점 매핑은 codex-mode.md 하단 "플러그인 매핑").
 
 | 값 | 실행 주체 |
 |----|----------|
@@ -51,11 +51,11 @@ python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/harness_config.py" res
 | `gemini` | 아래 §3 (실패 정책 §4) |
 | `claude` | codex-mode.md §6 패널 — 정규 경로, 진단·`SKIPPED:*` 없음 |
 
-입력·verdict 형식·판정 이후 처리(CONCERN/REJECT·상한·티어)는 엔진과 무관하게 동일하다.
+입력·verdict 형식·판정 이후 처리는 엔진과 무관하게 동일하다.
 
 ## 3. Gemini 호출 계약 (읽기 전용)
 
-- 오케스트레이터가 codex `review` 슬롯에 보낼 프롬프트 본문과 같은 내용(Plan 루프 = Spec·Plan 전문)을 `{RUN_DIR}/gemini-{plan|quality}-{n}.md`에 쓴다 (`{RUN_DIR}` 생성 전이면 `mktemp -d`). `n` = 그 지점 호출 순번.
+- 오케스트레이터가 codex `review` 슬롯에 보낼 프롬프트 본문과 같은 내용(Plan 리뷰 = Spec·Plan 전문)을 `{RUN_DIR}/gemini-{plan|quality}-{n}.md`에 쓴다 (`{RUN_DIR}` 생성 전이면 `mktemp -d`). `n` = 그 지점 호출 순번.
 - 호출 (cwd = `{CWD}`, Bash timeout 600000ms):
   ```bash
   gemini --skip-trust --approval-mode plan -o json ${GEMINI_MODEL:+"--model=$GEMINI_MODEL"} \
@@ -77,7 +77,7 @@ python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/harness_config.py" res
 
 - 판정 순서 = 표의 위에서 아래. 상태 코드 없는 단순 키워드로 latch하지 않는다.
 - latch 기록: `## Codex Runtime`에 별도 줄 `- gemini: active | fallback({사유})` (codex `상태` 줄과 섞지 않는다 — codex dispatch 판정에 영향 없음). 상태 파일 생성 전에는 세션 변수.
-- `CODEX-UNAVAILABLE`은 여전히 §6 패널 실패만 뜻한다. 리뷰 상한·`BLOCKED:*` 규칙은 불변.
+- 리뷰 상한·`BLOCKED:*` 규칙은 불변.
 - doctor: `REVIEW`에 gemini가 있을 수 있으면(`review.engine: gemini`) `gemini` 실행 파일 존재만 확인한다 (호출·인증 확인 없음, 비차단 WARN).
 
 ## 5. 단계 토글 (`STEPS`)

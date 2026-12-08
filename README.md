@@ -504,7 +504,7 @@ Claude Code marketplace 정의는 `.claude-plugin/marketplace.json` 에 있다.
 
 오버레이 플러그인이 설치되어 있으면 플래그 없이도 자동 감지된다.
 
-공통 플래그: `--tier quick|light|standard`(검증 티어 선언 — 자연어 `작업 난이도: 하|중|상`도 같은 선언이다. 선언이 없으면 묻지 않고 Plan 초안의 사실로 quick/light/standard 자동 판정, 선언은 Plan 깊이의 상한, 금지 조건과 충돌하면 승인 전 선택), `--codex none|mix|max`(Codex 사용 모드 — profile `codexMode`에 저장, 기본 mix. `max`는 서브에이전트까지 Codex 슬롯 모델로 위임해 Claude 토큰 최소화), `--codex-models {슬롯}={provider}/{model}[@{effort}]`(슬롯 `review`·`explore`·`judge`·`write`별 위임 모델 — profile `codexModels` 저장. GLM·Kimi 등 Codex `[model_providers.<id>]`로 정의한 provider 사용 가능), `--hard`, `--no-tdd`. 워크플로우 종료 시 md Workflow Report가 `{REPORT_DIR}`에 아카이브된다. `{REPORT_DIR}`은 `workflow_run.py create`가 정한다: profile `reportDir` 값이 있으면 그 경로, 비었으면 `<doc root>/<project>/`(doc root = `$WORK_LOG_ROOT` → `~/.harness-plugin/work-log/docs`).
+공통 플래그: `--tier quick|light|standard`(검증 티어 선언 — 자연어 `작업 난이도: 하|중|상`도 같은 선언이다. 선언이 없으면 묻지 않고 Plan 초안의 사실로 quick/light/standard 자동 판정, 금지 조건과 충돌하면 승인 전 선택), `--codex none|mix|max`(Codex 사용 모드 — profile `codexMode`에 저장, 기본 mix. `max`는 서브에이전트까지 Codex 슬롯 모델로 위임해 Claude 토큰 최소화), `--codex-models {슬롯}={provider}/{model}[@{effort}]`(슬롯 `review`·`explore`·`judge`·`write`별 위임 모델 — profile `codexModels` 저장. GLM·Kimi 등 Codex `[model_providers.<id>]`로 정의한 provider 사용 가능), `--hard`, `--no-tdd`. 워크플로우 종료 시 md Workflow Report가 `{REPORT_DIR}`에 아카이브된다. `{REPORT_DIR}`은 `workflow_run.py create`가 정한다: profile `reportDir` 값이 있으면 그 경로, 비었으면 `<doc root>/<project>/`(doc root = `$WORK_LOG_ROOT` → `~/.harness-plugin/work-log/docs`).
 
 워크플로우 외 스킬은 하네스를 직접 호출한다:
 

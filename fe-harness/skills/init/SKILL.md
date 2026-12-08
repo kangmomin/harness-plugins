@@ -140,9 +140,9 @@ user-invocable: true
 #### 3.8 Codex 사용 모드
 
 > "start-workflow의 Codex 사용 모드를 선택해주세요 (`codexMode`):"
-> 1. `mix` — Plan 검증 리뷰만 Codex (기본값)
+> 1. `mix` — Plan 리뷰만 Codex (기본값)
 > 2. `max` — 탐색·판정·구현 서브에이전트까지 Codex 위임 (Claude 토큰 최소화)
-> 3. `none` — Codex 미사용, 리뷰는 Claude 다관점 패널
+> 3. `none` — Codex 미사용, 리뷰는 Claude 에이전트
 
 #### 3.8.1 Codex 위임 모델 (선택 — 3.8이 `none`이면 생략)
 
