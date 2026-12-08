@@ -181,7 +181,7 @@ Plan 규칙:
 > Phase 5 진입 시 MUST: `contract-templates.md`의 "상태 파일 템플릿"대로 `{STATE_FILE}`을 작성하고,
 > `fullstack-tdd.md`의 "TDD 적용 판정"과 "Phase 5: 도메인별 회귀 Baseline 수집"을 수행한다.
 
-상태 파일의 `## Flags`(`MODE: fs / HARD_MODE / TDD / TIER: standard(고정) / CODEX / CODEX_MODELS(`$CODEX_MODELS` 확정값) / RUN_ID / START_SHA`)·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)·`## Plan Verification Log`(Phase 4.4 결과 복사)는 **최초 작성 시 1회** 기록한다. `## Run`은 `run-lifecycle.md`대로 기록한다. `RUN_ID`는 Pre-flight 결과를 사용하고 `START_SHA`만 템플릿 명령으로 수집하며 이후 재생성·수정하지 않는다 (풀스택은 Test Baseline이 도메인별이라 `START_SHA`가 유일한 시작 커밋 기록이다).
+상태 파일의 `## Flags`(`MODE: fs / HARD_MODE / TDD / TIER: standard(고정) / CODEX / CODEX_MODELS(`$CODEX_MODELS` 확정값) / RUN_ID / START_SHA`)·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)·`## Plan Verification Log`(Phase 4.4 결과 복사)는 **최초 작성 시 1회** 기록한다. `## Run`은 템플릿대로 기록한다. `RUN_ID`는 Pre-flight 결과를 사용하고 `START_SHA`만 템플릿 명령으로 수집하며 이후 재생성·수정하지 않는다 (풀스택은 Test Baseline이 도메인별이라 `START_SHA`가 유일한 시작 커밋 기록이다).
 
 여기가 **유저와 대화 가능한 마지막 지점**이다 — baseline 수집이 실패하면 자율 실행 진입 전에 선택지를 제시한다.
 TDD 판정은 **도메인별로 따로** 한다. BE만 SKIP되고 FE는 활성일 수 있다.

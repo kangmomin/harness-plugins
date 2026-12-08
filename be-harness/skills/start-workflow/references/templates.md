@@ -1,5 +1,5 @@
 > 이 문서는 `start-workflow` 스킬의 Phase 5(상태 파일·라이브 노트 생성)와 Phase 12(최종 보고·md 아카이브)에서 로드된다. 단독 실행 금지.
-> `{STATE_FILE}`, `{IMPL_NOTES}`, `{REPORT_DIR}`, `{WORK_REPORT}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다. `{REPORT_DIR}`은 run-lifecycle create/resume 출력값이며 profile에서 다시 읽지 않는다.
+> `{REPORT_DIR}`은 run-lifecycle create/resume 출력값이며 profile에서 다시 읽지 않는다.
 
 # 템플릿 모음
 
@@ -143,7 +143,7 @@ Phase 5 - 자율 실행 시작 (agent: orchestrator, model: 현재 세션, effor
 [Phase 4.2 Plan 리뷰 결과(Verdict / 반영 / 기각+사유) — Phase 5 ①에서 복사. 건너뛰었으면 `SKIPPED:TIER_QUICK` 한 줄]
 
 ## API Contract
-[Phase 4.4 계약 승인·4.5 FE 이슈 결과 — Phase 5 ①에서 복사 (`references/api-contract.md` §5). API 작업이 아니면 `SKIPPED:NO_API_CHANGE` 한 줄]
+[Phase 4.4 계약 승인·4.5 FE 이슈 결과 — Phase 5 ①에서 복사. API 작업이 아니면 `SKIPPED:NO_API_CHANGE` 한 줄]
 - 계약 표: [사용자가 승인한 최종 표]
 - 승인: [시각 | 수정 후 재승인 시각]
 - FE 이슈: [DONE {URL} | SKIPPED:NO_EXTERNAL_CHANGE | SKIPPED:FRONTEND_REPO_EMPTY | SKIPPED:USER_DECLINED | SKIPPED:GH_UNAVAILABLE({오류 1줄})]
@@ -209,7 +209,7 @@ light·quick 티어: 생략 단계(`SKIPPED:TIER_LIGHT`·`SKIPPED:TIER_QUICK`)�
 <!-- "- [ ] {Phase} | {질문} — 영향: {핵심 동작/주변 영향/판단 보류}" -->
 ```
 
-> 4개 섹션 헤더(`## 설계 결정`, `## 편차`, `## 트레이드오프`, `## 미결 질문`)는 정확히 이 형태로 유지한다. Phase 12의 `workflow_archive.py`가 헤더 텍스트로 섹션을 검증하고, 오케스트레이터는 `## 미결 질문`만 읽어 보고서 상단에 표면화한다.
+> 4개 섹션 헤더(`## 설계 결정`, `## 편차`, `## 트레이드오프`, `## 미결 질문`)는 정확히 이 형태로 유지한다.
 
 ## Phase 12 실행 절차
 
@@ -234,7 +234,7 @@ light·quick 티어: 생략 단계(`SKIPPED:TIER_LIGHT`·`SKIPPED:TIER_QUICK`)�
 
 ## Phase 12: md 아카이브
 
-`{WORK_REPORT}`(슬림 보고서)에 실행 요약·상태 파일 전문·Implementation Notes를 부록으로 붙여 `{REPORT_DIR}`에 md 1개로 영구 저장한다. Claude 토큰을 쓰지 않는 결정적 단계이므로 스크립트가 수행한다.
+`{WORK_REPORT}`(슬림 보고서)에 부록 A 실행 요약·B 상태 파일 전문·C Implementation Notes를 붙여 `{REPORT_DIR}`에 md 1개로 영구 저장한다.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py" report \
@@ -243,8 +243,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
   --require-headings "1. 작업 요약,2. 구현 내역,3. 요구사항 대응,4. 품질 루프 결과,5. 문서 동기화,8. Read-back Diff,9. 축소 실행 내역"
 ```
 
-- `task-name-kebab`: Phase 5 브랜치명 또는 Spec 제목을 kebab-case로 (스크립트가 다시 슬러그화한다). `START_SHA`가 `없음`이면 `--start-sha`를 생략한다.
-- 출력 파일: `{REPORT_DIR}/{YYYYMMDD}-{task}-{RUN_ID}-workflow-report.md` — frontmatter(`title / type: report / tags / status: active / created / updated` + 파싱 가능 시 `run_id / tier / escalated / regression_count / touched_paths`) + 보고서 본문 + `## 부록 A: 실행 요약`(시작/종료 SHA·Flags·티어·승격 이력·최종 테스트/E2E 판정·미결 질문 수·커밋 목록) + `## 부록 B: 상태 파일 전문`(헤딩 1단계 강등) + `## 부록 C: Implementation Notes`(원문 verbatim).
+- `task-name-kebab`: Phase 5 브랜치명 또는 Spec 제목을 kebab-case로. `START_SHA`가 `없음`이면 `--start-sha`를 생략한다.
+- 출력 파일: `{REPORT_DIR}/{YYYYMMDD}-{task}-{RUN_ID}-workflow-report.md` (frontmatter와 부록 A·B·C는 스크립트가 붙인다).
   같은 `RUN_ID`의 파일이 이미 있으면(재시도) 재생성하지 않고 그 경로를 출력한다.
 - stdout 두 줄 `경로: …` / `상태: OK|DEGRADED({사유})`. `경로`를 `## Artifacts`의 `workflow-report`에 기록하고 채팅에 출력한다.
   `DEGRADED`(머리글 누락·impl-notes 섹션 누락 등)면 파일은 생성된 것이므로 `Phase Results` 12행 진단에 `script_fallback(workflow_archive:{사유})`만 기록한다.
@@ -318,7 +318,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_archive.py"
 
 ### 9. 축소 실행 내역
 > `agent_retry`·`degraded_fallback`·`tier_escalated`·`script_fallback`·`codex_fallback`·`SKIPPED:BUDGET_PRESERVED`·`SKIPPED:AGENT_DIED`가 한 건도 없으면 "없음"으로 적고 이 섹션을 비운다.
-> `Status`는 상태 코드, `진단`은 진단 분류 — 두 어휘를 한 열에 섞지 않는다 (`docs/skill-authoring.md` §5).
+> `Status`는 상태 코드, `진단`은 진단 분류 — 두 어휘를 한 열에 섞지 않는다.
 
 | Phase | Status | 진단 | 원인·축소 내용 | 재실행 권장 |
 |-------|--------|------|---------------|------------|

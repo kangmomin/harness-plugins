@@ -1,5 +1,5 @@
 > 이 문서는 `start-workflow` 오케스트레이터가 **Pre-flight의 `codexMode`·`codexModels` resolve 직후 1회** Read한다 (재개 포함). 단독 실행 금지.
-> be/fe/common 사본은 byte-identical이다 (`scripts/check_contracts.py`). `{PLUGIN_ROOT}`·`{CWD}`·`{STATE_FILE}`·`{RUN_DIR}`는 호출한 SKILL.md 정의를 따른다.
+> `{PLUGIN_ROOT}` = `${CLAUDE_PLUGIN_ROOT}`의 절대 경로.
 
 # 공통 설정 (`.claude/harness.config.json`) · 리뷰 엔진 · 단계 토글
 
@@ -39,7 +39,6 @@ python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/harness_config.py" res
 - `diagnostics`(`PARSE_ERROR`·`INVALID_KEY`·`UNKNOWN_KEY`)는 1회 고지하고 계속한다. `PARSE_ERROR` = 파일 전체 무시, 그 외 = 그 키만 기본값.
 - 상태 파일 `## Flags`에 출력 `flags`를 그대로 기록한다: `- REVIEW: plan={engine},quality={engine}` · `- STEPS: ocr=on|off,e2e=on|off,simplify=on|off` · (gemini 사용 시) `- GEMINI_MODEL: {model | -}`. 상태 파일 생성 전에는 세션 변수로 보유한다. 불변.
 - **재개**: `## Flags` 값이 기준이다 — 파일을 다시 읽지 않는다. 구 상태 파일(`REVIEW` 없음) → `REVIEW`는 `CODEX`가 `none`이면 `claude`, 그 외 `codex`로, `STEPS`는 전부 `on`으로 보완 기록 + 고지.
-- Workflow Report §1에 `리뷰: {REVIEW} · 단계: {STEPS}` 1줄을 적는다.
 
 ## 2. 리뷰 지점 dispatch
 

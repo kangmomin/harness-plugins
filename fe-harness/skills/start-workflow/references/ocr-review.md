@@ -18,7 +18,7 @@ python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/workflow_scope.py" \
 
 exit 0인 이번 scope.json과 두 diff만 사용한다. 기존 디렉터리·artifact를 덮지 않는다. 코드·index·소유 파일이 수집 중 바뀌어 scope 검증이 실패하면 `BLOCKED:REVIEW_SCOPE`로 처리하며 빈 범위로 대체하지 않는다.
 
-collector는 `ocr delegate preview/rule --format json`의 문자열 `schema_version: "1"` 계약을 확인한다. START_SHA→수집 HEAD의 range와 workspace를 보완하되 preview 결과를 원래 scope와 교집합한다. rule 대상은 그중 `read`의 일반 파일뿐이다. 비소유 untracked 또는 symlink가 있으면 workspace preview를 생략하고 미수집 범위를 보존한다. symlink 대상을 따라 읽지 않으며 삭제는 기존 diff로 검토한다. subprocess는 argv·`--`를 사용하고 호출 환경에만 `OCR_NO_UPDATE=1`을 적용한다. 자동 설치·업데이트·전역 설정 변경은 하지 않는다.
+collector는 OCR을 자동 설치·업데이트하거나 전역 설정을 바꾸지 않는다.
 
 ## 자료와 실패 구분
 

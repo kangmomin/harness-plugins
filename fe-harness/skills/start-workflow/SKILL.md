@@ -300,7 +300,7 @@ Phase 8에서 코드가 수정됐으면 agent-prompts.md의 수정 후 재검증
 
 | 코드 | 의미 |
 |------|------|
-| `DONE` / `IN_PROGRESS` / `PENDING` | Phase 진행 상태 |
+| `DONE` / `IN_PROGRESS` / `PENDING` / `FAIL` | Phase 진행 상태 (`FAIL` = 수행했으나 실패) |
 | `SKIPPED:{사유}` | 조건 미충족으로 건너뜀 (예: `SKIPPED:PROFILE_EMPTY`, `SKIPPED:TASK_TYPE`, `SKIPPED:USER_OPT_OUT`, `SKIPPED:TIER_LIGHT`, `SKIPPED:TIER_QUICK`) |
 | `BLOCKED:{사유}` | 진행 불가 — 사용자 개입 필요 (예: `BLOCKED:BUILD_FAIL`, `BLOCKED:MAX_ITERATIONS`, `BLOCKED:NO_VALID_RED`, `BLOCKED:TEST_NOT_GREEN`) |
 | `PASS` / `WARN` / `FAIL` | 테스트 판정, Read-back 판정 |

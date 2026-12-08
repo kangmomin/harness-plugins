@@ -1,11 +1,6 @@
-> 일반 위임 프롬프트에는 [작업 계약과 실행 원칙](execution-policy.md)의 인계 항목과 정책 경로를 포함한다. 격리 Read-back에는 적용하지 않는다.
-
-> **읽기 전용 agent 입력 계약**: code-verifier/scope-reviewer/component-reviewer/a11y-reviewer 호출 시 오케스트레이터가 검증한 `PROJECT_ROOT`, 현재 실행 범위의 Git diff/log/stat, 이미 실행한 검사 결과를 전달한다. 리뷰어는 Read/Glob/Grep으로 확인한 근거와 누락 자료를 반환하며, 명령 실행·질문·상태 파일 기록은 오케스트레이터가 처리한다.
-
 > 이 문서는 `start-workflow` 스킬의 Phase 6.2(구현), 7(빌드 체크), 9(문서 동기화), 10(PR)에서 로드된다.
 > "공통 규약: 에이전트 사망 처리"는 전 Phase 공통이다 — 사망 발생 시 미로드 상태면 이 문서를 Read한다. 단독 실행 금지.
 > Phase 6.1(Red)의 프롬프트는 `references/tdd.md`, Phase 8(품질 루프)의 프롬프트는 `references/quality-loop.md`에 있다.
-> `{STATE_FILE}`, `{buildCommand}` 등 플레이스홀더 정의는 SKILL.md 본문을 따른다.
 > 각 프롬프트의 "남은 Phase" 목록은 예시다 — 실제 값은 상태 파일 `Remaining Phases` 기준으로 치환한다.
 > 각 `model:`/`effort:`는 Claude 경로 기본값이다. `## Flags`의 `CODEX: max`면 `references/codex-mode.md`의 플러그인 매핑대로 해당 Agent 호출을 Codex 슬롯(`explore`/`judge` 읽기 · `write` 쓰기) 호출로 치환하고, Skill tool을 실행하는 러너 프롬프트에는 §8 포인터 1줄을 추가한다. 쓰기 호출은 §5 쓰기 안전 규칙을 따른다.
 
@@ -41,8 +36,6 @@
 **고지**: `agent_retry`·`degraded_fallback`·`SKIPPED:BUDGET_PRESERVED`·`SKIPPED:AGENT_DIED`가 1건이라도 있으면
 Phase 12 보고서의 "축소 실행 내역" 섹션에 Phase·Status·진단·원인·축소 내용·재실행 권장을 기록한다 (템플릿: `references/templates.md`).
 
-`agent_retry`·`degraded_fallback`은 상태 코드가 아니라 **진단 분류(데이터)**다 — `Phase Results` 표와 보고서 "축소 실행 내역" 표의 셀 안에서만 쓴다.
-
 ## Phase 6.2: 구현 (Green)
 
 구현 프롬프트에 상태 파일의 Spec·Plan 내용(코드·테스트 설계)을 옮겨 적지 않는다. 구현자가 상태 파일을 직접 읽으므로 필요한 섹션 이름만 가리킨다. 아래 템플릿 항목과 `references/execution-policy.md` '인계와 재개'의 필수 인계 항목은 그대로 넣는다.
@@ -77,7 +70,7 @@ TDD가 활성이면(`$TDD = true` 이고 Phase 6.1이 `SKIPPED:*`가 아니면) 
 
 `[TestConflict]` 판정 절차는 `references/tdd.md`의 "Phase 6.2" 섹션을 따른다.
 
-quick(Phase 6.1 = `SKIPPED:TIER_QUICK`)이고 TDD가 활성이면 위 블록 대신 `references/tdd.md`의 "quick 테스트 동반 모드" 블록을 넣는다(quick은 항상 sequential). 반환된 대응 표는 오케스트레이터가 `## Quick Test Evidence`에 기록한다.
+quick(Phase 6.1 = `SKIPPED:TIER_QUICK`)이고 TDD가 활성이면 위 블록 대신 `references/tdd.md`의 "quick 테스트 동반 모드" 블록을 넣는다(quick은 항상 sequential).
 
 ### sequential 모드 (기본)
 
@@ -109,10 +102,6 @@ Agent tool:
 
 상태 파일의 Slices에 정의된 2~3개 슬라이스를 **동시에 병렬 구현**한다.
 writer-safety.md대로 같은 시작 snapshot의 별도 checkout을 배정한다. 실제 cwd/writable root를 worker에 지정할 수 없으면 종료 확인 뒤 순차 실행한다.
-
-**중요**: 병렬 에이전트는 **커밋하지 않는다**. 구현만 수행하고, 커밋은 모든 에이전트 완료 후 오케스트레이터가 일괄 처리한다.
-
-> 병렬 모드에서는 `general-purpose` 에이전트를 사용한다.
 
 슬라이스 수만큼 Agent를 **하나의 메시지에서 동시에** 호출한다:
 

@@ -357,7 +357,7 @@ scope 마감은 references/review-evidence.md의 check-scope와 check-current --
 
 | 코드 | 의미 |
 |------|------|
-| `DONE` / `IN_PROGRESS` / `PENDING` | Phase 진행 상태 |
+| `DONE` / `IN_PROGRESS` / `PENDING` / `FAIL` | Phase 진행 상태 (`FAIL` = 수행했으나 실패) |
 | `SKIPPED:{사유}` | 조건 미충족으로 건너뜀 (예: `SKIPPED:PROFILE_EMPTY`, `SKIPPED:USER_OPT_OUT`, `SKIPPED:NO_TEST_BASIS`, `SKIPPED:TIER_LIGHT`, `SKIPPED:TIER_QUICK`, `SKIPPED:BUDGET_PRESERVED`, `SKIPPED:AGENT_DIED`, `SKIPPED:NO_API_CHANGE`, `SKIPPED:NO_EXTERNAL_CHANGE`, `SKIPPED:FRONTEND_REPO_EMPTY`, `SKIPPED:USER_DECLINED`, `SKIPPED:GH_UNAVAILABLE`) |
 | `BLOCKED:{사유}` | 진행 불가 — 사용자 개입 필요 (예: `BLOCKED:BUILD_FAIL`, `BLOCKED:MAX_ITERATIONS`, `BLOCKED:NO_VALID_RED`, `BLOCKED:REGRESSION_AT_RED`, `BLOCKED:TEST_NOT_GREEN`, `BLOCKED:AGENT_DIED`) |
 | `PASS` / `WARN` / `FAIL` | 테스트 판정, Read-back 판정 |

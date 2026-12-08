@@ -1,16 +1,15 @@
 # 검증 티어 (Verification Tier)
 
 > 이 문서는 `start-workflow` 스킬의 Phase 2(선언 확인), Phase 3.1(산정·판정), Phase 3.4(재판정·승인 기준선), Phase 4·5·7·9(깊이·승격)에서 로드된다. 단독 실행 금지.
-> 플레이스홀더(`{STATE_FILE}`·`{QL_MAX}` 등)는 SKILL.md 본문 정의를 따른다.
 
-티어는 `quick` < `light` < `standard` 3단계다. Plan 초안의 사실로 **코드 복잡도(A)** 와 **영향 범위·회귀 리스크(B)** 를 점수화해, 위험이 낮을수록 추가 리뷰 레이어·루프 상한·E2E 범위를 줄인다. `standard`는 축소 없는 전체 절차다.
-Spec이 정의한 검증(추적 ID 테스트, scope-reviewer, 빌드·타입 체크, 단위 테스트의 회귀 대조)은 어떤 티어에서도 없애지 않는다. quick은 별도 Red 단계 대신 구현 dispatch에서 신규 테스트를 함께 작성하고, §4.1의 증거 게이트로 Spec 대응을 확인한다.
+티어는 `quick` < `light` < `standard` 3단계다.
+Spec이 정의한 검증(추적 ID 테스트, scope-reviewer, 빌드·타입 체크, 단위 테스트의 회귀 대조)은 어떤 티어에서도 없애지 않는다.
 
 ## 1. 선언 (착수 시 · Phase 2 확인 — 3.4 승인 전까지만 변경)
 
 | 채널 | 인정 | 비인정 |
 |------|------|--------|
-| `--tier quick\|light\|standard` | 값 검증은 `assets/workflow_policy.py route`가 먼저 한다 — 허용 밖 값·`-`로 시작하는 토큰·서로 다른 중복 값은 입력 오류(exit 2) | — |
+| `--tier quick\|light\|standard` | 값 검증은 `assets/workflow_policy.py route`가 먼저 한다 | — |
 | 티어 이름을 지목한 명시 지시 | "quick 티어로", "티어는 light", "standard로 올려줘" | "quick하게"·"빨리" |
 | `작업 난이도` 접두 지시 | "작업 난이도: 하", "작업 난이도 중으로" — 하 = quick · 중 = light · 상 = standard | 접두 없는 "난이도 하/상", "간단하게", 요청 본문의 업무 용어(문제 난이도 등) |
 
@@ -94,7 +93,7 @@ Spec이 정의한 검증(추적 ID 테스트, scope-reviewer, 빌드·타입 체
 - **개인정보 처리 UI** = 개인정보를 새로 입력받는 UI, 새 대상에게 보여 주는 UI, 마스킹 해제·로그·캐시·내보내기·외부 전송. 같은 대상이 같은 권한으로 이미 보는 값을 표시하는 것은 제외한다 — 제외 근거(파일:줄)를 Plan에 적고, 근거가 없으면 금지 조건이다.
 - 출력(3.1·3.4): `검증 티어: {T} — 선언 {D|없음}({출처}), 계산 {C} (#{판정 행}: {근거}), A [a]/B [b], 금지 조건 [해당 없음|{항목}]` — Plan과 함께 `ExitPlanMode`에서 승인.
 - **3.4 재판정**: 최종 Plan으로 판정표와 §3을 다시 적용하고(상향만), **승인 기준선 R0**를 확정한다. R0 = 판정 사실(소스 목록·수, A/B 요소값, 금지 조건, 계약 변경, TDD 적용·SKIP 사유, `deferred_e2e` ID) + 수용 예외 + 선언 유지 사유. R0는 이후 갱신하지 않는다.
-- 상태 파일 `## Verification Tier`(템플릿: `references/templates.md`)에 선언·C0(3.1)·R0·유효 티어·수용 예외·승격 이력을 기록하고, `## Flags`의 `TIER`에 유효 티어를 적는다.
+- 상태 파일 `## Verification Tier`를 템플릿(`references/templates.md`)대로 기록하고, `## Flags`의 `TIER`에 유효 티어를 적는다.
 
 ## 3. 선언과 계산의 충돌 (3.1 직후 · 3.4 재판정)
 
@@ -128,23 +127,19 @@ Spec이 정의한 검증(추적 ID 테스트, scope-reviewer, 빌드·타입 체
 | 8 컴포넌트/접근성 리뷰 | component + a11y 병렬 | a11y-reviewer만 (component-reviewer `SKIPPED:TIER_LIGHT`) | `SKIPPED:TIER_QUICK` |
 | 9 PR 필수 kind | §4.2 | §4.2 | §4.2 |
 
-- 표에 없는 단계(7.1)는 티어와 무관하게 같다. `## Quick Test Evidence`가 있으면 티어와 무관하게 7.4·7.5에 §4.1의 게이트·보완을 더한다. 생략 단계의 `SKIPPED:TIER_*`는 도달 시점에 기록한다 — 승격으로 실행될 수 있으므로 미리 기록하지 않는다.
+- 표에 없는 단계(7.1)는 티어와 무관하게 같다. `## Quick Test Evidence`가 있으면 티어와 무관하게 7.4·7.5에 §4.1의 게이트·보완을 더한다.
 
 ### 4.1 quick 테스트 동반 (TDD 활성 시만)
 
 TDD SKIP이면 5.2는 구현만 하고 이 절은 적용하지 않는다.
 
 - **작성 (5.2)**: 구현 프롬프트에 quick 테스트 동반 모드 블록(`references/tdd.md` "Phase 5.2")을 추가한다.
-  - Spec 추적 ID(`AC`·`EC` — unit-test Red 근거 집합과 동일) 근거의 **신규** 테스트만 작성한다.
-  - 기존 테스트(케이스·단언·fixture·스냅샷)는 수정하지 않는다. 충돌하면 `[TestConflict]`로 보고한다.
-  - 작성한 테스트를 직접 실행해 green을 확인한다.
-  - Spec ID ↔ 러너 네이티브 정확 ID ↔ 파일 목록을 반환한다(식별자 규칙: `references/tdd.md`).
-- **기록**: 오케스트레이터는 반환 목록을 상태 파일 `## Quick Test Evidence`에 기록한다. `## TDD Test Map`에는 등재하지 않는다. `test_failures.py`는 Test Map만 읽으므로 quick 테스트의 실패는 baseline에 없는 식별자 = `regression`(→ 승격 ③)으로 분류된다. flaky는 기존 재실행 규칙을 따른다.
+- **기록**: 오케스트레이터는 반환 목록을 상태 파일 `## Quick Test Evidence`에 기록한다. `## TDD Test Map`에는 등재하지 않는다. flaky는 기존 재실행 규칙을 따른다.
 - **종료 증거 게이트**: 7.4 test-loop 단위 테스트 실행 로그 원문(`references/tdd.md`의 verbose/JSON 계약, 첫 실행부터 수집)에서 Evidence의 ID마다 **정확 ID의 PASS 줄**(`✓ {ID}`)을 확인한다. 그 실행에서 실패한 ID가 같은 트리 재실행에서 PASS로 명시돼 `flaky`로 분류되면 재실행 로그의 PASS 줄을 증거로 인정한다(판정 WARN — 수정 뒤 실행은 flaky 증거가 아니다).
   - 다음이면 그 suite 결과를 `INCONCLUSIVE`(검증 미완료)로 기록한다: 미출력 · SKIP·pending·todo · 시작만 출력 · 같은 ID의 선언이 2개 이상(중복 제목) · PASS와 SKIP 혼재.
   - `INCONCLUSIVE`는 테스트 판정 `FAIL`로 취급되므로(result-contract test-summary도 FAIL로 집계) 기존 종료 규칙·`BLOCKED:TEST_NOT_GREEN`·원격 반영 보류를 그대로 따른다.
   - ③의 "판정 불가"(러너 미완주·`unparsed`)가 아니므로 승격하지 않는다. 테스트 자체의 문제는 `[TestConflict]`로 보고하고 `references/tdd.md` 판정표를 따른다 — 단언이 Spec과 다른 테스트 오류만 오케스트레이터가 수정·Evidence 갱신하고, 그 밖의 동결 테스트 문제는 미해결로 Phase 11 결정에 넘긴다.
-- **필수 대응 게이트** (Red 단계가 맡던 Spec ID ↔ 단언 대응을 대신한다)
+- **필수 대응 게이트**
   - 필수 ID 집합 = 승인 Spec의 관측 가능한 추적 ID 전체(`AC`·`EC`) + quick 의무로 넣은 기본 동작 EC. R0가 수용한 `deferred_e2e` ID는 빼고 보고서에 "미검증(E2E 이연)"으로 남긴다.
   - Evidence에 필수 ID마다 테스트가 1개 이상 있어야 한다. 누락·빈 Evidence는 `INCONCLUSIVE`다.
   - 7.5 scope 리뷰가 Evidence의 각 테스트가 해당 ID의 입력·단언(`file:line`)으로 요구를 실제 검증하는지 확인한다(추가 dispatch 없음). 잘못된 대응(예: "결과 동일" EC에 렌더 여부만 보는 기존 테스트 연결)은 scope 이슈다.
@@ -196,7 +191,6 @@ TDD SKIP이면 5.2는 구현만 하고 이 절은 적용하지 않는다.
 **효과**
 - 아직 도달하지 않은 단계는 새 티어대로 실행한다.
 - 지난 단계: quick에서 올라 건너뛴 3.2는 승인 후 실행하지 않고 `미재실행: 3.2`로 기록한다. 5.1은 Phase 5 전(④)이면 실행하고, 그 뒤면 `미재실행: 5.1`로 기록한다.
-- 새 티어 iteration을 최소 1회 보장한다(③은 다음 iteration 보장, ⑥·⑦은 1회 추가). 어떤 경로든 light는 convention lint·lint·smoke E2E·a11y 리뷰, standard는 full E2E와 루프 후 7.2 simplify 스캔·7.7·component 리뷰가 최소 1회 실행된다.
 - **quick 출신 승격 후 E2E**: quick은 E2E baseline이 없다(Phase 4 `SKIPPED:TIER_QUICK`). 승격 뒤 7.4의 E2E 실패는 이번 변경이 원인으로 확인된 것만 수정하고, 나머지는 `unparsed(E2E baseline 없음)`로 보고해 ⑥·Phase 11 결정 항목으로 넘긴다. 사후 실행 결과를 baseline으로 쓰지 않는다.
 - 승격 뒤 필요한 E2E의 환경이 없으면 test-loop의 기존 SKIP 코드(`SKIPPED:DISABLED`·`SKIPPED:NO_E2E_RUNNER` 등)로 기록한다.
 
@@ -204,11 +198,4 @@ TDD SKIP이면 5.2는 구현만 하고 이 절은 적용하지 않는다.
 - `Phase Results` 진단 셀: `tier_escalated({②|③|④|⑥|⑦})`.
 - `## Verification Tier` 승격 이력 행(시점 / 트리거 / 근거 목록 / 조치 / 의무 / 완료)과 `## Flags`의 `TIER`를 **같은 Edit**로 갱신한다. 의무 = 승격으로 생긴 실행 의무(예: `Phase 7 재진입`, `5.1 실행`), 완료 = Y/N.
 - 재개 시 완료 N인 의무를 먼저 처리한다. 다단계 승격은 최종 티어의 의무로 합산한다(상위 티어 실행이 하위 의무를 충족). 이력과 Flags가 다르면 높은 티어를 채택하고 그 의무까지 복원한다. Phase 11 마감 전에 모든 의무의 완료를 확인한다.
-- Workflow Report §1: `검증 티어: {이전} → {최종} ({트리거}, 미재실행: {목록})`.
 - **구 상태 재개**: `TIER: light|standard`는 그대로 쓴다. 신규 필드가 없으면 선언 없음·C0 = TIER로 본다. 출처가 `착수 질문`인 구 선언은 선언으로 그대로 쓴다. 의무 열이 없는 구 이력은 조치 열과 `Phase Results`에서 의무·완료를 복원하고, 근거가 없으면 미완료로 본다(예: `⑦: Phase 7 재진입` + 재진입 결과 없음 → 재진입 수행). baseline은 재수집하지 않는다.
-
-## 6. smoke E2E (light)
-
-- 7.4는 `test-loop --smoke`로 호출한다. 단위 테스트·frozen 모드는 그대로이고 E2E 범위만 `## Related E2E Specs`(Plan 3.1 목록)로 줄어든다. 루프 상한은 §4 표의 값이다.
-- 목록이 `없음`·섹션 부재·파일 미존재·custom `e2eCommand`면 test-loop이 전체 실행으로 폴백하고 `full(smoke 미적용: {사유})`·`full-command`를 보고한다 — 관련 spec 부재일 뿐이므로 기록만 한다(⑥ 아님).
-- test-loop 종료 출력의 `E2E 실행 수준`·최종 상태를 `Phase Results` 7.4 행에 기록한다.

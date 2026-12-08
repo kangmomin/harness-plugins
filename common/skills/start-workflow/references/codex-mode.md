@@ -1,6 +1,5 @@
 > 이 문서는 `/common:start-workflow` 의 **풀스택 경로**(`references/fullstack.md`)에서 오케스트레이터가 **첫 리뷰어/위임 dispatch 직전 1회** Read한다 (재개 포함, 고정 Phase 트리거 없음). 단독 실행 금지.
 > `{STATE_FILE}`, `{CWD}` 등 플레이스홀더 정의는 `fullstack.md` 를 따른다. `{PLUGIN_ROOT}` = `${CLAUDE_PLUGIN_ROOT}`의 절대 경로 (`printf '%s' "$CLAUDE_PLUGIN_ROOT"`로 확인).
-> 마커 사이 공통 블록은 `scripts/sync-codex-mode.py`가 정본(be-harness)에서 생성한 **사본**이다 — 직접 수정하지 않는다. 마커 밖 "플러그인 매핑"만 이 플러그인이 소유한다.
 
 # Codex 사용 모드 (`codexMode`)
 
@@ -18,7 +17,7 @@
 
 - 세 모드 모두 **절차·상한·종료 조건·티어 규칙 불변** — 실행 주체와 리뷰어의 모델·effort만 바뀐다. 검증 티어와 직교한다.
 - **슬롯 라우팅 원칙**: Plan 리뷰·특화 하네스 품질 리뷰 = `review`, 그 외 읽기 전용 판정 = `judge`, 탐색·요약 = `explore`, 쓰기 = `write`. sandbox는 슬롯에 고정된다 (provider·모델과 무관). 두 리뷰 지점의 실행 주체는 공통 설정 `REVIEW`가 최종 결정한다 — `codex`일 때만 이 표의 `review` 슬롯, `gemini`·`claude`는 `review-config.md` §2.
-- **슬롯 기본값** — profile `codexModels`로 슬롯 단위 교체 (§2.1). 아래 표가 저장소 내 OpenAI 모델 리터럴의 유일한 위치다:
+- **슬롯 기본값** — profile `codexModels`로 슬롯 단위 교체 (§2.1):
 
 <!-- codex-mode:defaults-begin -->
 | 슬롯 | 기본 provider / model | 기본 effort | sandbox (고정) |
@@ -30,7 +29,6 @@
 <!-- codex-mode:defaults-end -->
 
 - 지점 ↔ 에이전트·Phase 번호·역할 파일 매핑은 이 문서 하단 "플러그인 매핑" 표가 정의한다.
-- `max`이고 세션 모델이 opus/fable 계열이 아니면 Pre-flight에서 1줄 고지한다 (차단·질문 없음).
 - **단일 작성자**: `{STATE_FILE}`은 오케스트레이터(또는 현재 스킬 러너)만 쓴다. Codex 리프는 구조화된 결과만 반환한다. `{IMPL_NOTES}` append는 직렬 쓰기 작업에만 허용하고, 병렬 슬라이스는 결과로 반환해 오케스트레이터가 append한다.
 
 ## 2. 저장·resolve
@@ -48,7 +46,6 @@
   > 2. `max` — mix + 탐색·판정·구현 서브에이전트를 Codex 슬롯 모델(`explore`·`judge`·`write` — 기본 OpenAI luna·sol)로 위임해 Claude 토큰 최소화
   > 3. `none` — Codex 미사용, 리뷰는 Claude 에이전트"
 - doctor: `codexMode ≠ none`이면 Codex MISSING = **WARN**("실행 시 Claude 폴백 예정", 비차단). `none`이면 `N/A(codexMode=none)`. provider 점검은 §7 doctor 항목.
-- Workflow Report §1에 `Codex 모드: {mode} · 모델: 기본 | {CODEX_MODELS}{ · runtime: fallback(…)}` 1줄을 적는다.
 
 ### 2.1 위임 모델 슬롯 (`codexModels`)
 
@@ -90,7 +87,6 @@
 
 ## 4. 토큰 계약
 
-절감 대상은 **Claude가 직렬화하는 프롬프트·결과(오케스트레이터 컨텍스트)**다. Codex 측 입력 토큰·총비용은 보장 대상이 아니다.
 - 상태 파일 생성 이후의 위임은 파일 내용 대신 **절대 경로 + `required_reads`(파일·섹션 목록)**를 전달한다 — 상태 파일·역할 정의·스킬 규칙은 Codex가 직접 읽는다.
 - 결과 상한: 기존 보고 형식 유지 + 요약 ≤ 15줄 · 근거 `파일:줄` ≤ 5건 · 실패 로그 ≤ 20줄. diff·로그 전문 반환 금지 (상세는 파일에 남긴다).
 - Plan 리뷰는 예외 — 상태 파일 이전 단계이므로 Spec·Plan 전문을 전달한다.
@@ -123,7 +119,7 @@
 
 ## 6. Claude 패널 (`none`의 정규 리뷰 경로 · `mix`/`max`의 리뷰 폴백)
 
-- **`Plan` 타입 읽기 전용 에이전트**: `subagent_type: Plan`으로 실행한다 (시작 컨텍스트가 `general-purpose`보다 작다). 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 그 실행의 남은 `Plan` 타입 호출도 `general-purpose`로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. Plan 리뷰 프롬프트에는 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). Plan 리뷰 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
+- **`Plan` 타입 읽기 전용 에이전트**: `subagent_type: Plan`으로 실행한다. 호스트가 이 타입을 거부하면 `general-purpose`로 바꾸고 1회 고지하며, 그 실행의 남은 `Plan` 타입 호출도 `general-purpose`로 실행한다 — 이 오류는 사망 규약의 재시도로 세지 않는다. Plan 리뷰 프롬프트에는 2줄을 넣는다: "응답의 첫 줄은 `**Verdict**:`다. 구현 계획을 쓰지 않는다. 파일을 만들지 않는다." · "프로젝트 루트의 `CLAUDE.md`와 profile의 컨벤션 문서가 있으면 먼저 Read한다." (이 타입은 CLAUDE.md를 싣지 않는다). Plan 리뷰 응답에 다른 절이 있어도 Verdict·Issues·Suggestions만 쓴다.
   - 사망 재시도: 이 타입의 에이전트가 사망 규약에 걸리면 1차·2차 재시도는 타입만 `general-purpose`로 바꿔 실행한다 (model·effort는 사망 규약 그대로). 그 호출에만 적용한다.
 - **Plan 리뷰** (1회 — be·fe·풀스택 공통. 생략 조건과 관점은 각 Phase가 정한다):
   1. 리뷰어 = `REVIEW`의 `plan` (codex / gemini / claude). claude면 위 `Plan` 타입 에이전트 1개다 — 난이도 ≤ 6 sonnet, ≥ 7 opus, 금지 조건이 있으면 등급표 `Complex` 이상, effort는 등급표. 두 값을 Agent 도구의 `model`·`effort` 인자에 넣고 `description`은 `Phase {번호}`로 시작한다.
@@ -156,7 +152,6 @@
 ## 8. 러너·리프 포인터
 
 - `max`에서 스킬 러너 프롬프트에 1줄 추가: "codexMode: max · 위임 계약: `{PLUGIN_ROOT}/skills/start-workflow/references/codex-mode.md` (러너 내부 수정 리프 = `write` 슬롯/workspace-write, 러너 내부 읽기 전용 판정 리프 = `judge` 슬롯/read-only — 슬롯 값은 `{STATE_FILE}` `## Flags` `CODEX_MODELS`)". 러너는 자기 도구 목록에 MCP가 없으면 결과에 `mcp_missing`을 보고하고 Claude로 수행한다.
-- 리프 스킬은 고정 문단을 복제하지 않고 위 포인터 1줄만 둔다 (대상은 플러그인 매핑의 "러너 대상").
 <!-- codex-mode:common-end -->
 
 ## 플러그인 매핑 (common — 풀스택)
