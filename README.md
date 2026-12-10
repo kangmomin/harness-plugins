@@ -8,6 +8,19 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-12-10 단독 convention-check 가 lint 를 실행하고, LLM 검사를 스크립트로 옮긴다
+
+BE 1.21.0, FE 1.20.0.
+
+- `/convention-check` 기본 실행(인자 없음)이 `lintCommand`·`conventionLintCommand`·`typeCheckCommand` 를 `profile.py run` 으로 실행한다. 판정·처분은 `--lint-only` 의 표를 따른다. 보고만 하고 `--fix` 는 쓰지 않는다.
+- LLM 이 판정하던 검사 중 문법으로 정해지는 것을 `convention_facts.py` 의 새 check 로 옮겼다. 새 줄만 보고, 테스트·stories·생성 파일은 제외한다. 모두 보고만 한다.
+  - BE·FE: `import-alias` (`[IMPORT_ALIAS]` — START 시점의 같은 import 와 다른 alias, Go·JS/TS 한 줄 import), `commit-prefix` (`[COMMIT_PREFIX]` — first-parent 커밋 제목, profile `commitPrefixes`).
+  - FE: `hooks-disable` (`[HOOKS_DISABLE]`), `fe-rules` (default-conventions 1.1·1.2·1.3·5.1·5.3·6.2·6.3 — `any`·`enum`·Props `type`·Props 이름·boolean Prop 접두사·`export default`·화살표 컴포넌트·파일당 컴포넌트 1개·`lodash` 전체 import·Next.js `<img>`). `fe-rules` 는 `default-conventions` 를 적용할 때만 넘긴다.
+- LLM 에 남는 것: `[Assumption]` 누락, SQL 의미 판정, 여러 줄 선언·import, 래퍼 컴포넌트, `[PREV_SESSION]`, atomic 분류, 판단이 필요한 산문 규칙, `unchecked_manifests`.
+- `--lint-only` 와 품질 루프의 convention 단계는 바뀌지 않는다. 새 태그는 보고만이라 루프에서 고칠 것이 없다 (2026-12-02 에 워크플로우에서 뺀 검사다).
+- minmos 는 오버레이로 같은 절차를 따른다.
+- 남은 한계: `lintCommand`·`typeCheckCommand` 는 변경 범위가 아니라 프로젝트 전체를 검사할 수 있다. 로그에 변경 범위 파일이 없는 FAIL 은 `pre_existing` 이다. 새 규칙은 정규식이라 여러 줄 선언을 놓치고, 드물게 오탐한다 (예: JSX 글 안의 `: any`).
+
 ## 2026-12-07 push 전 Assumption Gate 를 hook 으로 강제
 
 common 0.30.0. 이슈 #46.
