@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 
 def git(root, *args):
@@ -44,7 +45,10 @@ def load_literals(filename):
         if len(value) != len(pairs):
             raise ValueError('duplicate literal tag JSON key')
         return value
-    rules = json.loads(Path(filename).read_text(encoding='utf-8'), object_pairs_hook=unique)
+    return validate_literals(json.loads(Path(filename).read_text(encoding='utf-8'), object_pairs_hook=unique))
+
+
+def validate_literals(rules):
     if not isinstance(rules, list):
         raise ValueError('literal tags must be an array')
     seen = set()
@@ -121,10 +125,14 @@ def worktree_tags(cwd, patterns, literals=()):
     return dict(status='DONE', root=str(root), patterns=patterns, tags=found, literal_tags=excluded)
 
 
-def assumption_gate(cwd, base_ref, message_base, literals=()):
+def assumption_gate(cwd, base_ref, message_base, literals=(), *, source_ref='HEAD', use_review=False):
     root = repository(cwd)
-    head, base_sha, message_sha = sha(root, 'HEAD'), sha(root, base_ref), sha(root, message_base)
-    changes = git(root, 'diff', '--no-renames', '--name-only', '-z', base_sha + '...' + head, '--')
+    head, base_sha, message_sha = sha(root, source_ref), sha(root, base_ref), sha(root, message_base)
+    if use_review:
+        literals = reviewed_literals(root, head, base_sha, message_sha)
+    # Why: large branches need only one diff subprocess per file that actually changes a tag.
+    changes = git(root, 'diff', '--no-renames', '--no-ext-diff', '--no-textconv', '-G', r'\[Assumption\]',
+                  '--name-only', '-z', base_sha + '...' + head, '--')
     code_tags, excluded = [], []
     for name in changes.split(b'\0'):
         if not name:
@@ -143,8 +151,8 @@ def assumption_gate(cwd, base_ref, message_base, literals=()):
             message_tags.append(dict(commit=commit_id, message=body))
     if pieces[-1].strip():
         raise ValueError('INCOMPLETE_GIT_LOG_RECORD')
-    if sha(root, 'HEAD') != head:
-        raise ValueError('HEAD_CHANGED: scan again')
+    if sha(root, source_ref) != head or sha(root, base_ref) != base_sha or sha(root, message_base) != message_sha:
+        raise ValueError('REF_CHANGED: scan again')
     return dict(status='PASS' if not code_tags and not message_tags else 'BLOCKED:ASSUMPTION_UNRESOLVED',
                 root=str(root), head=head, base_sha=base_sha, message_base_sha=message_sha,
                 code_tags=code_tags, message_tags=message_tags, literal_tags=excluded)
@@ -154,12 +162,31 @@ def marker(root):
     return Path(root) / os.fsdecode(git(root, 'rev-parse', '--git-path', 'harness-assumption-pass').rstrip(b'\n'))
 
 
-def passed(root):
-    """HEAD SHA of the last Gate PASS in this worktree, or None. hooks/push_gate.py reads it."""
+def reviewed_literals(root, head, base_sha, message_sha):
+    """Only replay exact line exceptions. An old PASS is never a push decision."""
     try:
-        return marker(root).read_text(encoding='ascii').strip()
+        data = json.loads(marker(root).read_text(encoding='utf-8'))
+        if (isinstance(data, dict) and data.get('version') == 1 and data.get('head') == head
+                and data.get('base_sha') == base_sha and data.get('message_base_sha') == message_sha):
+            return validate_literals(data.get('literal_tags'))
     except (OSError, ValueError):
-        return None
+        pass
+    return []
+
+
+def save_review(result):
+    path = marker(result['root'])
+    data = {key: result[key] for key in ('head', 'base_sha', 'message_base_sha')}
+    data['version'] = 1
+    data['literal_tags'] = [{key: tag[key] for key in ('path', 'line', 'sha256', 'reason')}
+                            for tag in result['literal_tags']]
+    fd, temp = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(data, stream)
+        os.replace(temp, path)
+    finally:
+        Path(temp).unlink(missing_ok=True)
 
 
 def main():
@@ -188,8 +215,9 @@ def main():
                 raise ValueError('message-base is required; absence is not an empty commit range')
             result = assumption_gate(args.cwd, args.base_ref, args.message_base, literals)
             if result['status'] == 'PASS':
-                # Why: the push hook knows no literal-tag review; a PASS for this HEAD lets its push go.
-                marker(result['root']).write_text(result['head'] + '\n', encoding='ascii')
+                save_review(result)
+            else:
+                marker(result['root']).unlink(missing_ok=True)
         print(json.dumps(result, ensure_ascii=True, indent=2))
         return 0 if result.get('status', 'PASS') in ('PASS', 'DONE') else 1
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:

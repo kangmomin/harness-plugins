@@ -181,7 +181,7 @@ TDD SKIP이면 5.2는 구현만 하고 이 절은 적용하지 않는다.
 
 ### 4.2 필수 kind · 마감
 
-- PR 직전 `check-current`의 필수 kind는 유효 티어와 profile 명령 설정으로 **정적으로** 정한다(실행 이력으로 정하지 않음). quick = 설정된 `unit` · `build` · `typecheck` — `unit`은 `{testCommand}` 또는 `{testRunner}` fallback이 있으면 필수다. light·standard = 기존 필수 검증 그대로(`references/agent-prompts.md` Phase 8 끝).
+- PR 직전 `check-current`의 필수 kind는 유효 티어와 profile 명령 설정으로 **정적으로** 정한다(실행 이력으로 정하지 않음). quick = 설정된 `unit` · `build` · `typecheck` — `unit`은 `{testCommand}` 또는 `{testRunner}` fallback이 있으면 필수다. light·standard = 기존 필수 검증 그대로(`references/agent-prompts.md` Phase 8 끝). 테스트 항목은 `references/review-config.md` §6 Test Plan의 required_tests를 사용한다.
 - finalization 재검증은 현재 티어의 검증 집합을 따른다 — 생략 단계를 자동 복원하지 않는다.
 - 7.5 scope는 루프 iteration마다 1회 실행한다. 이후 트리가 바뀌면(문서 · VERSION 등) `references/finalization.md`의 재검증 규칙을 따른다.
 - 재진입·재실행은 `references/result-contract.md`의 "새 iteration" 규칙을 그대로 쓴다(새 카운터 없음).

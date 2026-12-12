@@ -102,17 +102,17 @@ git branch --show-current
 | 대상 | 범위 | 처리 |
 |------|------|------|
 | 코드 태그 | 브랜치 전체 diff(`{base}...HEAD`)의 **추가된 라인** | 하드 게이트 — 해소 전 push 금지 |
-| 커밋 메시지 태그 | **미push 커밋**(`@{upstream}..HEAD`, upstream 없으면 `{base}..HEAD`)의 본문 | 하드 게이트 — 해소 전 push 금지 |
+| 커밋 메시지 태그 | **미push 커밋**(대상 원격 추적 ref부터 HEAD까지, 없으면 `{base}..HEAD`)의 본문 | 하드 게이트 — 해소 전 push 금지 |
 | 이미 push된 커밋 메시지의 태그 | 재작성 불가 (force-push 금지) | WARN 보고만 |
 
-코드 base는 기존 PR base 또는 commit-pr Step 0의 BASE_REF를 재사용한다. 단독 실행은 명시 base·프로젝트 mainBranch·원격 기본 브랜치를 근거로 먼저 결정한다. **동일 feature upstream은 코드 base가 아니다.** 메시지 범위는 실제 존재하는 push upstream, 없으면 확정 base다. ref 부재와 Git 명령 실패를 구분한다. `{COMMON_ROOT}`는 설치된 common 플러그인 루트(이 스킬 디렉터리의 `../..`)다.
+코드 base는 기존 PR base 또는 commit-pr Step 0의 BASE_REF를 재사용한다. 단독 실행은 명시 base·프로젝트 mainBranch·원격 기본 브랜치를 근거로 먼저 결정한다. **동일 feature upstream은 코드 base가 아니다.** 메시지는 실제 push 대상의 원격 추적 ref(기본 push는 @{push})부터 검사하고, 없으면 확정 base부터 검사한다. 다른 브랜치를 추적하는 upstream으로 범위를 줄이지 않는다. ref 부재와 Git 명령 실패를 구분한다. `{COMMON_ROOT}`는 설치된 common 플러그인 루트(이 스킬 디렉터리의 `../..`)다.
 
 ```bash
 python3 -I -B "{COMMON_ROOT}/skills/commit/assets/git_checks.py" assumptions \
   --cwd "{CWD}" --base-ref "{BASE_REF}" --message-base "{UPSTREAM_OR_BASE_REF}"
 ```
 
-- PASS면 helper가 git dir의 `harness-assumption-pass`에 head SHA를 기록한다. common의 `PreToolUse` hook(`hooks/push_gate.py`)은 이 기록이 현재 HEAD와 같거나 자체 검사가 PASS일 때만 `git push`를 허용한다.
+- PASS면 helper가 git dir의 `harness-assumption-pass`에 소스·base·메시지 기준 SHA와 검토한 리터럴의 경로·줄·해시·사유를 저장한다. 훅은 세 SHA가 모두 일치할 때만 이 예외를 다시 적용한다. 다른 base를 사용해 훅에서 거부되면 훅이 표시한 범위로 다시 확인한다. 커밋 메시지에는 예외를 적용하지 않는다.
 - helper exit 0 + status PASS일 때만 통과한다. exit 1은 태그 발견, exit 2는 Git/파싱 실패다. 파이프라인 마지막 grep의 종료 코드로 판정하지 않는다.
 - 실제 diff hunk의 추가 내용만 검사하므로 파일명/header의 `[Assumption]`은 태그가 아니다. 코드와 미push 메시지 범위를 구분하고 결과의 head SHA를 저장한다.
 - 브랜치가 만들지 않은 레거시 라인은 대상이 아니다. 이미 push된 메시지는 WARN이며 재작성하지 않는다.

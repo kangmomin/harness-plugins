@@ -1,6 +1,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -11,6 +13,33 @@ spec.loader.exec_module(hc)
 
 
 class HarnessConfigTests(unittest.TestCase):
+    def test_native_host_is_independent_of_claude_delegation(self):
+        for mode in ('none', 'mix', 'max'):
+            result = self.run_with(None, host='codex', codex_mode=mode)
+            self.assertEqual('plan=codex,quality=codex', result['flags']['REVIEW'])
+            self.assertEqual('none', result['values']['codexMode'])
+        review = {'engine': 'claude', 'points': {'quality': False}}
+        result = self.run_with({'review': review}, host='codex')
+        self.assertEqual('plan=claude,quality=codex', result['flags']['REVIEW'])
+        review['enabled'] = False
+        self.assertEqual('plan=codex,quality=codex', self.run_with({'review': review}, host='codex')['flags']['REVIEW'])
+        with self.assertRaises(ValueError):
+            self.run_with(None, host='unknown')
+
+    def test_resolve_and_test_plan_cli_use_the_real_profile_format(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cwd = Path(directory)
+            (cwd / 'package.json').write_text(json.dumps({'scripts': {'test': 'jest', 'e2e': 'playwright test'}}))
+            config = json.loads(subprocess.check_output([sys.executable, str(SCRIPT), 'resolve',
+                                '--cwd', directory, '--codex-mode', 'none']))
+            profile = SCRIPT.parents[4] / 'fe-harness/skills/config/assets/profile.py'
+            raw = subprocess.check_output([sys.executable, str(profile), 'resolve', '--cwd', directory, '--domain', 'fe'])
+            plan = json.loads(subprocess.check_output([sys.executable, str(SCRIPT), 'test-plan', '--domain', 'fe',
+                              '--tier', 'light', '--steps', config['flags']['STEPS']], input=raw))
+            self.assertEqual(['unit', 'e2e'], plan['required_tests'])
+            self.assertEqual(['scope', 'unit', 'e2e'], plan['required'])
+            self.assertEqual(['--smoke', '--max-iter', '2'], plan['loop_args'])
+
     def run_with(self, config, **kw):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -61,6 +90,32 @@ class HarnessConfigTests(unittest.TestCase):
         self.assertTrue(result['values']['steps.e2e'])
         self.assertEqual(('flag', True), (result['sources']['steps.reflect'], result['values']['steps.reflect']))
         self.assertEqual('ocr=off,e2e=on,simplify=on,reflect=on', result['flags']['STEPS'])
+
+    def test_frozen_steps_control_test_phases_and_promotion(self):
+        profile = {'values': {'serverUrl': 'http://localhost:3000'}, 'commands': {
+            key: {'value': 'run'} for key in ('testCommand', 'makeTestCommand', 'e2eCommand', 'runServerCommand')}}
+        on = self.run_with(None)['flags']['STEPS']
+        off = self.run_with({'steps': {'e2e': False}})['flags']['STEPS']
+        for domain in ('be', 'fe'):
+            suites = ['unit', 'integration'] if domain == 'be' else ['unit']
+            for tier, cap in [('quick', '2'), ('light', '2'), ('standard', '3')]:
+                with self.subTest(domain=domain, tier=tier):
+                    plan = hc.test_plan(domain, tier, off, profile)
+                    self.assertEqual(plan['e2e_skip'], 'SKIPPED:TIER_QUICK' if tier == 'quick' else 'SKIPPED:CONFIG')
+                    self.assertEqual(plan['required_tests'], suites)
+                    self.assertEqual(plan['loop_args'], [] if domain == 'be' else ['--unit-only', '--max-iter', cap])
+                    enabled = hc.test_plan(domain, tier, on, profile)
+                    if tier != 'quick':
+                        self.assertEqual(enabled['required_tests'], suites + ['e2e'])
+                        self.assertEqual(enabled['loop_args'], (['--smoke'] if tier == 'light' else []) + ['--max-iter', cap])
+        profile['commands']['makeTestCommand']['value'] = ''
+        self.assertEqual(['unit'], hc.test_plan('be', 'standard', off, profile)['suites'])
+        profile['values']['e2eRunner'] = 'none'
+        self.assertEqual(['unit'], hc.test_plan('fe', 'standard', on, profile)['required_tests'])
+        with self.assertRaises(ValueError):
+            hc.test_plan('fe', 'light', 'e2e=on,e2e=off', profile)
+        with self.assertRaises(ValueError):
+            hc.test_plan('fe', 'light', on, {})
 
     def test_invalid_key_only_drops_that_key(self):
         result = self.run_with({'version': 1, 'review': {'engine': 'gpt', 'points': {'plan': 'no'}},

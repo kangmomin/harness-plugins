@@ -16,6 +16,7 @@ SCRIPT = ROOT / 'work-log/skills/after-meeting/assets/after_meeting.py'
 spec = importlib.util.spec_from_file_location('after_meeting', SCRIPT)
 stt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stt)
+POSIX_PUBLISH = unittest.skipUnless(os.name == 'posix', 'requires POSIX directory descriptors')
 
 SAMPLE = (
     '00:19 참석자 1\n'
@@ -61,7 +62,7 @@ class AfterMeetingTests(unittest.TestCase):
 
     def run_apply(self, *extra, src=None):
         log = self.scratch / ('log%d.json' % len(list(self.scratch.iterdir())))
-        result = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'apply', '--root', str(self.root),
+        result = subprocess.run([sys.executable, '-X', 'utf8', '-I', '-B', str(SCRIPT), 'apply', '--root', str(self.root),
                                  '--src', str(src or self.src), '--log', str(log), *extra], capture_output=True, text=True)
         self.assertTrue(log.is_file(), 'helper wrote no log: ' + result.stderr)
         return result.returncode, json.loads(log.read_text(encoding='utf-8')), result.stdout
@@ -97,7 +98,7 @@ class AfterMeetingTests(unittest.TestCase):
 
     def test_nfd_input_is_normalized_and_crlf_folded(self):
         nfd = self.root / 'meeting' / 'nfd.txt'
-        nfd.write_text(unicodedata.normalize('NFD', '00:01 참석자 1\r\n상주님 발언\r\n'), encoding='utf-8')
+        nfd.write_bytes(unicodedata.normalize('NFD', '00:01 참석자 1\r\n상주님 발언\r\n').encode('utf-8'))
         body = self.scratch / 'nfd-body.txt'
         code, log, _ = self.run_apply('--rules', self.write_json('r.json', {'global': [['상주님', '상준님']]}),
                                       '--out-body', str(body), src=nfd)
@@ -199,6 +200,22 @@ class AfterMeetingTests(unittest.TestCase):
             self.assertEqual(2, code)
             self.assertEqual(kind, log['failures'][0]['kind'])
 
+    def test_preview_survives_missing_posix_publish_support(self):
+        destination = self.root / 'docs' / 'out.md'
+        with unittest.mock.patch.object(stt, 'DIR_FLAGS', None):
+            with self.assertRaises(stt.Fail) as blocked:
+                stt.publish(self.root, self.src, destination, 'content')
+            self.assertEqual('unsupported_platform', blocked.exception.record['kind'])
+        if stt.DIR_FLAGS is None:
+            body = self.scratch / 'preview.md'
+            code, log, _ = self.run_apply(*self.md_args(destination), '--out-body', str(body))
+            self.assertEqual(2, code)
+            self.assertEqual('unsupported_platform', log['failures'][0]['kind'])
+            self.assertEqual(SAMPLE.encode(), body.read_bytes())
+            self.assertEqual([], log['outputs'])
+        self.assertFalse(destination.parent.exists())
+
+    @POSIX_PUBLISH
     def test_assemble_publishes_md_exclusively(self):
         out_md = self.root / 'docs' / 'out.md'
         code, log, _ = self.run_apply(*self.md_args(out_md), '--expect-turns', '5')
@@ -222,6 +239,7 @@ class AfterMeetingTests(unittest.TestCase):
         self.assertFalse(second_md.exists())
         self.assertEqual(64, len(log['body_sha256']))
 
+    @POSIX_PUBLISH
     def test_publish_refuses_outside_root_and_source_overwrite(self):
         code, log, _ = self.run_apply(*self.md_args(self.base / 'escape.md'))
         self.assertEqual(2, code)
@@ -246,6 +264,7 @@ class AfterMeetingTests(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertEqual('outside_root', log['failures'][0]['kind'])
 
+    @POSIX_PUBLISH
     def test_publish_pins_parent_directory_against_swap_after_check(self):
         parent = self.root / 'new-dir'
         parent.mkdir()
@@ -287,6 +306,7 @@ class AfterMeetingTests(unittest.TestCase):
         self.addCleanup(restore)
         return temp, moved, decoy, swap
 
+    @POSIX_PUBLISH
     def test_publish_refuses_when_an_ancestor_of_root_is_already_a_symlink(self):
         temp, moved, decoy, swap = self._swap_ancestor_fixture()
         swap()  # publish 가 root 를 해석하기 전에 상위가 이미 바뀐 상황 — resolve() 를 썼다면 decoy 를 root 로 받아들인다
@@ -297,6 +317,7 @@ class AfterMeetingTests(unittest.TestCase):
         self.assertEqual([], list((decoy / 'vault' / 'meeting').iterdir()), 'nothing may land behind the swapped ancestor')
         self.assertFalse((moved / 'vault' / 'meeting' / 'escape.txt').exists())
 
+    @POSIX_PUBLISH
     def test_publish_refuses_when_an_ancestor_of_root_becomes_a_symlink_during_the_walk(self):
         temp, moved, decoy, swap = self._swap_ancestor_fixture()
         original_open, fired = os.open, []
@@ -317,6 +338,7 @@ class AfterMeetingTests(unittest.TestCase):
         self.assertEqual([], list((decoy / 'vault' / 'meeting').iterdir()), 'nothing may land behind the swapped ancestor')
         self.assertFalse((moved / 'vault' / 'meeting' / 'escape.txt').exists())
 
+    @POSIX_PUBLISH
     def test_publish_tolerates_concurrent_creation_of_a_new_parent_folder(self):
         original_mkdir = os.mkdir
 
@@ -339,6 +361,7 @@ class AfterMeetingTests(unittest.TestCase):
         # 남은 (?) 가 어절에 하나뿐이면 다시 어절 전체가 한 마커가 된다
         self.assertEqual(['상준님과상우님(?)이', '왔다(?)'], [m['phrase'] for m in stt.extract_markers(turns)])
 
+    @POSIX_PUBLISH
     def test_concurrent_publish_lets_exactly_one_writer_win(self):
         dst = self.root / 'meeting' / 'race.txt'
         jobs = [(str(self.root), str(self.src), str(dst), 'writer %d\n' % i) for i in range(6)]

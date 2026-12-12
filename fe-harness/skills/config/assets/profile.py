@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import signal
 import stat
 import subprocess
@@ -16,7 +17,6 @@ import tempfile
 try:
     import fcntl
 except ImportError:
-    # Why: Windows에는 fcntl이 없다. 읽기 전용 resolve는 잠금 없이 동작해야 한다.
     fcntl = None
 
 
@@ -507,7 +507,7 @@ def resolve(cwd, domain, home=None):
     commands = {k: {"value": v, "source": sources[k]} for k, v in values.items() if k.endswith("Command")}
     if domain == "fe":
         # Execute only the project's installed runner; package-manager exec may download.
-        runner_exec = lambda runner: shlex.quote(str(cwd.resolve() / "node_modules" / ".bin" / runner))
+        runner_exec = lambda runner: shlex.quote((cwd.resolve() / "node_modules" / ".bin" / runner).as_posix())
         for key, runner_key, suffix in (("testCommand", "testRunner", " run" if values.get("testRunner") == "vitest" else ""), ("e2eCommand", "e2eRunner", " test" if values.get("e2eRunner") == "playwright" else " run")):
             runner = values.get(runner_key)
             if runner == "none":
@@ -530,10 +530,11 @@ class Interrupted(Exception):
 
 def run_command(command, cwd, timeout):
     """bash -c 실행. timeout이 있으면 새 세션으로 띄워 초과·부모 신호 시 프로세스 그룹을 TERM → KILL로 정리한다."""
+    bash = shutil.which("bash") or "bash"
     if timeout is None:
-        return subprocess.run(["bash", "-c", command], cwd=cwd).returncode, None, None
+        return subprocess.run([bash, "-c", command], cwd=cwd).returncode, None, None
     group = hasattr(os, "killpg")
-    proc = subprocess.Popen(["bash", "-c", command], cwd=cwd, start_new_session=group)
+    proc = subprocess.Popen([bash, "-c", command], cwd=cwd, start_new_session=group)
 
     def stop():
         if not group:
@@ -568,15 +569,25 @@ def run_command(command, cwd, timeout):
 
 
 def apply(path, original, rendered, expected_sha):
-    if fcntl is None:
-        raise ProfileError("LOCK_UNAVAILABLE: fcntl 없음 — 이 플랫폼에서는 profile을 수정하지 않음")
     if hashlib.sha256(original).hexdigest() != expected_sha:
         raise ProfileError("STALE_PROFILE: expected hash differs")
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    if fcntl is not None:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    elif os.name == "nt":
+        # Why: Windows cannot atomically replace an open profile. Lock an exclusive sibling until close.
+        guard = Path(path).with_name("." + Path(path).name + ".lock")
+        if guard.is_symlink():
+            raise ProfileError("LOCK_UNAVAILABLE: symlinked profile lock")
+        fd = os.open(guard, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_TEMPORARY, 0o600)
+    else:
+        raise ProfileError("LOCK_UNAVAILABLE: no profile lock on this platform")
     tmp = None
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        before = os.fstat(fd)
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            before = os.fstat(fd)
+        else:
+            before = os.lstat(path)
         current = os.stat(path, follow_symlinks=False)
         if not stat.S_ISREG(before.st_mode) or (before.st_dev, before.st_ino) != (current.st_dev, current.st_ino) or Path(path).read_bytes() != original:
             raise ProfileError("STALE_PROFILE: changed since read")
@@ -586,8 +597,11 @@ def apply(path, original, rendered, expected_sha):
         with os.fdopen(tmp_fd, "wb") as out:
             out.write(rendered)
             out.flush()
-            os.fchown(out.fileno(), before.st_uid, before.st_gid)
-            os.fchmod(out.fileno(), stat.S_IMODE(before.st_mode))
+            if os.name == "nt":
+                os.chmod(tmp, stat.S_IMODE(before.st_mode))
+            else:
+                os.fchown(out.fileno(), before.st_uid, before.st_gid)
+                os.fchmod(out.fileno(), stat.S_IMODE(before.st_mode))
             os.fsync(out.fileno())
         current = os.stat(path, follow_symlinks=False)
         if (before.st_dev, before.st_ino) != (current.st_dev, current.st_ino) or Path(path).read_bytes() != original:

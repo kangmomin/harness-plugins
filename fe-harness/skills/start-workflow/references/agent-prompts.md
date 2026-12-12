@@ -90,7 +90,7 @@ TDD가 비활성이면 테스트·`--expect` 줄 없이 lint·typecheck·build�
 
 ### 중간 E2E (5.2 — 전역 영향 위임 뒤)
 
-유효 티어가 quick이 아니고 위임의 커밋이 `## Global Impact Paths`에 해당할 때만(값 `없음`이면 중간 E2E 없음) 그 위임 뒤 오케스트레이터가 실행한다. 범위 = `## Related E2E Specs`(`없음`이면 full). 화면 커밋 사이에는 실행하지 않는다. 절차 = test-loop Step 2의 run-context·락·명령 선택·`e2eResetCommand`(실행·분류만, 수정 없음).
+Test Plan의 `e2e_skip`이 null이고 위임의 커밋이 `## Global Impact Paths`에 해당할 때만(값 `없음`이면 중간 E2E 없음) 그 위임 뒤 오케스트레이터가 실행한다. 범위 = `## Related E2E Specs`(`없음`이면 full). 화면 커밋 사이에는 실행하지 않는다. 절차 = test-loop Step 2의 run-context·락·명령 선택·`e2eResetCommand`(실행·분류만, 수정 없음).
 - **진단 이력**: `Phase Results`에 `5.2 중간 E2E {SHA7}` 행을 남기고 RESULTS_FILE에는 기록하지 않는다. 최종 판정은 7.4의 현재 트리 실행뿐이다(5.2 끝 별도 full 없음).
 - **분류**: test-loop "frozen 모드"의 E2E 규칙 — e2e baseline 행이 완주 Y면 `test_failures.py --runner playwright --suite e2e --baseline`, `SKIPPED:*`·미수집이면 변경 귀속이 확인된 실패만 수정 대상.
 - **인계**: 실패는 진행 중 위임의 종료 배리어 뒤 커밋된 HEAD·clean 트리에서 해당 spec만 재확인하고(재확인 SHA를 행에 기록) `regression`·`new_red`만 다음 위임(없으면 5.2 끝 수정 위임)에 frozen·`[TestConflict]` 규칙과 함께 전달한다. `pre_existing`·`flaky`·판정 불가는 기존 처리.
@@ -180,7 +180,8 @@ Agent tool:
   model: [테스트 실패 심각도 기준 선택]
   effort: [테스트 실패 심각도 기준 선택]
   prompt: |
-    프로젝트 루트 {CWD}에서 Skill tool로 /fe-harness:test-loop {TIER = light면 `--smoke` · quick이면 `--unit-only`} --max-iter {TIER = standard면 3, 그 외 2} 를 실행하세요.
+    프로젝트 루트 {CWD}에서 Skill tool로 /fe-harness:test-loop {Test Plan.loop_args} 를 실행하세요.
+    활성 E2E는 러너의 파일·프로젝트·전체 테스트명, 실제 결과, 조작과 관측값을 케이스별로 반환하세요.
     상태 파일 `{STATE_FILE}`을 읽고 Phase 7.4 상태를 갱신하세요.
     배정 model/effort: {model}/{effort}
 
@@ -208,6 +209,7 @@ Agent tool:
 ```
 
 - `E2E 실행 수준`·최종 상태를 `Phase Results` 7.4 행에 기록한다. 승격 ③은 **관측 누적**(수정 전 실행 포함 — 수정으로 해결된 regression도 발화), ⑥은 light의 `UNRESOLVED`에 E2E 실패 잔존으로 판정한다 (`references/verification-tier.md` §5 — 종료 조건 평가 전에 적용).
+- 오케스트레이터가 최종 판정 실행을 `result-contract.md`의 BROWSER 형식으로 등록한다. 대상과 케이스는 계획한 범위로 고정하고 누락된 테스트를 제외하지 않는다. Test Plan의 `e2e_skip`에 값이 있으면 그 사유를 기록한다.
 - Test Map이 있으면 오케스트레이터가 dispatch 전에 `{RUN_DIR}/expect-final.txt`(Test Map 단위 테스트 전체 = `pass`, `cannot_compile`·`deferred_e2e` 제외)를 만든다. Phase 4 "실패 대조만" 수용이면 이 줄과 프롬프트의 `--expect` 지시를 뺀다.
 - 테스트 판정과 RESULTS_FILE `kind:unit`의 `regression_count`는 **최종 분류**(최종 트리의 마지막 실행)로 기록한다. Evidence PASS 증거 미충족이나 필수 ID의 Evidence 누락이면 `kind:unit` 결과를 `INCONCLUSIVE`로 기록한다 (`references/verification-tier.md` §4.1 — 승격 ③의 판정 불가가 아니다).
 
@@ -432,7 +434,7 @@ Agent tool (병렬 2):
 
 **Phase 8 수정 후 재검증(티어·변경 파일 수와 무관)**: 수정이 한 파일이라도 발생하면 Phase 6의 관련 build/type와 Phase 7의 lint/unit/E2E를 다시 실행한다. 의미·인터페이스가 바뀌면 Read-back도 새 파일 목록으로 다시 수행한다. standard도 동일하며 승격 여부로 이 단계를 생략하지 않는다. 결과 JSON에 새 iteration·phase·tested_tree를 기록하고 과거 결과는 유지한다. 영향 없는 검증도 현재 tree로 재실행하거나 명시 근거를 가진 SKIP 결과를 새로 기록하며 과거 PASS의 tree만 바꿔 쓰지 않는다.
 
-PR 전 `workflow_results.py check-current "{RESULTS_FILE}" --run-id "{RUN_ID}" --cwd "{CWD}"`를 실행한다. 이번 변경에 필요한 검증 kind는 `--require`로 각각 전달한다 — light·standard는 unit/build/lint/typecheck, 활성 E2E, 필요한 readback, quick은 설정된 unit/build/typecheck(unit은 `{testCommand}` 또는 `{testRunner}` fallback이 있으면 필수). 필수 kind는 유효 티어와 profile 설정으로 정적으로 정한다 (`references/verification-tier.md` §4.2). fresh 검사는 성공 verdict를 대신하지 않으며 기존 FAIL/BLOCKED 정책도 적용한다. stale·미완료·필수 결과 누락이면 Phase 9로 이동하지 말고 필요한 검증으로 돌아간다. 워크트리와 index의 내용이 다르면 검증한 내용만 commit되도록 먼저 정합성을 맞춘다.
+PR 전 `workflow_results.py check-current --gate-tests "{RESULTS_FILE}" --run-id "{RUN_ID}" --cwd "{CWD}"`를 실행한다. Test Plan의 required_tests 및 기존 필수 검증 kind는 `--require`로 각각 전달한다 — light·standard는 설정된 unit/build/lint/typecheck, 활성 E2E, 필요한 readback, quick은 설정된 unit/build/typecheck(unit은 `{testCommand}` 또는 `{testRunner}` fallback이 있으면 필수). 필수 kind는 유효 티어와 profile 설정으로 정적으로 정한다 (`references/verification-tier.md` §4.2). fresh 검사는 성공 verdict를 대신하지 않으며 기존 FAIL/BLOCKED 정책도 적용한다. stale·미완료·필수 결과 누락이면 Phase 9로 이동하지 말고 필요한 검증으로 돌아간다. 워크트리와 index의 내용이 다르면 검증한 내용만 commit되도록 먼저 정합성을 맞춘다.
 
 
 **light**: 병렬 2가 아니라 `a11y-reviewer`만 단독 호출한다. component-reviewer는 `Phase Results`에 `SKIPPED:TIER_LIGHT`로 기록한다 (승격으로 standard가 됐다면 둘 다 실행).

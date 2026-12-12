@@ -18,6 +18,8 @@
 
 ## 검증된 bytes freeze와 전송
 
+문서만 확인하려면 `assets/apidog_contract.py validate OPENAPI.json`에 OAS 문서를 전달한다. 성공은 `VALID`이며 전송 승인이나 요청 고정을 뜻하지 않는다. `freeze`와 `request`에는 POSIX 소유자·권한과 심볼릭 링크 방지 기능이 필요하다. Windows 등 미지원 환경에서는 `BLOCKED:APIDOG: POSIX_ARTIFACTS_REQUIRED`로 중단한다. 임시 파일을 직접 만들거나 검증을 건너뛰어 전송하지 않는다.
+
 1. `freeze` 입력은 `{run_id,target,document,directory?}`. target은 위 일곱 필드를 모두 포함한다. helper는 완전한 OAS 문서를 설치된 `openapi-spec-validator`로 검증한다. 없으면 `BLOCKED:OPENAPI_VALIDATOR_MISSING`; push 중 자동 다운로드하지 않는다. 저장소 fixture의 검증 버전은 `openapi-spec-validator==0.7.2`다.
 2. helper가 만드는 `apidog-run-<random>` 디렉터리는 실행별 exclusive 0700, `openapi.json`·`request.json`·`receipt.json`은 exclusive 0600이다. JSON도 OAS import input으로 사용할 수 있다. endpoint slug만 같은 공유 `/tmp` 파일을 만들지 않는다.
 3. 반환 receipt의 run/target/payload SHA-256/request SHA-256을 **오케스트레이터 상태/메모리에 보관**한다. 나중에 같은 디렉터리의 receipt를 다시 읽어 원래 검증 증거로 교체하지 않는다. helper는 파일 위변조 방지 서명 시스템이 아니다.

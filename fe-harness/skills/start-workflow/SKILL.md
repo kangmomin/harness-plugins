@@ -252,7 +252,9 @@ for iteration in 1..{PLAN_MAX}:
 > ① "상태 파일 템플릿"대로 `{STATE_FILE}`을 생성한다. Spec 전문, 정상 흐름·엣지 케이스 목록, 확정 Plan 전문, profile 주요 설정, **Phase 3.3의 `Plan Verification Log`**를 복사해 넣고, `## Flags`(MODE·HARD_MODE·TDD·REFLECT·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)·`## Verification Tier`·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)·`## Related E2E Specs`(Plan 3.1의 목록)·`## Global Impact Paths`(Plan 3.1의 전역 영향 경로)를 기록한다 (`CODEX_MODELS` = `$CODEX_MODELS` 확정값 — `tiered`는 Phase 3.1에서 동결한 난이도로 확정).
 > ② "Implementation Notes 라이브 파일 초기화" 템플릿대로 `{IMPL_NOTES}`를 생성한다 (신규 실행만 생성, 재개 시 보존).
 
-**회귀 Baseline 수집 (TDD 활성 시)**:
+먼저 `references/review-config.md` §6의 Test Plan을 확정한다. TDD SKIP이어도 생성한다. 승격 시 같은 STEPS로 갱신한다.
+
+**회귀 Baseline 수집 (TDD 활성 시)**
 
 > Phase 4 진입 시 MUST: 같은 폴더의 `references/tdd.md`를 Read하고 "TDD 적용 판정"과 "Phase 4: 회귀 Baseline 수집" 절차를 따른다.
 
@@ -293,7 +295,7 @@ Plan에 이름 계약·Red 영역 표(2~4개)가 있고 병렬 조건을 충족�
 
 `fe-harness:workflow-implementer` 에이전트로 구현 + 커밋 (컴포넌트 1개 = 커밋 1개 원칙). `codexMode: max`: Codex `write` 슬롯(`workspace-write`), 쓰기 안전 = codex-mode.md §5.
 Plan 커밋 단위 표가 있으면 **위임 묶음**대로 위임한다 — 작은 커밋 2~3개를 에이전트 1개에(커밋은 단위별), 계약·스냅샷 교체·BFF·프록시·전역 레이아웃·셸·가장 큰 화면은 단독. 커밋마다·위임 끝 검증(`--expect` 누적 기대)과 `Workflow-Unit` trailer 재개: `references/tdd.md` "위임 묶음·커밋별 검증".
-위임의 커밋이 `## Global Impact Paths`에 해당하면(quick 제외) 그 위임 뒤 중간 E2E를 실행한다 — 진단 이력이며 최종 판정은 7.4, 5.2 종료 전 모두 회수 (`references/agent-prompts.md` "중간 E2E").
+위임의 커밋이 `## Global Impact Paths`에 해당하면(Test Plan에서 E2E가 활성일 때만) 그 위임 뒤 중간 E2E를 실행한다 — 진단 이력이며 최종 판정은 7.4, 5.2 종료 전 모두 회수 (`references/agent-prompts.md` "중간 E2E").
 TDD 활성 시 **테스트 파일 수정 금지** 규칙과 `[TestConflict]` 보고 규칙을 프롬프트에 추가한다 (`references/tdd.md`).
 quick + TDD 활성이면 대신 quick 테스트 동반 모드 블록을 추가하고, 반환된 Spec ID ↔ 테스트 ID 목록을 `## Quick Test Evidence`에 기록한다 (`references/verification-tier.md` §4.1).
 완료 직후 T < standard면 **승격 ② 재판정**(`references/verification-tier.md` §5) → 상향 시 기록하고 Phase 6으로.
@@ -361,7 +363,7 @@ Phase 8에서 코드가 수정됐으면 agent-prompts.md의 수정 후 재검증
 
 ## Phase 9: PR / Push
 
-필수 kind는 티어별로 정적이다(`references/verification-tier.md` §4.2). 진입 직전 T < standard면 승격 ⑦ 재판정(§5) — 상향 시 Phase 7을 새 티어로 1회 재진입하고 7.7·Phase 8을 새 티어대로 실행한 뒤 돌아온다.
+PR·push 직전 `check-current --gate-tests`에 Test Plan의 `required_tests`와 기존 필수 종류를 각각 `--require`로 전달한다. 실패하면 반영을 보류한다. 필수 kind는 티어별로 정적이다(`references/verification-tier.md` §4.2). 진입 직전 T < standard면 승격 ⑦ 재판정(§5) — 상향 시 Phase 7을 새 티어로 1회 재진입하고 7.7·Phase 8을 새 티어대로 실행한 뒤 돌아온다.
 
 - `PUBLISH_POLICY=local`: 검증한 소유 변경을 common:commit 절차로 로컬 커밋만 수행한다. 도메인 전환의 local 정책을 hard push로 확대하지 않는다.
 - `PUBLISH_POLICY=pr`: workflow-pr 에이전트의 common:commit-pr 정본 절차를 실행하고 실제 PR URL/HEAD를 확인한다.

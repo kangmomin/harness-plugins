@@ -39,12 +39,12 @@ unset RED_MODE      # 상위 셸의 Red 빠른 실패 설정 상속 차단 (/fe-
 git rev-parse HEAD  # 기준 커밋 (= `## Flags`의 START_SHA)
 {단위 명령} > "{RUN_DIR}/baseline-unit.log" 2>&1; EXIT=$?
 python3 ${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/test_failures.py --runner auto --exit-code $EXIT --suite unit --emit-baseline "{RUN_DIR}/baseline-unit.log"
-{e2eCommand}        # e2eRunner가 none이면 SKIP, 명령이 비면 PROFILE.md의 runner fallback(playwright는 --reporter=list)으로 --suite e2e 수집 — playwright는 --runner playwright(list·json), cypress는 지원 러너 밖 → unparsed 행
+{e2eCommand}        # Test Plan의 e2e_skip이 null일 때만 실행, 명령이 비면 PROFILE.md의 runner fallback(playwright는 --reporter=list)으로 --suite e2e 수집 — playwright는 --runner playwright(list·json), cypress는 지원 러너 밖 → unparsed 행
 ```
 
-E2E 수집은 test-loop Step 2와 같이 락 획득 → `e2eResetCommand`(있으면 `profile.py run --key e2eResetCommand --timeout 540`) → E2E → 락 해제 순서다. 리셋이 실패하면 e2e 행을 성공으로 만들지 않고 아래 "수집 실패 시" 선택지를 제시한다.
+Test Plan의 `e2e_skip`에 값이 있으면 그 사유만 기록한다. 락 획득·리셋·실행은 모두 생략한다. 활성 시 E2E 수집은 test-loop Step 2와 같이 락 획득 → `e2eResetCommand`(있으면 `profile.py run --key e2eResetCommand --timeout 540`) → E2E → 락 해제 순서다. 리셋이 실패하면 e2e 행을 성공으로 만들지 않고 아래 "수집 실패 시" 선택지를 제시한다.
 
-검증 티어가 quick이면 `{e2eCommand}` 줄을 실행하지 않고 e2e suite 행을 `SKIPPED:TIER_QUICK`으로 기록한다. 승격 후 E2E 실패의 귀속은 `references/verification-tier.md` §5 "효과"를 따르며, 사후 실행 결과를 baseline으로 쓰지 않는다. Phase 4 안에서 승격 ④가 일어나면 남은 E2E baseline을 새 티어대로 수집한다.
+검증 티어가 quick이면 `{e2eCommand}` 줄을 실행하지 않고 e2e suite 행을 `SKIPPED:TIER_QUICK`으로 기록한다. 승격 후 E2E 실패의 귀속은 `references/verification-tier.md` §5 "효과"를 따르며, 사후 실행 결과를 baseline으로 쓰지 않는다. Phase 4 안에서 승격 ④가 일어나면 남은 E2E baseline을 새 Test Plan에서 활성인 경우에만 수집한다.
 
 `--emit-baseline` 출력(표 행)을 `{STATE_FILE}`의 `## Test Baseline`에 그대로 붙인다. 스크립트가 exit ≠ 0이면 아래 필드 규칙대로 수동 기록하고 진단 `script_fallback(test_failures:{사유})`를 남긴다.
 
@@ -258,7 +258,7 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/test_failures.py --ru
 
 TDD가 활성이면 Phase 7.4의 `/fe-harness:test-loop` 를 **frozen 모드**로 호출한다 (테스트 파일 수정 금지, 소스만 수정). `## Quick Test Evidence`가 있으면(Test Map이 비어 있을 수 있으므로) 승격 후에도 프롬프트에 frozen 지시를 명시한다 — Evidence 보완(`references/verification-tier.md` §4.1)만 예외다.
 TDD가 SKIP이면 test-loop은 frozen 모드 없이 실행된다 (테스트·소스 양쪽 수정 허용).
-검증 티어가 light면 `--smoke`를 함께 전달한다 — 단위 테스트·frozen 모드는 그대로이고 E2E 범위만 `## Related E2E Specs`로 줄어든다 (test-loop이 `E2E 실행 수준`을 보고). quick이면 `--unit-only`를 전달한다 — E2E 단계를 실행하지 않고 `E2E 실행 수준: SKIPPED:UNIT_ONLY`를 보고한다.
+Phase 7.4는 `references/review-config.md` §6 Test Plan의 `loop_args`를 전달한다. quick·설정 off·runner 비활성은 `--unit-only`, 활성 light는 `--smoke`로 실행한다. 단위 테스트와 frozen 규칙은 유지한다.
 
 ---
 

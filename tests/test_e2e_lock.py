@@ -4,6 +4,7 @@ import importlib.util
 import socket
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -20,9 +21,11 @@ class LockTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.env = {**os.environ, "HARNESS_E2E_LOCK_DIR": str(self.root / "locks"), "TMPDIR": str(self.root)}
         self.script = ROOT / "be-harness/skills/e2e-test/assets/e2e-lock.sh"
+        self.runner = ([sys.executable, '-X', 'utf8', '-I', '-B', str(self.script.with_name('e2e_lock.py'))]
+                       if os.name == 'nt' else ['bash', str(self.script)])
 
     def command(self, action, token=None, *options):
-        args = ["bash", str(self.script), action, "http://localhost:8080"]
+        args = [*self.runner, action, "http://localhost:8080"]
         if token is not None:
             args += ["--token", token]
         return subprocess.run([*args, *options], env=self.env, capture_output=True, text=True, timeout=10)
@@ -54,7 +57,7 @@ class LockTests(unittest.TestCase):
         self.assertEqual(json.loads(owner.read_text())["token"], "run-b")
 
     def test_concurrent_acquires_have_one_winner(self):
-        args = ["bash", str(self.script), "acquire", "localhost:8080", "--timeout", "0"]
+        args = [*self.runner, "acquire", "localhost:8080", "--timeout", "0"]
         children = [subprocess.Popen([*args, "--token", token], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) for token in ("run-a", "run-b")]
         for child in children:
             self.addCleanup(lambda p=child: p.kill() if p.poll() is None else None)
@@ -63,11 +66,13 @@ class LockTests(unittest.TestCase):
         self.assertEqual(sorted(p.returncode for p in children), [0, 2])
 
     def test_missing_token_fails_without_creating_lock(self):
-        self.assertEqual(self.command("acquire", None, "--timeout", "0").returncode, 1)
+        missing = self.command("acquire", None, "--timeout", "0")
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("--token", missing.stderr)
         self.assertFalse((self.root / "locks").exists())
 
     def endpoint(self, endpoint, token, action='acquire', env=None):
-        return subprocess.run(['bash', str(self.script), action, endpoint, '--token', token, '--timeout', '0'],
+        return subprocess.run([*self.runner, action, endpoint, '--token', token, '--timeout', '0'],
                               env=env or self.env, capture_output=True, text=True, timeout=10)
 
     def test_loopback_aliases_share_real_socket_lock(self):
@@ -120,8 +125,9 @@ class LockTests(unittest.TestCase):
             self.assertEqual(resource['namespace'], str(Path('/proc/self/ns/net').stat().st_ino))
         self.assertFalse(module.overlaps(resource, {**resource, 'namespace': 'another-namespace'}))
         for vault in ('vault-a', 'vault-b'):
-            with patch.dict(os.environ, {'WORK_LOG_ROOT': str(self.root / vault)}, clear=True):
-                self.assertEqual(module.lock_root(), Path('/tmp/harness-e2e-locks'))
+            with patch.dict(os.environ, {'WORK_LOG_ROOT': str(self.root / vault), 'LOCALAPPDATA': str(self.root)}, clear=True):
+                default = self.root / 'harness-e2e-locks' if os.name == 'nt' else Path('/tmp/harness-e2e-locks')
+                self.assertEqual(module.lock_root(), default)
 
 
 if __name__ == "__main__":

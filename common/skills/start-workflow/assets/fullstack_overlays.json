@@ -34,7 +34,9 @@
       "files": [
         "overlay/start-workflow.md"
       ],
-      "when": [],
+      "when": [
+        "e2e"
+      ],
       "requires": [],
       "owner": "orchestrator",
       "valid_for": "run"

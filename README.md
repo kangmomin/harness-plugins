@@ -1,12 +1,31 @@
 # harness-plugins
 
-개발 워크플로우 자동화를 위한 Claude Code 하네스 모음.
+Claude Code와 Codex에서 사용하는 개발 워크플로우 하네스.
+
+**[양쪽 설치와 실행 방법](docs/dual-host.md)** · [호스트 지원 범위](#호스트-지원-범위) · [작업 기록](work-log/README.md)
+
+| 환경 | 시작 예시 |
+|---|---|
+| Claude Code | `/common:start-workflow --be 주문 조회 API를 개선해줘` |
+| Codex | `$harness:start-workflow --be 주문 조회 API를 개선해줘` |
+
+Codex는 Claude Code 없이 실행할 수 있다. 기존 Claude 플러그인 설치 방식과 `--codex` 위임 옵션도 유지한다.
 
 Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루프, 커밋/PR까지 반복되는 개발 절차를 플러그인과 스킬로 묶어 제공한다.
 
 `start-workflow` 는 **Spec의 추적 ID(`AC`/`EC`/`RC`)를 근거로 실패 테스트를 먼저 고정한 뒤 구현한다.** 테스트 범위는 Spec이 상한이며, 구현 직전에 수집한 회귀 baseline과 대조해 이번 변경이 깨뜨린 것과 원래 깨져 있던 것을 구분한다. TDD가 맞지 않는 상황(`--no-tdd`, 테스트 인프라 부재 등)에서는 자동으로 기존 흐름으로 되돌아간다.
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
+
+## 2026-12-12 Codex 단독 실행과 호스트 간 인계
+
+common 0.31.0, BE 1.21.0, FE 1.20.0, minmos 2.10.1, Codex harness 1.0.0, work-log 0.7.2.
+
+- `python scripts/build-plugins.py`로 두 설치본을 만든다. Codex는 BE, FE, 풀스택과 두 오버레이를 한 플러그인에 담았다. `work-log`는 독립 플러그인이다.
+- `--resume`으로 같은 작업 트리에서 미완료 작업을 이어받는다. 두 호스트가 동일한 실행 경로와 검증 결과를 사용한다.
+- [푸시 훅](common/README.md)은 Claude의 Bash·PowerShell과 Codex의 셸 호출에서 각 전송 ref와 메시지 범위를 다시 검사한다. 기존 SHA 한 줄짜리 PASS 기록은 재사용하지 않는다.
+- 단일 도메인의 [테스트 계획](common/skills/start-workflow/references/review-config.md)은 설정·티어·프로필로 필수 검사를 정한다. `e2e=off`이면 FE baseline·중간 실행·리셋·최종 E2E를 생략한다. `check-current --gate-tests`는 필수 테스트의 누락과 미통과를 차단한다.
+- E2E JSON은 target_id와 case_id로 누락을 확인한다. 반복 통과는 CLEAN PASS로 집계한다. FE는 Playwright·Cypress의 테스트별 결과를 기록한다. Go 재실행은 같은 ID의 중복 및 SKIP 혼재를 구분한다.
 
 ## 2026-12-07 push 전 Assumption Gate 를 hook 으로 강제
 
@@ -433,6 +452,7 @@ BE 1.5.7 / common 0.14.5 / FE 공통 자산 1.4.6 / minmos 2.5.3. 읽기 전용 
 | 실행 환경 | 이 저장소에서 제공하는 경계 | 실행 전 확인 |
 |---|---|---|
 | Claude Code plugin | common/BE/FE/overlay 스킬과 `agents/`, work-log MCP | `.claude-plugin` 설치, 실제 scoped agent/skill 이름과 도구 목록 |
+| Codex native harness | `harness@harness-plugins`의 `$harness:start-workflow`, 도메인 스킬, 푸시 훅 | `dist/codex`에서 설치 후 새 세션에서 스킬·훅 신뢰 상태 확인. 역할 TOML은 프로젝트별 선택 설치 |
 | Codex native work-log | `work-log/.codex-plugin/plugin.json`, skills와 stdio MCP | 세션의 work-log 스킬·MCP 도구 발견, Node/Python과 vault 설정 |
 | Codex에 별도 설치한 harness skills | 이 저장소의 Claude agent frontmatter가 Codex 권한을 설정하지는 않음 | 세션에 제공된 실제 스킬명·도구·host adapter를 확인. 없는 실행 기능은 BLOCKED |
 | Claude workflow에서 Codex CLI 위임 | `codexMode` 및 슬롯 설정을 따른 별도 프로세스 | 활성 모드에서만 CLI/provider/model 확인, writer 격리·종료 확인 계약 적용 |
