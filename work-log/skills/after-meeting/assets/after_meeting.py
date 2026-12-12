@@ -276,7 +276,9 @@ def markdown_body(preamble, turns):
     return '\n'.join(parts).strip('\n') + '\n'
 
 
-DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | getattr(os, 'O_NOFOLLOW', 0)
+DIR_FLAGS = (os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+             if hasattr(os, 'O_DIRECTORY') and hasattr(os, 'O_NOFOLLOW')
+             and {os.open, os.mkdir, os.stat, os.link, os.unlink} <= os.supports_dir_fd else None)
 
 
 def open_directory_chain(fixed, creatable):
@@ -285,6 +287,8 @@ def open_directory_chain(fixed, creatable):
     fixed(root 까지)는 있어야 하고, creatable(root 아래 상대 경로)은 없으면 만든다. 어느 단계든 심볼릭 링크·
     비디렉터리면 OSError(ELOOP·ENOTDIR)가 난다. 호출자가 fd 를 닫는다.
     """
+    if DIR_FLAGS is None:
+        raise Fail('unsupported_platform', reason='vault 쓰기에는 POSIX dir_fd와 O_NOFOLLOW가 필요합니다.')
     fd = os.open('/', DIR_FLAGS)
     try:
         for part, create in [(p, False) for p in fixed] + [(p, True) for p in creatable]:
@@ -395,7 +399,7 @@ def run(args):
 
     if not log['failures']:
         if args.out_body:
-            Path(args.out_body).write_text(body, encoding='utf-8')
+            Path(args.out_body).write_bytes(body.encode('utf-8'))
         if args.write_md and (not args.assemble or len(args.assemble.split(',')) != 2):
             raise Fail('bad_args', reason='--write-md 는 --assemble <header.md>,<memo.md> 가 필요')
         targets = []
@@ -442,7 +446,7 @@ def main(argv=None):
         log = dict(status='FAIL', failures=[dict(kind='internal_error', reason=type(exc).__name__ + ': ' + str(exc))], outputs=[])
     Path(args.log).write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding='utf-8')
     summary = {k: log.get(k) for k in ('status', 'turns', 'header_format', 'marker_counts', 'unused_rules', 'failures', 'outputs')}
-    print(json.dumps(dict(summary, log=str(args.log)), ensure_ascii=False))
+    print(json.dumps(dict(summary, log=str(args.log)), ensure_ascii=os.name == 'nt'))
     return 0 if log['status'] == 'OK' else 2
 
 
