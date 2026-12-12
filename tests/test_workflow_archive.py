@@ -117,7 +117,7 @@ class ArchiveTest(unittest.TestCase):
         self.data['terminal_state'] = 'BLOCKED:TEST_NOT_GREEN'
         self.assertIn('unfinished run', self.run_archive(code=2))
 
-    def test_git_paths_with_newline_tab_colon_unicode_roundtrip(self):
+    def test_git_paths_with_special_characters_and_unicode_roundtrip(self):
         repo = self.root / 'repo'
         repo.mkdir()
         def git(*args):
@@ -129,7 +129,9 @@ class ArchiveTest(unittest.TestCase):
         git('add', 'base.py')
         git('commit', '-qm', 'baseline')
         head = git('rev-parse', 'HEAD')
-        names = ['line\nname.py', 'tab\tname.py', 'colon: name.py', '한글.py']
+        names = ['space name.py', '한글.py', '# [tag].py']
+        if os.name != 'nt':
+            names.extend(['line\nname.py', 'tab\tname.py', 'colon: name.py'])
         for name in names:
             (repo / name).write_text('changed')
         _, _, report = self.run_archive('--start-sha', head, cwd=repo)
@@ -179,29 +181,33 @@ class ArchiveTest(unittest.TestCase):
 
 
     def portable_argv(self, *, msvcrt=True, nofollow=True):
-        """fcntl을 막고(Windows 모사) 필요하면 실제 flock으로 배타성을 갖는 가짜 msvcrt를 주입해 아카이브를 실행한다."""
+        """Windows에서는 실제 msvcrt, POSIX에서는 flock으로 잠금과 해제를 확인한다."""
         wrapper = self.root / 'portable.py'
         unlocks = self.root / 'unlocks.log'
         wrapper.write_text(f"""
 import os, runpy, subprocess, sys, types  # subprocess는 msvcrt 존재로 Windows를 판별하므로 가짜 주입 전에 로드한다.
-import fcntl as real
+if os.name == 'nt':
+    import msvcrt as real
+else:
+    import fcntl as real
 sys.path.insert(0, {str(ASSETS)!r})
 sys.modules['fcntl'] = None
 if {msvcrt!r}:
     fake = types.ModuleType('msvcrt')
     fake.LK_LOCK, fake.LK_UNLCK = 1, 0
     def locking(fd, mode, size):
-        if mode == fake.LK_LOCK:
-            real.flock(fd, real.LOCK_EX)
+        if os.name == 'nt':
+            real.locking(fd, real.LK_LOCK if mode == fake.LK_LOCK else real.LK_UNLCK, size)
         else:
-            real.flock(fd, real.LOCK_UN)
+            real.flock(fd, real.LOCK_EX if mode == fake.LK_LOCK else real.LOCK_UN)
+        if mode == fake.LK_UNLCK:
             with open({str(unlocks)!r}, 'a') as log:
                 log.write('unlock\\n')
     fake.locking = locking
     sys.modules['msvcrt'] = fake
 else:
     sys.modules['msvcrt'] = None
-if not {nofollow!r}:
+if not {nofollow!r} and hasattr(os, 'O_NOFOLLOW'):
     del os.O_NOFOLLOW
 sys.argv = [{str(ARCHIVE)!r}] + sys.argv[1:]
 runpy.run_path({str(ARCHIVE)!r}, run_name='__main__')

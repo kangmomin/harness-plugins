@@ -108,7 +108,7 @@ function section(text: string, title: string): string[] {
 }
 
 // 템플릿: be/fe-harness skills/start-workflow/references/templates.md 의 Current Phase·Phase Assignments·Remaining Phases.
-export function parseState(text: string): Omit<Progress, 'seen'> & { done: boolean } {
+export function parseState(text: string): Pick<Progress, 'current' | 'rows'> & { done: boolean } {
   const current = section(text, 'Current Phase').find(line => line.trim() !== '')?.trim() ?? ''
   const rows: PhaseRow[] = []
   for (const line of section(text, 'Phase Assignments')) {

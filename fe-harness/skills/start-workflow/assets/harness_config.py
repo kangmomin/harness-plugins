@@ -77,7 +77,9 @@ def load(cwd):
     return flat, diagnostics, str(path)
 
 
-def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False):
+def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False, *, host='claude'):
+    if host not in ('claude', 'codex'):
+        raise ValueError('unsupported host')
     flat, diagnostics, path = load(cwd)
     values, sources = {}, {}
 
@@ -92,14 +94,17 @@ def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False)
     mode, mode_source = codex_mode, codex_source
     wants_codex = (flat.get('review.enabled', True) and flat.get('review.engine') == 'codex'
                    and (flat.get('review.points.plan', True) or flat.get('review.points.quality', True)))
-    if mode == 'none' and codex_source != 'flag' and wants_codex:
+    if host == 'codex':
+        # Why: codexMode describes delegation from Claude. A native host never delegates to itself.
+        mode, mode_source = 'none', 'host'
+    elif mode == 'none' and codex_source != 'flag' and wants_codex:
         mode, mode_source = 'mix', 'config'
     values['codexMode'], sources['codexMode'] = mode, mode_source
 
     pick('review.enabled', 'review.enabled', True, 'default')
-    default_engine = 'claude' if mode == 'none' else 'codex'
-    pick('review.engine', 'review.engine', default_engine, 'profile' if codex_source == 'profile' else 'default')
-    if mode == 'none' and values['review.engine'] == 'codex':
+    default_engine = host if mode == 'none' else 'codex'
+    pick('review.engine', 'review.engine', default_engine, 'profile' if host == 'claude' and codex_source == 'profile' else 'default')
+    if host == 'claude' and mode == 'none' and values['review.engine'] == 'codex':
         # none 인데 codex 엔진이 남는 경우: 명시 none 이 이겼거나(진단) 리뷰가 꺼져 있어 쓰이지 않는다.
         values['review.engine'] = 'claude'
         sources['review.engine'] = 'flag' if codex_source == 'flag' else sources['review.engine']
@@ -117,11 +122,11 @@ def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False)
     if reflect_flag:
         values['steps.reflect'], sources['steps.reflect'] = True, 'flag'
 
-    # 리뷰 off = 건너뛰기가 아니라 Claude 패널. 지점별 실행 주체를 확정한다.
+    # Why: disabling a second engine keeps the host's own review in place.
     reviewers = {}
     for point in ('plan', 'quality'):
         on = values['review.enabled'] and values['review.points.' + point]
-        reviewers[point] = values['review.engine'] if on else 'claude'
+        reviewers[point] = values['review.engine'] if on else host
 
     on_off = lambda flag: 'on' if flag else 'off'
     flags = {
@@ -142,6 +147,54 @@ def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False)
     }
 
 
+def test_plan(domain, tier, steps, profile):
+    """Resolve active suites from the saved STEPS and the profile.py resolve output."""
+    if domain not in ('be', 'fe') or tier not in ('quick', 'light', 'standard'):
+        raise ValueError('invalid domain or tier')
+    if not re.fullmatch(r'ocr=(on|off),e2e=(on|off),simplify=(on|off),reflect=(on|off)', steps):
+        raise ValueError('invalid STEPS')
+    if not isinstance(profile, dict) or not all(isinstance(profile.get(k), dict) for k in ('values', 'commands')):
+        raise ValueError('profile.py resolve JSON required')
+    values = profile['values']
+
+    def configured(key):
+        command = profile['commands'].get(key)
+        if command is None and key not in values:
+            return False
+        if not isinstance(command, dict) or not isinstance(command.get('value'), str):
+            raise ValueError('invalid resolved command: ' + key)
+        return bool(command['value'].strip())
+
+    suites = ['unit'] if configured('testCommand') else []
+    if domain == 'be' and configured('makeTestCommand'):
+        suites.append('integration')
+    skip = None
+    if tier == 'quick':
+        skip = 'SKIPPED:TIER_QUICK'
+    elif 'e2e=off' in steps:
+        skip = 'SKIPPED:CONFIG'
+    elif domain == 'fe':
+        if values.get('e2eRunner') == 'none' or not configured('e2eCommand'):
+            skip = 'SKIPPED:DISABLED'
+    elif not configured('runServerCommand') or not values.get('serverUrl', '').strip():
+        skip = 'SKIPPED:PROFILE_EMPTY'
+
+    loop = ['--max-iter', '3' if tier == 'standard' else '2']
+    if skip:
+        loop = ['--unit-only', *loop] if domain == 'fe' else []
+    elif tier == 'light':
+        loop.insert(0, '--smoke')
+    tests = suites + ([] if skip else ['e2e'])
+    required = ['scope', *tests]
+    for key, kind in (('buildCommand', 'build'), ('typeCheckCommand', 'typecheck'), ('lintCommand', 'lint')):
+        if (kind != 'lint' or tier != 'quick') and configured(key):
+            required.append(kind)
+    if tier == 'standard':
+        required.append('readback')
+    return {'domain': domain, 'tier': tier, 'e2e_skip': skip, 'loop_args': loop,
+            'suites': suites, 'required_tests': tests, 'required': required}
+
+
 def parse_bool(text):
     if text not in ('true', 'false'):
         raise argparse.ArgumentTypeError('expected true|false')
@@ -153,12 +206,25 @@ def main(argv=None):
     sub = parser.add_subparsers(dest='command', required=True)
     r = sub.add_parser('resolve')
     r.add_argument('--cwd', required=True)
-    r.add_argument('--codex-mode', required=True, choices=CODEX_MODES)
+    r.add_argument('--codex-mode', choices=CODEX_MODES)
+    r.add_argument('--host', choices=('claude', 'codex'), default='claude')
     r.add_argument('--codex-source', default='default', choices=('flag', 'profile', 'default'))
     r.add_argument('--e2e-enabled', type=parse_bool)
     r.add_argument('--reflect', action='store_true')
+    plan = sub.add_parser('test-plan', help='Read profile.py resolve JSON from stdin')
+    plan.add_argument('--domain', choices=('be', 'fe'), required=True)
+    plan.add_argument('--tier', choices=('quick', 'light', 'standard'), required=True)
+    plan.add_argument('--steps', required=True)
     args = parser.parse_args(argv)
-    result = resolve(args.cwd, args.codex_mode, args.codex_source, args.e2e_enabled, args.reflect)
+    if args.command == 'test-plan':
+        try:
+            result = test_plan(args.domain, args.tier, args.steps, json.load(sys.stdin))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    else:
+        if args.host == 'claude' and args.codex_mode is None:
+            parser.error('--codex-mode is required on the Claude host')
+        result = resolve(args.cwd, args.codex_mode or 'none', args.codex_source, args.e2e_enabled, args.reflect, host=args.host)
     json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write('\n')
     return 0

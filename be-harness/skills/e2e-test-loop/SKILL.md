@@ -202,6 +202,8 @@ Write tool로 `{RUN_REPORT}`를 새로 생성한다. 같은 미완료 루프를 
 3. 스크립트 실패 시 RUN_REPORT와 E2E_RESULTS를 기존 실행 디렉터리에 보관하고 두 경로와 실패 이유를 보고한다. `cp`로 예상 영구 경로에 덮어쓰지 않는다. 종료 출력은 `(원시 기록 보관, 렌더링 실패: {사유})`로 표시한다.
 4. 생성된 md 절대 경로를 "종료 시 출력"의 `E2E 리포트:` 줄에 기록한다.
 
+JSON의 호출 범위는 target_id로 비교한다. 실행 기록 없는 case_id도 누락으로 보고한다. 모든 회차를 통과한 케이스는 재실행 횟수와 관계없이 `CLEAN PASS`다.
+
 렌더러가 계산하는 것(참고 — 규칙은 스크립트 상단 주석이 canonical): TC = `case_id` 동일성으로 iteration 순 통합(`TC-01`, `TC-02`…) · verdict = `CLEAN PASS` / `PASS (after N fixes)` / `PASS (after N infra fixes)`(모든 수정 귀속이 검증 인프라) / `FAIL` / `INCONCLUSIVE({사유})` / `PARTIAL({사유})` (마커 우선, 수정 없이 재시도 통과·수정 후 재검증 기록 없음은 INCONCLUSIVE) · 귀속 = `- 귀속:` 줄 우선, 없으면 `- 수정:` 경로 추정 · GAP = 미해결 이슈 + FAIL TC + 미호출 엔드포인트 + `UNCOVERED`/`SMOKE_OMITTED` (없으면 "기록 없음 — 리포트는 실행된 케이스만 증명한다") · 직답 = 경성 결함 0건 ∧ 수정 후 통과(제품 코드 수정) 0건 ∧ `SMOKE_OMITTED` 0건 ∧ `DONE`일 때만 `예`(검증 인프라 수정 후 통과는 직답을 낮추지 않고 사유에만 적는다), smoke는 최대 `조건부 예 (smoke 범위)`.
 
 ## 종료 시 출력
@@ -215,6 +217,7 @@ E2E Test Loop 완료
 - 종료 상태: DONE | BLOCKED:MAX_ITERATIONS | BLOCKED:NO_PROGRESS | BLOCKED:INTERRUPTED
 - 중단 원인: {원래 SKIPPED/BLOCKED 코드와 원인, 중단 없으면 "없음"}
 - 실행 수준: {헤더 `> 수준:` 값 그대로}
+- E2E 결과 JSON: {E2E_RESULTS 절대 경로}
 - E2E 리포트: {절대 경로} [(원시 기록, 렌더링 실패: {사유})] [/ 상태: DEGRADED({사유})]
 ```
 

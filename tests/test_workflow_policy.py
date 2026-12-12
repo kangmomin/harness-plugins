@@ -145,6 +145,9 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertEqual(plan['status'], 'READY')
         self.assertNotIn('mm.request', ready)
         self.assertIn('mm.e2e-flow', ready)
+        disabled = policy.overlays(dict(data, facts=dict(data['facts'], e2e=False)), manifest)
+        self.assertEqual(['mm.e2e-flow', 'mm.e2e'], [hook['id'] for hook in disabled['hooks']
+                         if hook['id'].startswith('mm.e2e') and hook['status'] == 'SKIPPED:NOT_APPLICABLE'])
         self.assertIn('mm.doc-sync', ready)  # no apiDocsPath condition
         self.assertLess(ready.index('mm.e2e'), ready.index('mm.quality-review'))
         self.assertLess(ready.index('mm.quality-review'), ready.index('mm.doc-sync'))

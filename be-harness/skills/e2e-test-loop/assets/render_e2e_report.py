@@ -20,7 +20,7 @@ legacy Markdown 입력 계약 ({RUN_REPORT} 고정 구조만 사용 — 여기�
 판정 상태 기계 (TC = (분류, 케이스명), 시도 = 케이스 블록, iteration 순):
   시도 판정: 마커(⚠️ INCONCLUSIVE/PARTIAL) > ❌ FAIL > ✅ PASS. 필수 필드 결여 → INCONCLUSIVE(필수 필드 결여).
   마지막 시도 기준 — 마커 → 그 verdict / FAIL+수정 블록+후속 시도 없음 → INCONCLUSIVE(수정 후 재검증 기록 없음) / FAIL → FAIL
-  / PASS·시도 1개 → CLEAN PASS / PASS·선행 FAIL 중 수정 없는 것 있음 → INCONCLUSIVE(수정 없이 재시도 통과)
+  / 모든 시도 PASS → CLEAN PASS / PASS·선행 FAIL 중 수정 없는 것 있음 → INCONCLUSIVE(수정 없이 재시도 통과)
   / PASS·선행이 INCONCLUSIVE·PARTIAL뿐 → INCONCLUSIVE(선행 시도 판정 불확정) / 그 외 PASS → PASS (after F fixes), F = 귀속 수정 블록 수.
   PASS (after F fixes) 중 모든 수정의 귀속이 `검증 인프라` → PASS (after F infra fixes) (수정 후 통과와 따로 센다).
 귀속: `- 귀속:` 줄 우선. 없으면 `- 수정:` 경로 — 테스트·mock·fixture·env·docker·헬퍼·scripts → 검증 인프라, 그 외 → 본 변경 코드, 혼재 → 혼합(수정 줄 인용), 수정 줄 없음 → 미분류.
@@ -39,7 +39,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "start-workflow/assets"))
-from workflow_results import validate, publish_text
+from workflow_results import e2e_gaps, validate, publish_text
 
 METHODS = "[A-Z][A-Z0-9_-]*"
 REQ_RE = re.compile(r"`?\b(%s)\s+([^\s`·]+)" % METHODS)
@@ -224,12 +224,12 @@ def tc_verdict(atts):
     if k == "FAIL":
         return "INCONCLUSIVE(수정 후 재검증 기록 없음)" if last["fixes"] else "FAIL"
     # PASS
-    if len(atts) == 1:
+    if all(a["verdict"] == "PASS" for a in atts):
         return "CLEAN PASS"
     priors = atts[:-1]
     if any(p["verdict"] == "FAIL" and not p["fixes"] for p in priors):
         return "INCONCLUSIVE(수정 없이 재시도 통과)"
-    if all(p["verdict"] in ("INCONCLUSIVE", "PARTIAL") for p in priors):
+    if not any(p["verdict"] == "FAIL" for p in priors):
         return "INCONCLUSIVE(선행 시도 판정 불확정)"
     fixes = sum(len(p["fixes"]) for p in priors)
     return "PASS (after %d fixes)" % fixes
@@ -262,7 +262,7 @@ def structured_inputs(data):
     operations = {key: tuple(t["operation"].split(" ", 1)) if t["protocol"] == "HTTP" else (t["protocol"], t["operation"]) for key, t in targets.items()}
     cases = {c["case_id"]: c for c in data["cases"]}
     fixes = {(f["domain"], f["case_id"], f["iteration"]): f for f in data["fixes"]}
-    attempts, called = [], set()
+    attempts = []
     for event in sorted(data["events"], key=lambda e: e["iteration"]):
         if event["kind"] != "e2e":
             continue
@@ -274,10 +274,9 @@ def structured_inputs(data):
         fix = fixes.get((event["domain"], case["case_id"], event["iteration"]))
         if fix:
             attempt["fixes"].append(dict(cause=fix["cause"], fix=fix["change"], rebuild=fix["rebuild"], attr=fix["attribution"], attr_basis="iteration/case_id 결과 계약"))
-        if event["server_contact"] and not event["client_error"]:
-            called.add(operations[case["target_id"]])
         attempts.append(attempt)
-    return summary, list(operations.values()), attempts, called
+    uncalled, missing = e2e_gaps(data)
+    return summary, list(operations.values()), attempts, [operations[key] for key in uncalled], missing
 
 
 def render_main():
@@ -380,12 +379,12 @@ def render_main():
     elif text.strip():
         missing.append("## 최종 요약")
 
-    structured_called = None
     if data is not None:
-        summary, targets, attempts, structured_called = structured_inputs(data)
+        summary, targets, attempts, uncalled, missing_cases = structured_inputs(data)
         if summary["level"] != args.level:
             raise ValueError("CLI/result E2E level mismatch")
         missing, diags = [], []
+        missing.extend("실행 기록 없는 case_id: " + case_id for case_id in missing_cases)
         title, main_flow, header_level = data.get("title", "E2E"), summary.get("main_flow", ""), summary["level"]
         stop_reason = summary.get("stop_reason")
         if args.status == "BLOCKED:INTERRUPTED" and not stop_reason:
@@ -442,15 +441,14 @@ def render_main():
         diags.append("파싱 실패: 파싱 가능한 케이스 없음")
 
     # 호출·미호출
-    called = set()
-    for a in attempts:
-        if a["req"] and a.get("server_contact") is not False:
-            m = REQ_RE.search(a["req"])
+    if data is None:
+        # Why: legacy reports do not have target IDs.
+        called = set()
+        for a in attempts:
+            m = REQ_RE.search(a["req"] or "")
             if m:
                 called.add((m.group(1), norm_path(m.group(2))))
-    if structured_called is not None:
-        called = {(method, norm_path(operation)) for method, operation in structured_called}
-    uncalled = [t for t in targets if (t[0], norm_path(t[1])) not in called]
+        uncalled = [t for t in targets if (t[0], norm_path(t[1])) not in called]
 
     # 집계
     counts = {"CLEAN PASS": 0, "PASS (after fixes)": 0, "PASS (after infra fixes)": 0, "FAIL": 0, "INCONCLUSIVE": 0, "PARTIAL": 0}

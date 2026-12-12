@@ -1,7 +1,10 @@
 import json
 from pathlib import Path
 import re
+import shlex
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -33,9 +36,10 @@ class FEReviewScopeTests(unittest.TestCase):
             git('add', 'Staged.tsx')
             (root / 'Unstaged.tsx').write_text('unstaged change')
             (root / 'Deleted.tsx').unlink()
-            for name in ('Owned\nComponent.tsx', 'User Component.tsx'):
+            owned = 'Owned Component.tsx' if sys.platform == 'win32' else 'Owned\nComponent.tsx'
+            for name in (owned, 'User Component.tsx'):
                 (root / name).write_text('new component')
-            (root / 'review-owned-files.json').write_text(json.dumps(['Owned\nComponent.tsx']))
+            (root / 'review-owned-files.json').write_text(json.dumps([owned]))
             doc = (ROOT / 'fe-harness/skills/start-workflow/references/agent-prompts.md').read_text()
             self.assertIn('scope-contract.md', doc)
             contract = (ROOT / 'fe-harness/skills/start-workflow/references/scope-contract.md').read_text()
@@ -44,16 +48,19 @@ class FEReviewScopeTests(unittest.TestCase):
                       'OWNED_FILES': root / 'review-owned-files.json', 'RUN_DIR': root}
             for key, value in values.items():
                 command = command.replace('{' + key + '}', str(value))
-            result = subprocess.run(['bash', '-c', command], cwd=root, capture_output=True, text=True)
+            bash = shutil.which('bash') or 'bash'
+            if sys.platform == 'win32':
+                command = command.replace('python3 ', shlex.quote(Path(sys.executable).as_posix()) + ' ', 1)
+            result = subprocess.run([bash, '-c', command], cwd=root, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             scope = json.loads((root / 'scope.json').read_text())
-            self.assertEqual(set(scope['read']), {'Committed.tsx', 'Staged.tsx', 'Unstaged.tsx', 'New Name.tsx', 'Owned\nComponent.tsx'})
+            self.assertEqual(set(scope['read']), {'Committed.tsx', 'Staged.tsx', 'Unstaged.tsx', 'New Name.tsx', owned})
             self.assertEqual(set(scope['deleted']), {'Deleted.tsx', 'Old Name.tsx'})
             diff = scope['patch']
             self.assertIn('--- a/Deleted.tsx', diff)
             self.assertIn('-Deleted.tsx', diff)
             self.assertIn('+committed change', diff)
-            invalid = subprocess.run(['bash', '-c', command.replace(start, 'missing-workflow-sha')], cwd=root, capture_output=True, text=True)
+            invalid = subprocess.run([bash, '-c', command.replace(start, 'missing-workflow-sha')], cwd=root, capture_output=True, text=True)
             self.assertNotEqual(invalid.returncode, 0)
             self.assertEqual(invalid.stdout, '')
 

@@ -35,6 +35,48 @@ class WorkflowRunTests(unittest.TestCase):
             self.assertNotEqual(a[key], b[key])
         self.assertEqual(runner.resume(self.cwd, "be", a["STATE_FILE"]), a)
 
+    def build_state(self):
+        run = self.create()
+        state = Path(run['STATE_FILE'])
+        flags = ('\n## Flags\n- MODE: be\n- RUN_ID: ' + run['RUN_ID'] +
+                 '\n- TIER: light — saved\n- HARD_MODE: true\n- PUBLISH_POLICY: local\n- ROUTE_TARGET: mm\n'
+                 '- STEPS: ocr=on,e2e=off,simplify=on,reflect=off\n- CODEX: mix\n')
+        state.write_text(state.read_text() + flags, encoding='utf-8')
+        return state, run
+
+    def test_handoff_preserves_claude_state_without_raising_publish_policy(self):
+        state, run = self.build_state()
+        before = state.read_bytes()
+        result = runner.handoff(self.cwd, state, 'codex')
+        self.assertEqual(('claude', 'codex'), (result['origin_host'], result['host']))
+        self.assertEqual(dict(resume_mode='be', resume_hard=True, resume_route_target='mm',
+                              resume_publish_policy='local'), result['route_input'])
+        self.assertEqual('Phase 6', result['remaining'])
+        self.assertEqual(run['RUN_ID'], result['RUN_ID'])
+        self.assertEqual(before, state.read_bytes())
+
+    def test_handoff_rejects_ambiguous_or_incompatible_policy(self):
+        state, run = self.build_state()
+        original = state.read_text(encoding='utf-8')
+        for text in (original + '- MODE: fe\n', original.replace('local', 'pr'),
+                     original.replace('TIER: light', 'TIER: other'), original.replace('TARGET: mm', 'TARGET: hd'),
+                     original.replace('## Flags', '## Flags\n## Flags'), original.replace('e2e=off', 'e2e=?')):
+            state.write_text(text, encoding='utf-8')
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                runner.handoff(self.cwd, state, 'codex')
+
+    def test_handoff_requires_same_run_writer_stop_evidence(self):
+        state, run = self.build_state()
+        path = state.parent / 'writers' / 'job.json'
+        path.parent.mkdir()
+        receipt = dict(run_id=run['RUN_ID'], job_id='job', owner_id='source', call_id='call')
+        path.write_text(json.dumps(dict(receipt=receipt)))
+        with self.assertRaisesRegex(ValueError, 'WRITER_UNKNOWN'):
+            runner.handoff(self.cwd, state, 'codex')
+        evidence = dict(receipt, writers_stopped=True, source='fixture', status='completed')
+        path.write_text(json.dumps(dict(receipt=receipt, evidence=evidence)))
+        self.assertEqual(run['RUN_ID'], runner.handoff(self.cwd, state, 'codex')['RUN_ID'])
+
     def test_other_repo_or_mode_cannot_resume(self):
         run = self.create()
         other = self.cwd / "other-worktree"

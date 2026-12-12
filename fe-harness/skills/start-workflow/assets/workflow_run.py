@@ -3,6 +3,8 @@
 
 create --cwd DIR --mode be|fe|fs|analyze|verify [--report-dir V]
 resume --cwd DIR --mode MODE --state STATE_FILE
+handoff --cwd DIR --state STATE_FILE --host claude|codex
+gate --cwd DIR --state STATE_FILE --host claude|codex
 save-verify-commands --cwd DIR --mode verify --state STATE_FILE --commands JSON
 성공 시 절대 경로/실행 ID JSON 출력, 검증 실패 시 exit 2, 경로·profile·git 오류는 exit 1 BLOCKED:STORE_CONFIG.
 REPORT_DIR·RUN_DIR 위치는 같은 폴더의 harness_store.py가 profile reportDir로 정한다.
@@ -12,6 +14,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import uuid
@@ -91,7 +94,7 @@ def run_paths(directory, record):
     return paths
 
 
-def create(cwd, mode, report_dir=None):
+def create(cwd, mode, report_dir=None, *, entry=None, verification=None):
     """report_dir: None = 기존 temp RUN_DIR + legacy REPORT_DIR, '' = doc root 기본 위치, 값 = profile 명시값."""
     if report_dir is None:
         directory = Path(tempfile.mkdtemp(prefix="harness-workflow-")).resolve()
@@ -101,6 +104,10 @@ def create(cwd, mode, report_dir=None):
         directory = Path(location['runDir'])
     record = {"cwd": str(cwd), "mode": mode, "run_id": uuid.uuid4().hex,
               "report_dir": location['reportDir'], "report_dir_source": location['source']}
+    if entry is not None:
+        record["entry"] = entry
+    if verification is not None:
+        record["verification"] = verification
     (directory / "run.json").write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
     (directory / "owned-files.json").write_text("[]\n", encoding="utf-8")
     return {**run_paths(directory, record), 'warnings': location['warnings']}
@@ -145,15 +152,156 @@ def resume(cwd, mode, state):
     return paths
 
 
+def sibling(name):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(name + '.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def state_flags(text):
+    sections = re.findall(r'^## Flags[ \t]*\n(.*?)(?=^## |\Z)', text, re.M | re.S)
+    if len(sections) != 1:
+        raise ValueError('one Flags section required')
+    flags = {}
+    for key, value in re.findall(r'^- ([A-Z][A-Z_]*):[ \t]*(.*)$', sections[0], re.M):
+        if key in flags:
+            raise ValueError('duplicate flag: ' + key)
+        flags[key] = value.split(' — ', 1)[0].strip()
+    return flags
+
+
+def saved_plans(record, flags, text):
+    tier = flags['TIER'].split('(', 1)[0].strip()
+    frozen = record.get('verification')
+    if frozen is not None:
+        if frozen['steps'] != flags['STEPS'] or frozen['start_sha'] != flags['START_SHA']:
+            raise ValueError('saved verification inputs changed')
+        if tier not in frozen['plans']:
+            raise ValueError('cannot reduce the initial verification tier')
+        return frozen['plans'][tier]
+    sections = re.findall(r'^## Test Plan[ \t]*\n(.*?)(?=^## |\Z)', text, re.S | re.M)
+    if not sections:
+        return {}
+    if len(sections) != 1:
+        raise ValueError('duplicate Test Plan')
+    plans = {}
+    for block in re.findall(r'```json\s*(.*?)\s*```', sections[0], re.S):
+        data = json.loads(block)
+        if not isinstance(data, dict):
+            raise ValueError('expected an object in Test Plan')
+        if 'domain' in data:
+            data = {data['domain']: data}
+        for domain, item in data.items():
+            if not isinstance(item, dict) or domain not in ('be', 'fe') or item.get('domain') != domain:
+                raise ValueError('invalid saved Test Plan')
+            if item.get('tier') == tier:
+                if domain in plans:
+                    raise ValueError('duplicate saved Test Plan for ' + domain)
+                plans[domain] = item
+    return plans
+
+
+def handoff(cwd, state, host):
+    """Read an unfinished run without rewriting its owner, plan or verification evidence."""
+    state = Path(state)
+    if not state.is_absolute() or state.name != 'workflow-state.md' or state.is_symlink():
+        raise ValueError('absolute workflow-state.md required')
+    if host not in ('codex', 'claude'):
+        raise ValueError('unknown host')
+    for name in ('run.json', 'verification-results.json', 'verify-commands.json'):
+        if (state.parent / name).is_symlink():
+            raise ValueError('symlinked run artifact: ' + name)
+    record = load_json(state.parent / 'run.json')
+    mode = record.get('mode') if isinstance(record, dict) else None
+    policy = sibling('workflow_policy')
+    if mode not in policy.MODES:
+        raise ValueError('unknown saved mode')
+    paths = resume(cwd, mode, str(state))
+    text = state.read_text(encoding='utf-8')
+    flags = state_flags(text)
+    if flags.get('MODE') != mode or flags.get('RUN_ID') != paths['RUN_ID']:
+        raise ValueError('Flags identity mismatch')
+    domain, operation = policy.MODES[mode]
+    origin = flags.get('HOST', 'claude')
+    if origin not in ('claude', 'codex'):
+        raise ValueError('invalid saved host')
+    if operation == 'build':
+        for key in ('HARD_MODE', 'PUBLISH_POLICY', 'ROUTE_TARGET', 'STEPS', 'TIER'):
+            if not flags.get(key):
+                raise ValueError('missing saved flag: ' + key)
+        if flags['HARD_MODE'] not in ('true', 'false') or not re.fullmatch(
+                r'ocr=(on|off),e2e=(on|off),simplify=(on|off),reflect=(on|off)', flags['STEPS']):
+            raise ValueError('invalid saved steps or hard mode')
+        tier = flags['TIER'].split('(', 1)[0].strip()
+        if tier not in ('quick', 'light', 'standard') or domain == 'fs' and tier != 'standard':
+            raise ValueError('invalid saved tier')
+    saved = dict(resume_mode=mode, resume_hard=flags.get('HARD_MODE', 'false') == 'true',
+                 resume_publish_policy=flags.get('PUBLISH_POLICY', 'none'),
+                 resume_route_target=flags.get('ROUTE_TARGET', domain))
+    if 'FS_OVERLAYS' in flags:
+        selected = [] if flags['FS_OVERLAYS'] == 'none' else flags['FS_OVERLAYS'].split(',')
+        if domain != 'fs' or len(set(selected)) != len(selected) or not set(selected) <= {
+                'minmos-harness', 'hyeondongs-harness'}:
+            raise ValueError('invalid saved fullstack overlays')
+        saved['resume_overlays'] = selected
+    # Why: check coherence here. The receiving adapter separately resolves actual installed skills.
+    route = policy.route(dict(saved, installed={key: key for key in ('be', 'fe', 'mm', 'hd')}))
+    if route['status'] != 'READY':
+        raise ValueError('saved route or publish policy mismatch')
+    if 'entry' in record and record['entry'] != dict(saved, host=origin):
+        raise ValueError('run entry differs from saved flags')
+    if operation == 'build' and 'entry' in record and 'verification' not in record:
+        raise ValueError('missing frozen verification plan')
+    results = Path(paths['RESULTS_FILE'])
+    if results.exists() or 'entry' in record:
+        data = sibling('workflow_results').load(results, paths['RUN_ID'])
+        if (data['domain'], data['mode']) != (domain, operation) or data['terminal_state'] == 'DONE':
+            raise ValueError('completed or mismatched verification results')
+    writers = state.parent / 'writers'
+    if writers.is_symlink() or writers.exists() and not writers.is_dir():
+        raise ValueError('invalid writers directory')
+    for path in sorted(writers.glob('*.json')):
+        if path.is_symlink():
+            raise ValueError('symlinked writer record')
+        item = load_json(path)
+        if not isinstance(item, dict) or not isinstance(item.get('receipt'), dict) or item['receipt'].get('run_id') != paths['RUN_ID']:
+            raise ValueError('BLOCKED:WRITER_UNKNOWN: ' + path.name)
+        if sibling('writer_guard').check_stop(item)['status'] != 'STOP_CONFIRMED':
+            raise ValueError('BLOCKED:WRITER_UNKNOWN: ' + path.name)
+    return {**paths, 'origin_host': origin, 'host': host, 'flags': flags, 'route_input': saved,
+            'tests': saved_plans(record, flags, text) if operation == 'build' else {},
+            'remaining': re.search(r'^## Remaining Phases\s*\n(.*?)(?=^## |\Z)', text, re.M | re.S)[1].strip()}
+
+
+def gate(run):
+    if run['MODE'] not in ('be', 'fe', 'fs'):
+        raise ValueError('analysis/verification runs cannot publish')
+    results = sibling('workflow_results')
+    scope = sibling('workflow_scope')
+    data = results.load(run['RESULTS_FILE'], run['RUN_ID'])
+    owned = load_json(run['OWNED_FILES'])
+    current = results.tested_tree(run['CWD'])
+    artifact = scope.scope(run['CWD'], run['flags']['START_SHA'], owned)
+    checked = results.check_plans(data, current, artifact, run['tests'])
+    return dict(checked, publish_policy=run['route_input']['resume_publish_policy'])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("create", "resume", "save-verify-commands"))
+    parser.add_argument("action", choices=("create", "resume", "handoff", "gate", "save-verify-commands"))
     parser.add_argument("--cwd", required=True)
-    parser.add_argument("--mode", required=True, choices=("be", "fe", "fs", "analyze", "verify"))
+    parser.add_argument("--mode", choices=("be", "fe", "fs", "analyze", "verify"))
+    parser.add_argument("--host", choices=("codex", "claude"))
     parser.add_argument("--state")
     parser.add_argument("--commands", help='Resolved Verify commands JSON; saved once before execution')
     parser.add_argument("--report-dir", help="profile reportDir 대신 쓸 값 (테스트·수동용)")
     args = parser.parse_args()
+    if args.action in ('handoff', 'gate'):
+        if not args.host or not args.state or args.mode or args.commands:
+            parser.error('handoff/gate require --state and --host, mode comes from the run')
+    elif not args.mode or args.host:
+        parser.error('--mode is required and --host is only valid for handoff/gate')
     try:
         cwd = Path(args.cwd).resolve(strict=True)
         if not cwd.is_dir():
@@ -164,7 +312,11 @@ def main():
             raise ValueError("create는 기존 상태 파일을 받지 않음")
         if args.report_dir is not None and args.action != "create":
             raise ValueError("--report-dir는 create에만 씀")
-        if args.action == 'save-verify-commands':
+        if args.action in ('handoff', 'gate'):
+            result = handoff(cwd, args.state, args.host)
+            if args.action == 'gate':
+                result = gate(result)
+        elif args.action == 'save-verify-commands':
             if args.mode != 'verify' or not args.state or not args.commands:
                 raise ValueError('save-verify-commands requires verify mode, --state and --commands')
             result = save_verify_commands(cwd, args.state, args.commands)
@@ -179,7 +331,7 @@ def main():
     except store.ConfigError as error:
         print("BLOCKED:STORE_CONFIG — %s" % error, file=sys.stderr)
         return 1
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         print("BLOCKED:RUN_MISMATCH — %s" % error, file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))

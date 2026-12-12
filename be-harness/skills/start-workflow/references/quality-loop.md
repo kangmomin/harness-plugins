@@ -167,7 +167,7 @@ Agent tool:
 
 ### Phase 8.6: E2E Test
 
-**quick: `SKIPPED:TIER_QUICK`** — 호출하지 않고 `Phase Results` 8.6 행에 기록한다. `STEPS` `e2e=off`면 티어와 무관하게 `SKIPPED:CONFIG`로 같은 처리. 승격으로 light·standard가 되면 그 티어대로 실행한다.
+`references/review-config.md` §6의 Test Plan에서 `e2e_skip`에 값이 있으면 그대로 기록하고 8.6을 생략한다. 활성 시 아래 호출에 `loop_args`를 전달한다.
 
 ```
 Agent tool:
@@ -175,13 +175,13 @@ Agent tool:
   model: [E2E 범위/실패 심각도 기준 선택]
   effort: [E2E 범위/실패 심각도 기준 선택]
   prompt: |
-    프로젝트 루트 {CWD}에서 /be-harness:e2e-test-loop {TIER = light면 `--smoke`} --max-iter {TIER = standard면 3, light면 2} 를 실행하세요.
+    프로젝트 루트 {CWD}에서 /be-harness:e2e-test-loop {Test Plan.loop_args} 를 실행하세요.
     워크플로우 경로: RUN_DIR=`{RUN_DIR}`, REPORT_DIR=`{REPORT_DIR}` (e2e-test-loop의 `{RUN_DIR}`·`{REPORT_DIR}`로 그대로 사용)
     상태 파일 `{STATE_FILE}`을 읽고 Phase 8.6 상태를 갱신하세요.
     남은 Phase: Phase 8.7, 8.8, 9, 10, 11, 12
     배정 model/effort: {model}/{effort}
     결과가 `SKIPPED:*`이면 스킵 사유를 그대로 보고하세요.
-    완료 후 "이슈: N건, 수정: Y/N, 종료 상태: {DONE|BLOCKED:*|SKIPPED:*}, 실행 수준: {smoke|full|full(smoke 미적용: 사유)}, E2E 리포트: {경로|없음 (SKIPPED:사유)}" 형식으로
+    완료 후 "이슈: N건, 수정: Y/N, 종료 상태: {DONE|BLOCKED:*|SKIPPED:*}, 실행 수준: {smoke|full|full(smoke 미적용: 사유)}, E2E 결과 JSON: {경로|없음}, E2E 리포트: {경로|없음 (SKIPPED:사유)}" 형식으로
     e2e-test-loop의 종료 출력 줄을 **그대로** 옮겨 보고하세요.
 ```
 
@@ -190,6 +190,7 @@ Agent tool:
 - `BLOCKED:LOCK_UNAVAILABLE` 반환 시 → `Phase Results` 8.6 행에 그대로 기록, 루프는 다른 단계로 계속(테스트 판정 불변), Workflow Report §4 E2E 항목에 그대로 표기
 - "수정: Y" → `modified = true`
 - 실행 수준 줄과 E2E 리포트 경로를 `Phase Results` 8.6 행과 `## Artifacts`(`e2e-report`)에 기록
+- 활성 E2E의 원본 JSON 경로를 회수한다. 오케스트레이터가 targets·cases와 실행별 events·fixes를 상위 RESULTS_FILE에 반영한다. 반복 실행 시 case_id를 유지하고 기존 최대 iteration 다음부터 event와 fix를 같은 번호로 옮긴다. 실제 실행 트리와 원본 판정을 유지한다. 필수 E2E의 SKIPPED·BLOCKED·미호출·미실행·최종 미통과는 미완료다.
 - **light 승격 ⑥**: 종료 상태가 `BLOCKED:MAX_ITERATIONS`·`BLOCKED:NO_PROGRESS`이거나 실행 수준이 `full(smoke 미적용: …)`이면 standard 전환 + 현재 iteration 종료 후 standard iteration 1회 추가 (`verification-tier.md` §5)
 
 ### Phase 8.7: 통합 테스트 (조건부)
@@ -203,7 +204,7 @@ profile의 `{makeTestCommand}`가 비어있지 않으면 Bash로 직접 실행�
 비어있으면 `SKIPPED:PROFILE_EMPTY`로 기록하고 넘어간다.
 TDD 활성일 때 `test_failures.py --runner auto --exit-code {EXIT} --suite integration --baseline "{STATE_FILE}" "{INTEG_LOG}"`로 baseline을 비교한다. TDD SKIP이면 분류 없이 실제 exit/완주 상태로 판정하며 실패는 유지한다. regression/new_red/판정 불가 실패 시 `general-purpose` 에이전트로 수정 위임(Phase 8.5 형식), 수정 뒤 명령을 재실행한다. 수정 발생 시 `modified = true`. 결과와 regression_count를 `kind:integration`의 새 iteration에 기록한다. 프로필 명령 부재 SKIP도 해당 kind로 기록한다. `## Quick Test Evidence`가 있으면 8.1의 종료 증거 게이트를 `## Quick Test Evidence`의 suite=integration 행에 같은 방식으로 적용한다.
 
-iteration 종료 전 `workflow_results.py test-summary "{RESULTS_FILE}" --run-id "{RUN_ID}" --require unit`을 실행한다. makeTestCommand가 설정되어 있으면 `--require integration`도 전달한다. JSON verdict가 unit+integration의 테스트 판정이며, exit 0은 요약 성공이다. FAIL/미완료/누락은 TDD SKIP이어도 루프 종료 성공 조건을 만족하지 않는다. integration의 regression/판정 불가도 승격 ③(T < standard)의 근거다.
+iteration 종료 전 `workflow_results.py test-summary "{RESULTS_FILE}" --run-id "{RUN_ID}"`에 Test Plan의 `suites` 각 항목을 `--require`로 전달한다. testCommand가 있으면 unit, makeTestCommand가 있으면 integration이 필수다. 명령 미설정만 SKIPPED:PROFILE_EMPTY로 기록한다. JSON verdict는 unit+integration 판정이다. exit 0은 요약 성공이다. FAIL·미완료·누락은 TDD SKIP이어도 성공 조건을 만족하지 않는다. integration의 regression·판정 불가도 승격 ③의 근거다. 필수 E2E 판정도 별도로 확인한다.
 
 ### iteration 종료 시 (T < standard인 동안): 승격 ⑦ 재판정
 
