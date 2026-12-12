@@ -26,10 +26,14 @@ class ModTests(unittest.TestCase):
     def test_common_command_hook_is_only_the_push_gate(self):
         hooks = json.loads(read('common/hooks/hooks.json'))['hooks']
         self.assertEqual(list(hooks), ['PreToolUse'])
-        [entry] = hooks['PreToolUse']
-        [hook] = entry['hooks']
-        self.assertEqual('Bash', entry['matcher'])
-        self.assertIn('${CLAUDE_PLUGIN_ROOT}/hooks/push_gate.py', hook['command'])
+        bash, powershell = hooks['PreToolUse']
+        self.assertEqual(('Bash', 'PowerShell'), (bash['matcher'], powershell['matcher']))
+        [hook] = bash['hooks']
+        target = '${CLAUDE_PLUGIN_ROOT}/hooks/push_gate.py'
+        self.assertIn(target, hook['command'])
+        [hook] = powershell['hooks']
+        self.assertEqual('python', hook['command'])
+        self.assertEqual(['-X', 'utf8', '-I', '-B', target], hook['args'])
         self.assertTrue((ROOT / 'common/hooks/push_gate.py').is_file())
 
     def test_be_and_fe_profile_mods_differ_only_in_domain_block(self):
