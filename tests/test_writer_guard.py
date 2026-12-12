@@ -96,7 +96,7 @@ class WriterGuardTests(unittest.TestCase):
             got = guard.scope(data)
             self.assertTrue(got['allowed_patch'])
             files = {f['path']: f for f in got['new_files']}
-            self.assertEqual(files['new.py']['mode'], 0o750)
+            self.assertEqual(files['new.py']['mode'], (worker / 'new.py').stat().st_mode & 0o777)
             self.assertEqual(base64.b64decode(files['new.py']['bytes_base64']), (worker / 'new.py').read_bytes())
             self.assertEqual(files['alias'], dict(path='alias', kind='symlink', target='new.py'))
             # Orchestrator consumes explicit new-file payload even when git patch is empty.

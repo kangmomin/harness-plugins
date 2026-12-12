@@ -14,7 +14,7 @@ argument-hint: "[{키} | {키}={값} …]"
 
 # fe-harness Config
 
-설정 조회·배치 수정을 `assets/profile.py`로 수행한다. Python 3.9+와 POSIX가 필요하다. 파일 생성은 init, 환경 진단은 doctor가 담당한다.
+설정 조회·배치 수정은 `assets/profile.py`로 수행한다. Python 3.9 이상이 필요하다. Windows에서는 `python -X utf8 -I -B`로 실행한다. 파일 생성은 init, 환경 진단은 doctor가 담당한다.
 
 - `{PLUGIN_ROOT}`는 **현재 실행 중인 설치 플러그인**의 루트, `{CWD}`는 대상 프로젝트 루트다. 다른 캐시 버전을 추정하지 않는다.
 - `.claude/fe-harness.local.md`만 수정한다. 본문·오버라이드·레거시 JSON·워크플로우 상태·Codex 인증 파일은 수정하지 않는다.
