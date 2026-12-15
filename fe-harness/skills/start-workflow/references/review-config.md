@@ -19,7 +19,8 @@ be/fe/common이 함께 읽는 프로젝트 설정 1개. 편집은 `harness-setti
 ```
 
 - `review.engine` = `codex | gemini | claude`. 생략 → `codexMode`가 `none`이면 `claude`, 그 외 `codex`. `codex` 모델은 profile `codexModels.review` 그대로 (codex-mode.md §2.1).
-- `review.enabled: false` 또는 `review.points.{plan|quality}: false` = 그 리뷰를 **건너뛰지 않고** Claude 패널(codex-mode.md §6)이 수행한다.
+- `review.enabled: false` 또는 `review.points.{plan|quality}: false`이면 실행 호스트가 자체 검토한다. Claude Code는 Claude 패널(codex-mode.md §6)을 사용한다.
+- Codex에서 직접 실행하면 `--host codex`를 사용한다. 기본 검토는 Codex이고 Claude에서 위임할 때 쓰는 codexMode는 none으로 처리한다. `review.engine`을 명시한 경우에만 다른 엔진을 요청한다. 호스트 매핑은 실행 중에만 적용하며 공유 프로필에 쓰지 않는다.
 - `review.gemini.model` = `^(?:[A-Za-z0-9][A-Za-z0-9._:/-]*)?$` (첫 글자 영숫자 — `-`로 시작하면 CLI 플래그로 읽힘). 빈 값 = gemini CLI 기본 모델 (`--model` 미전달).
 - 이 파일은 **리뷰 지점 실행 주체만** 정한다. `codexMode: max`의 explore·judge·write 위임은 profile 그대로.
 
@@ -90,3 +91,20 @@ python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/harness_config.py" res
 | `e2e` | BE `/be-harness:e2e-test-loop` · FE `test-loop`의 E2E (`--unit-only`로 실행) · minmos E2E 메인 플로우 수집 · 풀스택 E2E 단계 |
 | `simplify` | simplify 스캔 — 루프 뒤 1회, 보고 전용 (BE 8.2, FE 7.2, 풀스택 Phase 7 루프 뒤) |
 | `reflect` | `--reflect` 플래그가 없을 때의 성찰 기본값 (`on` = 성찰 수행) |
+
+## 6. 단일 도메인 Build 테스트 계획
+
+BE와 FE는 유효 티어 확정 후 baseline 수집 전에 아래 명령을 실행한다. `{DOMAIN}`은 `be` 또는 `fe`다. `{STEPS}`는 이번 실행에서 확정한 문자열이다. profile의 runner fallback도 반영한다.
+
+```bash
+set -o pipefail
+python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/config/assets/profile.py" resolve --domain "{DOMAIN}" --cwd "{CWD}" | \
+  python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/harness_config.py" test-plan \
+    --domain "{DOMAIN}" --tier "{TIER}" --steps "{STEPS}"
+```
+
+- 성공하면 출력 JSON을 상태 파일의 `## Test Plan`에 티어별로 보존한다. 승격 때는 같은 STEPS로 다시 계산하고, 재개 시에는 저장한 계획을 사용한다. 구 실행에 계획이 없으면 저장한 설정으로 복원한다. 오류나 설정 불일치는 `BLOCKED:TEST_PLAN`으로 보고한다. 실행 이력으로 필수 검사를 줄이지 않는다.
+- 다른 호스트가 읽을 수 있게 계획은 언어가 `json`인 코드 블록으로 보존한다. 한 티어의 최종 계획은 하나만 두고 이전 티어의 계획도 유지한다. 풀스택은 `be`, `fe` 각각의 계획을 키로 묶고 해당 도메인의 검증을 별도로 확인한다.
+- `e2e_skip`에 사유가 있으면 E2E baseline, 중간 실행, 환경 리셋, 락, 재검증을 모두 생략하고 해당 사유를 기록한다. quick의 티어 생략이 설정 생략보다 우선한다. `null`이면 기존 단계별 실행 조건을 적용한다.
+- `loop_args`는 BE e2e-test-loop 또는 FE test-loop의 전체 티어 인자 배열이다. BE에서 빈 배열이면 호출하지 않는다. FE는 E2E 생략 시에도 단위 테스트를 실행한다.
+- `suites`는 test-summary에, `required_tests`는 반영 전 check-current --gate-tests에 각각 `--require`로 전달할 테스트 종류다. `required`는 scope, 설정된 정적 검사와 티어별 Read-back까지 포함한 목록이다. 인계 시 이 목록을 보존하고 run-lifecycle의 gate로 확인한다.

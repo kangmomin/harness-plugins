@@ -77,7 +77,7 @@ class ProfileTests(unittest.TestCase):
             root = Path(directory)
             (root / "go.mod").write_text("module fixture\n")
             argv = [sys.executable, '-B', str(SCRIPT), 'run', '--domain', 'be', '--cwd', directory, '--key', 'conventionLintCommand']
-            env = dict(os.environ, HOME=home, HARNESS_START_SHA="abc123")
+            env = dict(os.environ, HOME=home, USERPROFILE=home, HARNESS_START_SHA="abc123")
             skipped = subprocess.run(argv, capture_output=True, text=True, env=env)
             self.assertEqual(0, skipped.returncode, skipped.stderr)
             self.assertEqual("SKIPPED", json.loads(skipped.stdout)["status"])
@@ -187,6 +187,24 @@ class ProfileTests(unittest.TestCase):
         after = self.edit(raw, {"commitCoAuthor": "Another Author", "sourceDirs": ["new", "a # b"]})
         self.assertEqual(b'---\ncommitCoAuthor: "Another Author" # retain attribution note\nsourceDirs: ["new", "a # b"] # paths\n---\n', after)
 
+    def test_profile_edit_cannot_replace_a_concurrent_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'profile.md'
+            original = b'---\npreset: go\n---\n'
+            path.write_bytes(original)
+            digest = hashlib.sha256(original).hexdigest()
+            if os.name == 'nt':
+                guard = path.with_name('.' + path.name + '.lock')
+                guard.write_bytes(b'other writer')
+                with self.assertRaises(OSError):
+                    profile.apply(path, original, b'changed', digest)
+                self.assertEqual(b'other writer', guard.read_bytes())
+                guard.unlink()
+            path.write_bytes(b'new data')
+            with self.assertRaisesRegex(profile.ProfileError, 'STALE_PROFILE'):
+                profile.apply(path, original, b'changed', digest)
+            self.assertEqual(b'new data', path.read_bytes())
+
     def test_cli_atomic_apply_hash_modes_and_no_creation(self):
         with tempfile.TemporaryDirectory(prefix="profile 한글 # ") as directory:
             path = Path(directory) / ".claude/be-harness.local.md"
@@ -194,13 +212,15 @@ class ProfileTests(unittest.TestCase):
             raw = b"---\npreset: go\n---\n"
             path.write_bytes(raw)
             path.chmod(0o640)
+            original_mode = path.stat().st_mode & 0o777
             command = [sys.executable, "-B", str(SCRIPT), "edit", "--domain", "be", "--cwd", directory]
             preview = subprocess.run(command, input='{"language":"en"}', text=True, capture_output=True)
             output = json.loads(preview.stdout)
             self.assertEqual(raw, path.read_bytes())
             result = subprocess.run(command + ["--apply", "--expected-sha256", output["sha256_before"]], input='{"language":"en"}', text=True, capture_output=True)
             self.assertEqual(0, result.returncode, result.stderr)
-            self.assertEqual(0o640, path.stat().st_mode & 0o777)
+            self.assertEqual(original_mode, path.stat().st_mode & 0o777)
+            self.assertEqual([path], list(path.parent.iterdir()))
             saved = path.read_bytes()
             stale = subprocess.run(command + ["--apply", "--expected-sha256", output["sha256_before"]], input='{"language":"ko"}', text=True, capture_output=True)
             self.assertEqual(2, stale.returncode)
@@ -285,7 +305,8 @@ class ProfileTests(unittest.TestCase):
             (root / '.claude').mkdir()
             (root / 'workspace with space').mkdir()
             runner = root / 'workspace with space/custom-lint'
-            runner.write_text('#!/bin/sh\nprintf "%s\\n" "$LINT_MARK" "$PWD" "$@" > trace\n')
+            cwd = '$(cygpath -m "$PWD")' if os.name == 'nt' else '$PWD'
+            runner.write_bytes(('#!/bin/sh\nprintf "%s\\n" "$LINT_MARK" "' + cwd + '" "$@" > trace\n').encode())
             runner.chmod(0o700)
             raw = b'---\n---\n'
             command = 'cd "workspace with space" && LINT_MARK="actual custom runner" ./custom-lint --config "config with space"'
@@ -294,7 +315,7 @@ class ProfileTests(unittest.TestCase):
             argv = [sys.executable, '-B', str(SCRIPT), 'run', '--domain', 'fe', '--cwd', directory, '--key', 'lintCommand']
             result = subprocess.run(argv, capture_output=True, text=True)
             self.assertEqual(0, result.returncode, result.stderr)
-            self.assertEqual(['actual custom runner', str(runner.parent), '--config', 'config with space'], (runner.parent / 'trace').read_text().splitlines())
+            self.assertEqual(['actual custom runner', runner.parent.as_posix(), '--config', 'config with space'], (runner.parent / 'trace').read_text().splitlines())
             (runner.parent / 'trace').unlink()
             denied = subprocess.run(argv + ['--fix'], capture_output=True, text=True)
             self.assertEqual(2, denied.returncode)
@@ -308,7 +329,7 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual('SKIPPED', json.loads(missing.stdout)['status'])
             binary = root / 'node_modules/.bin/eslint'
             binary.parent.mkdir(parents=True)
-            binary.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > lint-trace\n')
+            binary.write_bytes(b'#!/bin/sh\nprintf "%s\\n" "$@" > lint-trace\n')
             binary.chmod(0o700)
             fallback = subprocess.run(argv + ['--fix'], capture_output=True, text=True)
             self.assertEqual(0, fallback.returncode, fallback.stderr)
@@ -349,6 +370,7 @@ class ProfileTests(unittest.TestCase):
             result = subprocess.run(argv, capture_output=True, text=True)
             self.assertEqual((1, 'FAIL', 3), (result.returncode, json.loads(result.stdout)['status'], json.loads(result.stdout)['exit_code']))
 
+    @unittest.skipUnless(hasattr(os, 'killpg'), 'requires POSIX process groups')
     def test_reset_timeout_kills_process_group_even_when_term_is_ignored(self):
         for command in ('sleep 60 & echo $! > child.pid; wait', "trap '' TERM; sleep 60 & echo $! > child.pid; wait"):
             with tempfile.TemporaryDirectory() as directory:
@@ -361,6 +383,7 @@ class ProfileTests(unittest.TestCase):
                 self.assertLess(elapsed, 20)
                 self.assertFalse(self.alive(int((Path(directory) / 'child.pid').read_text())))
 
+    @unittest.skipUnless(hasattr(os, 'killpg'), 'requires POSIX process groups')
     def test_parent_sigterm_cleans_reset_process_group(self):
         import signal
         import time
@@ -379,7 +402,8 @@ class ProfileTests(unittest.TestCase):
 
     def test_exec_cwd_runs_parent_profile_command_elsewhere(self):
         with tempfile.TemporaryDirectory() as parent, tempfile.TemporaryDirectory() as tree:
-            argv = self.reset_project(parent, 'pwd > "%s/where"' % parent)
+            pwd = 'pwd -W' if os.name == 'nt' else 'pwd'
+            argv = self.reset_project(parent, '%s > "%s/where"' % (pwd, Path(parent).as_posix()))
             result = subprocess.run(argv + ['--exec-cwd', tree], capture_output=True, text=True)
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual(os.path.realpath(tree), os.path.realpath((Path(parent) / 'where').read_text().strip()))

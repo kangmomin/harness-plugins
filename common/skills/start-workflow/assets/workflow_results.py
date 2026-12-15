@@ -126,7 +126,9 @@ def validate(data, run_id=None):
         require(target['target_id'] not in targets, 'duplicate target_id')
         require(type(target.get('supported')) is bool, 'target supported boolean required')
         require(target['supported'] or nonempty(target.get('reason')), 'unsupported target reason required')
-        require(target['protocol'] in ('HTTP', 'GRPC') or not target['supported'], 'unknown protocol cannot be supported')
+        require(target['protocol'] in ('HTTP', 'GRPC', 'BROWSER') or not target['supported'], 'unknown protocol cannot be supported')
+        if target['protocol'] == 'BROWSER':
+            require(data['domain'] in ('fe', 'fs'), 'browser target requires a frontend run')
         if target['protocol'] == 'HTTP':
             require(bool(re.fullmatch(r'(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) /\S*', target['operation'])), 'HTTP operation must be METHOD /path')
         targets[target['target_id']] = target
@@ -176,7 +178,16 @@ def validate(data, run_id=None):
                 else:
                     require(event.get('server_status') is None, 'client/unknown status cannot be a server_status')
                 require(event['verdict'] != 'PASS' or event['status_origin'] == 'server', 'gRPC PASS requires server result')
-            require(event['verdict'] != 'PASS' or target['supported'] and event['server_contact'] and not event['client_error'], 'PASS lacks supported server-call evidence')
+            if event['protocol'] == 'BROWSER':
+                require(event['domain'] == 'fe', 'browser event requires fe domain')
+                require(event.get('runner') in ('playwright', 'cypress') and nonempty(event.get('test_id')),
+                        'browser runner and exact test_id required')
+                require(event.get('outcome') in ('passed', 'failed', 'skipped', 'interrupted', 'flaky', 'timedOut'),
+                        'browser runner outcome required')
+                require(event['verdict'] != 'PASS' or target['supported'] and not event['client_error']
+                        and event['outcome'] == 'passed', 'browser PASS requires a passed test')
+            else:
+                require(event['verdict'] != 'PASS' or target['supported'] and event['server_contact'] and not event['client_error'], 'PASS lacks supported server-call evidence')
         else:
             require(event.get('case_id') is None, 'non-e2e event cannot name a case')
         events[key] = event
@@ -230,6 +241,14 @@ def latest(data):
     return result
 
 
+def suite_accepted(event, required):
+    if event['regression_count']:
+        return False
+    if event['verdict'] == 'SKIPPED':
+        return event['kind'] not in required and event['terminal_state'].startswith('SKIPPED:')
+    return event['terminal_state'] == 'DONE' and event['verdict'] in ('PASS', 'WARN')
+
+
 def test_summary(data, required=()):
     validate(data)
     require(set(required) <= {'unit', 'integration'}, 'unknown required test suite')
@@ -238,9 +257,7 @@ def test_summary(data, required=()):
         require(any(event['kind'] == kind for event in events), 'missing required verification: ' + kind)
     if not events:
         verdict = 'INCONCLUSIVE'
-    elif any(event['verdict'] in ('FAIL', 'INCONCLUSIVE', 'PARTIAL') or event['regression_count'] > 0 or
-             event['terminal_state'] == 'RUNNING' or event['terminal_state'].startswith('BLOCKED:') or
-             event['verdict'] == 'SKIPPED' and not event['terminal_state'].startswith('SKIPPED:') for event in events):
+    elif any(not suite_accepted(event, required) for event in events):
         verdict = 'FAIL'
     elif any(event['verdict'] == 'WARN' for event in events):
         verdict = 'WARN'
@@ -256,8 +273,58 @@ def load(filename, run_id=None):
         return validate(json.load(stream), run_id)
 
 
-def check_current(data, current, required):
-    """Freshness gate before PR/commit; existing verdict policy remains separate."""
+def e2e_gaps(data):
+    """Use declared IDs even when different operations share a normalized URL."""
+    cases = {case['case_id']: case['target_id'] for case in data['cases']}
+    seen, exercised = set(), set()
+    for event in data['events']:
+        if event['kind'] != 'e2e':
+            continue
+        case_id = event['case_id']
+        seen.add(case_id)
+        ran = event['outcome'] != 'skipped' if event['protocol'] == 'BROWSER' else event['server_contact']
+        if ran and not event['client_error']:
+            exercised.add(cases[case_id])
+    return ([target['target_id'] for target in data['targets'] if target['target_id'] not in exercised],
+            [case_id for case_id in cases if case_id not in seen])
+
+
+def check_e2e_history(data):
+    report = data.get('e2e', {})
+    require(isinstance(report, dict), 'invalid e2e summary')
+    for field in ('unresolved', 'uncovered'):
+        require(report.get(field, []) == [], 'test gate: e2e ' + field)
+    # BE reports treat a passing retry without a documented fix as inconclusive.
+    fixed = {(fix['case_id'], fix['iteration']) for fix in data['fixes'] if fix['domain'] == 'be'}
+    uncertain = set()
+    for event in data['events']:
+        if event['kind'] != 'e2e' or event['domain'] != 'be':
+            continue
+        case = event['case_id']
+        if event['verdict'] == 'FAIL':
+            require((case, event['iteration']) in fixed, 'test gate: missing e2e fix: ' + case)
+        elif event['verdict'] != 'PASS':
+            uncertain.add(case)
+    require(not uncertain.difference(case for case, _ in fixed), 'test gate: inconclusive e2e retry')
+
+
+def gate_tests(data, required):
+    suites = set(required) & {'unit', 'integration'}
+    summary = test_summary(data, suites)
+    require(summary['verdict'] != 'FAIL', 'test gate: failing, skipped or unfinished suite')
+    if 'e2e' in required:
+        uncalled, missing = e2e_gaps(data)
+        require(not uncalled and not missing, f'test gate: uncalled targets {uncalled}, missing cases {missing}')
+        events = [event for event in latest(data).values() if event['kind'] == 'e2e']
+        require(events, 'missing required verification: e2e')
+        for event in events:
+            require(event['terminal_state'] == 'DONE' and event['verdict'] == 'PASS',
+                    'test gate: e2e not passed: ' + event['case_id'])
+        check_e2e_history(data)
+
+
+def check_current(data, current, required, *, gate=False):
+    """Freshness is independent of the optional pre-publication test gate."""
     validate(data)
     require(tree_valid(current), 'invalid current tree')
     require(set(required) <= KINDS - {'pr'}, 'unknown required verification kind')
@@ -269,6 +336,9 @@ def check_current(data, current, required):
         require(same_tree(event['tested_tree'], current), 'stale verification: ' + label)
         require(event['terminal_state'] != 'RUNNING', 'unfinished verification: ' + label)
     require(same_tree(data['tested_tree'], current), 'result tree is not the current tree')
+    if gate:
+        gate_tests(data, required)
+        return {'current': True, 'run_id': data['run_id'], 'checks': len(events), 'test_gate': 'PASS'}
     return {'current': True, 'run_id': data['run_id'], 'checks': len(events),
             'note': 'freshness only; FAIL/BLOCKED and required-case coverage still govern publication'}
 
@@ -292,6 +362,33 @@ def check_scope(data, current_scope, domain='be'):
     require(all(event['scope'][key] == current_scope.get(key) for key in ('root', 'start_sha', 'content_sha256')),
             'stale scope evidence: collect and review changed scope')
     return {'ready': True, 'run_id': data['run_id'], 'review_id': event['review_id'], 'verdict': event['verdict']}
+
+
+def check_plans(data, current, current_scope, plans):
+    """A fullstack run needs evidence for each domain, even for shared suite names."""
+    validate(data)
+    require(data['mode'] == 'build' and data['terminal_state'] == 'RUNNING', 'only an open build can publish')
+    domains = ('be', 'fe') if data['domain'] == 'fs' else (data['domain'],)
+    require(isinstance(plans, dict) and set(plans) == set(domains), 'BLOCKED:TEST_PLAN: missing frozen plan')
+    required = set()
+    for domain in domains:
+        plan = plans[domain]
+        require(isinstance(plan, dict) and plan.get('domain') == domain and isinstance(plan.get('required'), list)
+                and 'scope' in plan['required'] and isinstance(plan.get('required_tests'), list)
+                and set(plan['required_tests']) <= set(plan['required']), 'invalid Test Plan: ' + domain)
+        required.update(plan['required'])
+    checked = check_current(data, current, required)
+    # Why: one domain can legitimately skip a suite required in the other.
+    gate_tests(data, required & {'e2e'})
+    events = latest(data).values()
+    for domain in domains:
+        check_scope(data, current_scope, domain)
+        for kind in plans[domain]['required']:
+            matching = [e for e in events if e['domain'] == domain and e['kind'] == kind]
+            require(matching and all(e['terminal_state'] == 'DONE' and e['verdict'] in ('PASS', 'WARN')
+                                     for e in matching), 'required result missing or unsuccessful: ' + domain + '/' + kind)
+    return dict(checked, test_gate='PASS', scope=list(domains),
+                note='Evidence only. Check authorization, fullstack prerequisites and assumptions separately.')
 
 
 def record(filename, run_id, events=(), tree_cwd=None, include_head=False, terminal_state=None):
@@ -328,6 +425,16 @@ def record(filename, run_id, events=(), tree_cwd=None, include_head=False, termi
             'terminal_state': data['terminal_state'], 'tested_tree': data['tested_tree']}
 
 
+def initialize(filename, run_id, domain, mode, cwd, include_head=False):
+    result = validate({'schema_version': 1, 'run_id': run_id, 'domain': domain, 'mode': mode,
+        'terminal_state': 'RUNNING', 'tested_tree': tested_tree(cwd, include_head),
+        'targets': [], 'cases': [], 'events': [], 'fixes': []})
+    with open(filename, 'x', encoding='utf-8') as stream:
+        json.dump(result, stream, ensure_ascii=False, indent=2)
+        stream.write('\n')
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -346,6 +453,7 @@ def main():
     fresh.add_argument('--run-id', required=True)
     fresh.add_argument('--cwd', required=True)
     fresh.add_argument('--require', action='append', default=[])
+    fresh.add_argument('--gate-tests', action='store_true', help='Also enforce required suite and E2E results before publication')
     fresh.add_argument('--include-head', action='store_true')
     review = sub.add_parser('check-scope')
     review.add_argument('file')
@@ -371,7 +479,8 @@ def main():
             data = load(args.file, args.run_id)
             result = {'valid': True, 'run_id': data['run_id'], 'events': len(data['events'])}
         elif args.command == 'check-current':
-            result = check_current(load(args.file, args.run_id), tested_tree(args.cwd, args.include_head), args.require)
+            result = check_current(load(args.file, args.run_id), tested_tree(args.cwd, args.include_head), args.require,
+                                   gate=args.gate_tests)
         elif args.command == 'test-summary':
             result = test_summary(load(args.file, args.run_id), args.require)
         elif args.command == 'check-scope':
@@ -379,11 +488,7 @@ def main():
         elif args.command == 'record':
             result = record(args.file, args.run_id, args.event, args.tree_cwd, args.include_head, args.terminal_state)
         else:
-            result = validate({'schema_version': 1, 'run_id': args.run_id, 'domain': args.domain, 'mode': args.mode,
-                'terminal_state': 'RUNNING', 'tested_tree': tested_tree(args.cwd, args.include_head), 'targets': [], 'cases': [], 'events': [], 'fixes': []})
-            with open(args.out, 'x', encoding='utf-8') as stream:
-                json.dump(result, stream, ensure_ascii=False, indent=2)
-                stream.write('\n')
+            result = initialize(args.out, args.run_id, args.domain, args.mode, args.cwd, args.include_head)
         print(json.dumps(result, ensure_ascii=False))
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
         print('result error: ' + str(error), file=sys.stderr)

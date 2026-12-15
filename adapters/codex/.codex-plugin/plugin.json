@@ -1,0 +1,17 @@
+{
+  "name": "harness",
+  "version": "1.0.0",
+  "description": "Codex에서 백엔드와 프론트엔드 개발 작업을 계획하고 구현·테스트·리뷰 결과를 검증합니다. Claude Code와 실행 기록을 공유합니다.",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "Harness",
+    "shortDescription": "BE · FE · 풀스택 개발과 검증",
+    "category": "Productivity",
+    "defaultPrompt": [
+      "$harness:start-workflow --be 변경 계획을 세워줘",
+      "$harness:start-workflow --fe 화면 접근성을 개선해줘",
+      "$harness:start-workflow --analyze 이 저장소의 구조를 분석해줘"
+    ]
+  }
+}

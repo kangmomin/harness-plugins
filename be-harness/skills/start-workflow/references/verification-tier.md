@@ -183,7 +183,7 @@ TDD SKIP이면 6.2는 구현만 하고 이 절은 적용하지 않는다.
 
 ### 4.2 필수 kind · 마감
 
-- PR 직전 `check-current`의 필수 kind는 유효 티어와 profile 명령 설정으로 **정적으로** 정한다(실행 이력으로 정하지 않음). quick = `scope` · `unit` · `integration`(`{makeTestCommand}` 설정 시). light·standard = 기존 필수 검증 그대로.
+- PR 직전 `check-current --gate-tests`의 필수 kind는 `references/review-config.md` §6의 Test Plan으로 정한다. 모든 티어에서 scope 및 설정된 unit·integration이 필수다. light·standard는 활성 E2E와 기존 비테스트 필수 검증도 포함한다.
 - finalization 재검증은 현재 티어의 검증 집합을 따른다 — 생략 단계를 자동 복원하지 않는다.
 - scope는 정상 경로 1회(8.4)다. 이후 트리가 바뀌면(8.5 · 문서 · VERSION) `references/review-evidence.md`의 보완 절차를 따르고, 미완료면 원격 반영을 보류한다.
 - 재진입·재실행은 `references/result-contract.md`의 "새 iteration"과 `references/quality-loop.md`의 "새 미사용 로그 경로" 규칙을 그대로 쓴다(새 카운터 없음).

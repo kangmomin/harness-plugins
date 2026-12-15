@@ -109,7 +109,7 @@ def detect_runner(lines):
 
 def parse_go_package(lines):
     failed = []
-    passed_ids = set()
+    pass_list, skip_list = [], []
     notes = []
     marker = False
     build_failed = False
@@ -135,7 +135,9 @@ def parse_go_package(lines):
             while result_context and result_context[-1][0] >= indent:
                 result_context.pop()
             if verdict == "PASS":
-                passed_ids.add(tid)
+                pass_list.append(tid)
+            if verdict == "SKIP":
+                skip_list.append(tid)
             if verdict == "FAIL":
                 failed.append(tid)
                 result_context.append((indent, tid))
@@ -160,13 +162,11 @@ def parse_go_package(lines):
     failed = [(tid, messages.get(tid, "(실패 메시지 없음)")) for tid in failed
               if tid not in child_parents or tid in messages]
     notes.extend("%s: 실패 메시지 식별 불가" % tid for tid, msg in failed if msg == "(실패 메시지 없음)")
-    passed = len([p for p in passed_ids if "/" not in p]) if (passed_ids or failed) else None
+    passed = sum("/" not in p for p in pass_list) if (pass_list or failed) else None
     total_leaf = passed + len(failed) if passed is not None else None
-    if build_failed:
-        return dict(completed=False, reason="build failed", passed=passed, failed=failed, total=total_leaf, notes=notes, passed_ids=passed_ids)
-    if not marker:
-        return dict(completed=False, reason="종료 마커 없음(중단·크래시·설정 오류)", passed=passed, failed=failed, total=total_leaf, notes=notes, passed_ids=passed_ids)
-    return dict(completed=True, reason="", passed=passed, failed=failed, total=total_leaf, notes=notes, passed_ids=passed_ids)
+    reason = "build failed" if build_failed else "" if marker else "종료 마커 없음(중단·크래시·설정 오류)"
+    return dict(completed=not reason, reason=reason, passed=passed, failed=failed, total=total_leaf, notes=notes,
+                pass_list=pass_list, skip_list=skip_list)
 
 
 def parse_go(lines):
@@ -177,7 +177,7 @@ def parse_go(lines):
         m = GO_NO_TEST_COVERAGE.match(ln)
         if m:
             # 요약 줄이 없는 테스트 0건 패키지 — 진행 중인 블록(pending)은 건드리지 않고 직접 등록한다.
-            packages.append((m.group(1), dict(completed=True, reason="", passed=0, failed=[], total=0, notes=[], passed_ids=set())))
+            packages.append((m.group(1), dict(completed=True, reason="", passed=0, failed=[], total=0, notes=[], pass_list=[], skip_list=[])))
             continue
         pending.append(ln)
         m = re.match(r"^(?:ok|FAIL|\?)\s+(\S+)(?:\s|$)", ln)
@@ -192,17 +192,19 @@ def parse_go(lines):
         p["notes"].append("Go package 요약 없음 — 식별자 대조 불가")
         p["completed"] = False
         packages.append((None, p))
-    failed, passed_ids, notes = [], set(), []
+    failed, pass_list, skip_list, notes = [], [], [], []
     for pkg, p in packages:
         qualify = lambda tid: "%s::%s" % (pkg, tid) if pkg else tid
         failed.extend((qualify(tid), msg) for tid, msg in p["failed"])
-        passed_ids.update(qualify(tid) for tid in p["passed_ids"])
+        pass_list.extend(qualify(tid) for tid in p["pass_list"])
+        skip_list.extend(qualify(tid) for tid in p["skip_list"])
         notes.extend(p["notes"])
     completed = all(p["completed"] for _, p in packages)
     passed = sum(p["passed"] for _, p in packages) if all(p["passed"] is not None for _, p in packages) else None
     total = sum(p["total"] for _, p in packages) if all(p["total"] is not None for _, p in packages) else None
     return dict(completed=completed, reason="" if completed else "package 실행 미완료",
-                passed=passed, failed=failed, total=total, notes=notes, passed_ids=passed_ids)
+                passed=passed, failed=failed, total=total, notes=notes, passed_ids=set(pass_list),
+                pass_list=pass_list, skip_list=skip_list)
 
 
 def js_id(runner, filename, title):
@@ -723,7 +725,7 @@ def analyze(lines, runner, exit_code):
         res["records"].append(dict(id=tid, sig="", raw="", cls="flaky", note="러너 재시도 통과", runner_flaky=True))
     if isinstance(p["passed"], int) and p["passed"] > 0 and not any("pass" in v for v in observed.values()):
         res["diagnostics"].append("pass_observation_unavailable(통과 %d건이 식별자 없이 요약만 출력됨 — verbose/JSON 리포터 필요)" % p["passed"])
-    if runner == "playwright":
+    if runner in ("go", "playwright"):
         res["unparsed"].extend("중복 테스트 식별자: " + tid for tid, v in observed.items() if len(v) > 1)
     for tid, msg in p["failed"]:
         record = dict(id=tid, sig=normalize(msg) if runner == "go" else re.sub(r"\s+", " ", msg).strip(), raw=msg)

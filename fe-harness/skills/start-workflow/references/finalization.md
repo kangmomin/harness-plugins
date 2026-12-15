@@ -19,6 +19,8 @@
 
 ## 최종 트리와 검증 재사용
 
+BE·FE Build는 최종 수정과 VERSION 반영 뒤 [테스트 계획](review-config.md)에서 확정한 `required_tests`와 기존 필수 종류로 `check-current --gate-tests`를 다시 실행한다. 필요한 검사에 실패하거나 실행하지 못하면 원격 반영을 보류한다. 풀스택은 기존 Phase 9의 양쪽 도메인·계약·hook 판정을 유지한다.
+
 BE Build는 [review-evidence.md](review-evidence.md)의 check-scope와 check-current --require scope를 반영 직전 다시 통과한다. staged 변경과 보존 artifact 손상·유실도 재수집/독립 보완 대상이며 테스트 PASS만으로 대신하지 않는다.
 
 `workflow_results.py check-current`는 `--require` 목록뿐 아니라 **모든 최신 non-pr 이벤트**의 검증 입력을 대조한다. v2 내용 지문이 같고 HEAD 의존성이 없으면 일반/빈 commit 뒤에도 원래 이벤트를 재사용한다. 실제 파일 내용·모드·경로가 바뀌거나 head_sensitive 검증의 HEAD가 바뀌면 stale인 종류/케이스를 실제 재실행해 새 iteration으로 기록한다. 구 지문은 v2로 자동 변환하지 않는다. 원래 SKIP 조건이 적용되는 항목만 현재 근거로 다시 판정하며, 미해결 실패를 SKIP으로 바꾸거나 과거 이벤트의 해시만 교체하지 않는다.

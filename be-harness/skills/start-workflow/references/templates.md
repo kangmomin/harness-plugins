@@ -23,6 +23,7 @@ START_SHA=$(git rev-parse HEAD 2>/dev/null || echo 없음)
 - RUN_DIR: {RUN_DIR}
 
 ## Flags
+- HOST: claude
 - MODE: be
 - HARD_MODE: {true|false}
 - PUBLISH_POLICY: {pr|push|local|none} — entry-contract.md의 유효값

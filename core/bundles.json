@@ -1,0 +1,57 @@
+{
+  "modules": {
+    "common": "common",
+    "be": "be-harness",
+    "fe": "fe-harness",
+    "mm": "minmos-harness",
+    "hd": "hyeondongs-harness"
+  },
+  "shared": [
+    {
+      "source": "common",
+      "copies": ["be", "fe", "mm", "hd"],
+      "files": ["start-workflow/assets/workflow_policy.py", "start-workflow/references/entry-contract.md"]
+    },
+    {
+      "source": "be",
+      "copies": ["fe", "common", "mm"],
+      "files": ["start-workflow/assets/harness_store.py"]
+    },
+    {
+      "source": "common",
+      "copies": ["be", "fe"],
+      "files": [
+        "start-workflow/assets/harness_config.py",
+        "start-workflow/assets/workflow_run.py",
+        "start-workflow/assets/workflow_results.py",
+        "start-workflow/assets/workflow_scope.py",
+        "start-workflow/assets/workflow_archive.py",
+        "start-workflow/assets/writer_guard.py",
+        "start-workflow/references/execution-policy.md",
+        "start-workflow/references/finalization.md",
+        "start-workflow/references/ocr-review.md",
+        "start-workflow/references/result-contract.md",
+        "start-workflow/references/review-config.md",
+        "start-workflow/references/review-evidence.md",
+        "start-workflow/references/run-lifecycle.md",
+        "start-workflow/references/scope-contract.md",
+        "start-workflow/references/writer-safety.md"
+      ]
+    },
+    {
+      "source": "be",
+      "copies": ["fe"],
+      "files": [
+        "config/assets/doctor.py",
+        "config/assets/profile.py",
+        "convention-check/assets/check_new_comments.py",
+        "convention-check/assets/convention_facts.py",
+        "e2e-test/assets/e2e-lock.sh",
+        "e2e-test/assets/e2e_functions.py",
+        "e2e-test/assets/e2e_lock.py",
+        "start-workflow/assets/risk_facts.py",
+        "start-workflow/assets/test_failures.py"
+      ]
+    }
+  ]
+}

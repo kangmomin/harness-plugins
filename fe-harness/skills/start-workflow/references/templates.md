@@ -23,6 +23,7 @@ Write tool로 `{STATE_FILE}`을 생성한다:
 - RUN_DIR: {RUN_DIR}
 
 ## Flags
+- HOST: claude
 - MODE: fe
 - HARD_MODE: {true|false}
 - PUBLISH_POLICY: {pr|push|local|none} — entry-contract.md의 유효값

@@ -209,6 +209,8 @@ for iteration in 1..3:
 > Phase 5 진입 시 MUST: `contract-templates.md`의 "상태 파일 템플릿"대로 `{STATE_FILE}`을 작성하고,
 > `fullstack-tdd.md`의 "TDD 적용 판정"과 "Phase 5: 도메인별 회귀 Baseline 수집"을 수행한다.
 
+Baseline 전에 `FS_OVERLAYS`에 진입 시 선택한 플러그인 이름을 쉼표로 연결해 기록한다. 선택하지 않았으면 `none`이다. [검증 설정](review-config.md) §6의 Test Plan은 BE·FE 각각의 플러그인 루트에서 standard로 산출하고 `## Test Plan`에 `be`와 `fe`를 키로 하는 단일 JSON 블록으로 보존한다. 재개할 때 설치 목록으로 이 값을 다시 결정하지 않는다.
+
 상태 파일의 `## Flags`(`MODE: fs / HARD_MODE / TDD / REFLECT / TIER: standard(고정) / CODEX / CODEX_MODELS(`$CODEX_MODELS` 확정값) / RUN_ID / START_SHA`)·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)·`## Plan Verification Log`(Phase 4.4 누적분 복사)는 **최초 작성 시 1회** 기록한다. `## Run`은 `run-lifecycle.md`대로 기록한다. `RUN_ID`는 Pre-flight 결과를 사용하고 `START_SHA`만 템플릿 명령으로 수집하며 이후 재생성·수정하지 않는다 (풀스택은 Test Baseline이 도메인별이라 `START_SHA`가 유일한 시작 커밋 기록이다).
 
 여기가 **유저와 대화 가능한 마지막 지점**이다 — baseline 수집이 실패하면 자율 실행 진입 전에 선택지를 제시한다.
@@ -268,7 +270,7 @@ MUST: [ocr-review.md](ocr-review.md)를 읽고 루프 뒤 Simplify 스캔 직전
 |------|------|
 | 독립 반복 | 각 도메인은 자기 루프만 다시 돈다 |
 | 계약 위협 | 한쪽 루프 결과가 계약을 흔들면 둘 다 멈추고 Phase 2로 복귀 |
-| 탈출 | 해당 도메인 수정 0건 **AND** 테스트 판정 `PASS` (TDD SKIP 도메인은 수정 0건만) |
+| 탈출 | 해당 도메인 수정 0건 **AND** 필수 테스트 통과. TDD SKIP은 baseline 대조만 생략하며 실행한 검사의 실패와 미완료를 유지한다 |
 | 상한 | 최대 3회. 실패하면 `BLOCKED:TEST_NOT_GREEN` 보존 → 가능한 Phase 8 진단 → Phase 9 BLOCKED → Phase 10/11 결정·보고. green/DONE으로 바꾸지 않음 |
 
 ## Phase 8: 통합 검증
@@ -310,6 +312,8 @@ MUST: [ocr-review.md](ocr-review.md)를 읽고 부모가 최신 `--ocr` scope의
 해결 가능한 diff는 domain owner 수정 → 관련 Phase 7 검증/overlay hook → Phase 8 재검증으로 처리한다. 계약 변경 결정이 필요하거나 상한에 도달하면 `BLOCKED:CONTRACT_DIFF`를 보존한다. 이 경우 Phase 9의 원격 작업은 금지하되 Phase 10/11의 결정·보고는 실행한다.
 
 ## Phase 9: 커밋/PR
+
+반영 전 [실행 경로와 재개](run-lifecycle.md)의 `gate`로 각 도메인의 필수 검증을 별도로 확인한다. 그 결과만으로 통합 계약이나 hook 통과를 추론하지 않는다.
 
 Phase 8 완료 후 `assets/workflow_policy.py fullstack`에 최신 `be/fe/contract/hooks` 판정, `fresh`(results check-current 통과), 유효 `publish_policy`, `reflect`를 전달한다. TDD 생략은 검증 PASS의 대체 근거가 아니다. 필수 hook의 미지원/실패도 hooks=PASS로 요약하지 않는다.
 

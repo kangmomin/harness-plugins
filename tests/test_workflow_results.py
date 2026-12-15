@@ -54,6 +54,35 @@ def scope_event(directory):
     return event, manifest
 
 class ResultsTest(unittest.TestCase):
+    def test_fullstack_gate_requires_independent_evidence_for_both_domains(self):
+        with tempfile.TemporaryDirectory() as outside:
+            scope, current = scope_event(Path(outside))
+            unit = dict(domain='be', kind='unit', phase='8.1', iteration=1, terminal_state='DONE',
+                        verdict='PASS', tested_tree=TREE, regression_count=0)
+            data = dict(fixture(), domain='fs', terminal_state='RUNNING', events=[scope, unit])
+            plans = {domain: dict(domain=domain, required_tests=['unit'], required=['scope', 'unit'])
+                     for domain in ('be', 'fe')}
+
+            def check():
+                return results.check_plans(data, TREE, current, plans)
+
+            with self.assertRaisesRegex(ValueError, 'missing required verification: scope'):
+                check()
+            data['events'].append(dict(scope, domain='fe', review_id='scope-fe'))
+            with self.assertRaisesRegex(ValueError, 'fe/unit'):
+                check()
+            data['events'].append(dict(unit, domain='fe', verdict='SKIPPED', terminal_state='SKIPPED:PROFILE_EMPTY'))
+            with self.assertRaisesRegex(ValueError, 'fe/unit'):
+                check()
+            plans['fe'].update(required=['scope'], required_tests=[])
+            self.assertEqual('PASS', check()['test_gate'])
+            plans['fe'].update(required=['scope', 'unit'], required_tests=['unit'])
+            data['events'].append(dict(unit, domain='fe', iteration=2))
+            self.assertEqual(['be', 'fe'], check()['scope'])
+            data['events'].append(dict(unit, domain='be', iteration=2, verdict='FAIL', regression_count=1))
+            with self.assertRaisesRegex(ValueError, 'test gate'):
+                check()
+
     def test_scope_pending_cannot_pass_and_followup_preserves_initial_result(self):
         with tempfile.TemporaryDirectory() as outside:
             event, current = scope_event(Path(outside))
@@ -151,6 +180,78 @@ class ResultsTest(unittest.TestCase):
         data['events'][1].update(terminal_state='SKIPPED:PROFILE_EMPTY')
         self.assertEqual(results.test_summary(data)['verdict'], 'SKIPPED')
 
+    def test_required_skips_do_not_erase_a_failure_or_count_as_pass(self):
+        data = fixture()
+        unit = dict(domain='be', kind='unit', phase='8.1', iteration=1, verdict='PASS',
+                    terminal_state='DONE', tested_tree=TREE, regression_count=0)
+        failed = dict(unit, kind='integration', phase='8.7', verdict='FAIL', regression_count=1)
+        skipped = dict(failed, iteration=2, verdict='SKIPPED', terminal_state='SKIPPED:TIMEOUT', regression_count=0)
+        data['events'] = [unit, failed, skipped]
+        required = ['unit', 'integration']
+        self.assertEqual('FAIL', results.test_summary(data, required)['verdict'])
+        data['events'] = [unit, skipped]
+        self.assertEqual('FAIL', results.test_summary(data, required)['verdict'])
+        skipped['terminal_state'] = 'SKIPPED:PROFILE_EMPTY'
+        self.assertEqual('FAIL', results.test_summary(data, required)['verdict'])
+        self.assertEqual('PASS', results.test_summary(data, ['unit'])['verdict'])
+        data['events'].append(dict(failed, iteration=3, verdict='PASS', regression_count=0))
+        self.assertEqual('PASS', results.test_summary(data, required)['verdict'])
+
+    def test_prepublication_gate_distinguishes_current_and_successful(self):
+        data = fixture()
+        target(data, 'A')
+        target(data, 'B', called=False)
+        self.assertTrue(results.check_current(data, TREE, ['e2e'])['current'])
+        with self.assertRaisesRegex(ValueError, 'missing cases'):
+            results.check_current(data, TREE, ['e2e'], gate=True)
+        data['events'].append(dict(data['events'][0], case_id='B', verdict='FAIL'))
+        with self.assertRaisesRegex(ValueError, 'not passed: B'):
+            results.check_current(data, TREE, ['e2e'], gate=True)
+        data['events'][1].update(verdict='PASS')
+        self.assertEqual('PASS', results.check_current(data, TREE, ['e2e'], gate=True)['test_gate'])
+        data['events'].append(dict(domain='be', kind='integration', phase='8.7', iteration=1, verdict='SKIPPED',
+                                   terminal_state='SKIPPED:TIMEOUT', tested_tree=TREE, regression_count=0))
+        with self.assertRaisesRegex(ValueError, 'test gate'):
+            results.check_current(data, TREE, ['integration', 'e2e'], gate=True)
+
+    def test_e2e_gate_rejects_unexplained_retries_and_report_gaps(self):
+        data = fixture()
+        target(data, 'A')
+        first = data['events'][0]
+        data['events'].append(dict(first, iteration=2))
+        for verdict in ('FAIL', 'INCONCLUSIVE'):
+            first['verdict'] = verdict
+            with self.subTest(verdict=verdict), self.assertRaisesRegex(ValueError, 'test gate'):
+                results.check_current(data, TREE, ['e2e'], gate=True)
+        first['verdict'] = 'FAIL'
+        data['fixes'].append(dict(domain='be', case_id='A', iteration=1, phase='8.6',
+                                  cause='typo', change='correct route', attribution='app', rebuild='done'))
+        self.assertEqual('PASS', results.check_current(data, TREE, ['e2e'], gate=True)['test_gate'])
+        for field in ('unresolved', 'uncovered'):
+            data['e2e'][field] = ['required case']
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                results.check_current(data, TREE, ['e2e'], gate=True)
+            data['e2e'][field] = []
+
+    def test_browser_e2e_requires_runner_evidence_not_server_contact(self):
+        data = fixture()
+        target(data, 'filter')
+        data['domain'] = 'fe'
+        data['targets'][0].update(protocol='BROWSER', operation='filter users')
+        event = data['events'][0]
+        event.update(domain='fe', phase='7.4', protocol='BROWSER', request='toggle filter',
+                     expected='one row', actual='one row', server_contact=False)
+        with self.assertRaisesRegex(ValueError, 'browser'):
+            results.validate(data)
+        for runner in ('playwright', 'cypress'):
+            event.update(runner=runner, test_id='users.spec.ts > filter', outcome='passed')
+            self.assertTrue(results.check_current(data, TREE, ['e2e'], gate=True)['current'])
+        for change in (dict(outcome='skipped'), dict(test_id=''), dict(client_error=True), dict(runner='unknown')):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                results.validate(dict(data, events=[dict(event, **change)]))
+        with self.assertRaises(ValueError):
+            results.validate(dict(data, domain='be', events=[dict(event, domain='be')]))
+
     def test_single_file_review_fix_requires_new_verification_even_while_running(self):
         data = fixture()
         data['domain'] = 'fe'
@@ -209,6 +310,22 @@ class ResultsTest(unittest.TestCase):
         self.assertIn('미호출 1건', report)
         self.assertIn('verdict: "아니오"', report)
 
+    def test_coverage_uses_declared_target_and_case_ids(self):
+        data = fixture()
+        target(data, 'reports/2025')
+        target(data, 'reports/2026', called=False)
+        stdout, report = self.render(data)
+        self.assertIn('대상 엔드포인트 2건 / 호출 1건 / 미호출 1건', report)
+        self.assertIn('미호출 엔드포인트: `GET /reports/2026`', report)
+        self.assertIn('verdict: "아니오"', report)
+        self.assertIn('DEGRADED', stdout)
+        data['targets'].pop()
+        data['cases'][1].update(target_id='reports/2025', case_id='invalid-token')
+        stdout, report = self.render(data)
+        self.assertIn('invalid-token', report)
+        self.assertIn('verdict: "아니오"', report)
+        self.assertIn('DEGRADED', stdout)
+
     def test_unsupported_streaming_stays_in_denominator(self):
         data = fixture()
         target(data, 'Watch', 'GRPC', supported=False)
@@ -246,8 +363,12 @@ class ResultsTest(unittest.TestCase):
         retry = copy.deepcopy(data['events'][0])
         retry.update(iteration=2, verdict='PASS', actual='OK')
         data['events'].append(retry)
+        target(data, 'B')
+        data['events'].append(dict(data['events'][-1], iteration=2))
         _, report = self.render(data)
         self.assertIn('PASS (after 1 infra fixes)', report)
+        self.assertIn('| CLEAN PASS | 1 |', report)
+        self.assertNotIn('after 0 fixes', report)
         self.assertIn('| PASS (after fixes) | 0 |', report)
         self.assertIn('| PASS (after infra fixes) | 1 |', report)
         self.assertIn('verdict: "예"', report)
@@ -313,6 +434,7 @@ class ResultsTest(unittest.TestCase):
             subprocess.run([sys.executable, str(ASSETS / 'workflow_results.py'), 'init', '--out', str(source), '--run-id', 'fixture-run',
                             '--domain', 'be', '--mode', 'build', '--cwd', str(repo)], check=True, capture_output=True)
             source.chmod(0o640)
+            original_mode = source.stat().st_mode & 0o777
             (repo / 'app.go').write_text('package app\n\nconst Keywords = true\n')
             tree = results.tested_tree(repo)
             build = dict(domain='be', kind='build', phase='7', iteration=1, verdict='PASS', terminal_state='DONE', tested_tree=tree)
@@ -322,13 +444,23 @@ class ResultsTest(unittest.TestCase):
             self.assertEqual((output['recorded'], output['events'], output['terminal_state'], output['tested_tree']), (1, 1, 'DONE', tree))
             data = results.load(source, 'fixture-run')
             self.assertEqual((data['events'], data['targets'], data['mode']), ([build], [], 'build'))
-            self.assertEqual(source.stat().st_mode & 0o777, 0o640)
+            self.assertEqual(source.stat().st_mode & 0o777, original_mode)
             unit = dict(build, kind='unit', phase='8.1', regression_count=0)
             piped = self.record_cli(source, '--event', '-', '--tree-cwd', str(repo), '--include-head', stdin=json.dumps(unit))
             self.assertEqual(piped.returncode, 0, piped.stderr)
             data = results.load(source, 'fixture-run')
             self.assertEqual(data['events'], [build, unit])
             self.assertTrue(data['tested_tree']['head_sensitive'])
+            gate = [sys.executable, str(ASSETS / 'workflow_results.py'), 'check-current', str(source),
+                    '--run-id', 'fixture-run', '--cwd', str(repo), '--gate-tests', '--require', 'unit', '--include-head']
+            passed = subprocess.run(gate, capture_output=True, text=True)
+            self.assertEqual(0, passed.returncode, passed.stderr)
+            self.assertEqual('PASS', json.loads(passed.stdout)['test_gate'])
+            skipped = dict(unit, kind='integration', verdict='SKIPPED', terminal_state='SKIPPED:TIMEOUT')
+            self.assertEqual(0, self.record_cli(source, '--event', json.dumps(skipped)).returncode)
+            blocked = subprocess.run([*gate, '--require', 'integration'], capture_output=True, text=True)
+            self.assertEqual(2, blocked.returncode)
+            self.assertIn('test gate', blocked.stderr)
             self.assertEqual([p.name for p in run.iterdir()], ['verification-results.json'])
 
     def test_record_rejections_leave_the_file_untouched(self):

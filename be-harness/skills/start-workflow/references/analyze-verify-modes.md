@@ -44,7 +44,11 @@ Write tool로 `{STATE_FILE}`을 생성한다:
 analyze
 
 ## Flags
+- HOST: claude
 - MODE: analyze
+- HARD_MODE: false
+- PUBLISH_POLICY: none
+- ROUTE_TARGET: {be|mm}
 - CODEX: {none|mix|max}
 - CODEX_MODELS: {$CODEX_MODELS 확정값 | N/A}
 - RUN_ID: {RUN_ID}
@@ -152,7 +156,11 @@ Write tool로 `{STATE_FILE}`을 생성한다:
 verify
 
 ## Flags
+- HOST: claude
 - MODE: verify
+- HARD_MODE: false
+- PUBLISH_POLICY: none
+- ROUTE_TARGET: {be|mm}
 - CODEX: {none|mix|max}
 - CODEX_MODELS: {$CODEX_MODELS 확정값 | N/A}
 - RUN_ID: {RUN_ID}

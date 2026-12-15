@@ -11,6 +11,7 @@ import stat
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = ROOT / 'minmos-harness/skills/apidog-schema-gen/assets/apidog_contract.py'
@@ -18,6 +19,7 @@ spec = importlib.util.spec_from_file_location('apidog_contract', MODULE)
 contract = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(contract)
 HAS_VALIDATOR = importlib.util.find_spec('openapi_spec_validator') is not None
+POSIX_ARTIFACTS = unittest.skipUnless(os.name == 'posix', 'requires private POSIX artifact permissions')
 if os.environ.get('HARNESS_REQUIRE_OPENAPI') == '1' and not HAS_VALIDATOR:
     raise RuntimeError('Required openapi-spec-validator unavailable')
 
@@ -62,6 +64,14 @@ def selected(dialect='3.0'):
 
 
 class ApidogContractTests(unittest.TestCase):
+    def test_unsupported_permissions_block_before_creating_or_reading_artifacts(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(contract, 'PRIVATE_ARTIFACTS', False):
+            with self.assertRaisesRegex(contract.Blocked, 'POSIX_ARTIFACTS_REQUIRED'):
+                contract.freeze(dict(document=selected(), target=target(), run_id='run', directory=root))
+            self.assertEqual([], list(Path(root).iterdir()))
+            with self.assertRaisesRegex(contract.Blocked, 'POSIX_ARTIFACTS_REQUIRED'):
+                contract.request_bytes({})
+
     def test_select_preserves_all_statuses_parameters_bodies_and_reachable_recursive_refs(self):
         source = document()
         got = contract.select_endpoint(dict(document=source, path='/things/{id}', method='post'))
@@ -157,7 +167,7 @@ class ApidogValidatedTests(unittest.TestCase):
         from openapi_schema_validator import OAS30Validator, OAS31Validator
         for dialect, validator in [('3.0', OAS30Validator), ('3.1', OAS31Validator)]:
             doc = selected(dialect)
-            contract.validate(doc)
+            self.assertEqual(dict(status='VALID', dialect=doc['openapi']), contract.validate(doc))
             props = doc['components']['schemas']['Node']['properties']
             for name, accepted in [('label', [None, 'x']), ('nullableList', [None, [1]]),
                                    ('nullableObject', [None, {'id': 1}]), ('choice', [None, 'A'])]:
@@ -201,6 +211,7 @@ class ApidogValidatedTests(unittest.TestCase):
     def freeze(self, folder, project=101, **changes):
         return contract.freeze(dict(document=selected(), target=target(project, **changes), run_id='run-' + str(project), directory=folder))
 
+    @POSIX_ARTIFACTS
     def test_interleaved_same_slug_projects_transmit_original_bytes_to_correct_local_path(self):
         received = []
         class Handler(BaseHTTPRequestHandler):
@@ -246,12 +257,16 @@ class ApidogValidatedTests(unittest.TestCase):
         operation = doc['paths']['/things/{id}']['post']
         operation.update({'x-apidog-status': 'deprecated', 'deprecated': True})
         with tempfile.TemporaryDirectory() as tmp:
-            receipt = contract.freeze(dict(document=doc, target=target(), run_id='deprecated', directory=tmp))
-            sent = json.loads((Path(receipt['directory']) / 'openapi.json').read_bytes())
+            contract.validate(doc)
+            sent = json.loads(contract.make_request(doc, target())['input'])
+            if contract.PRIVATE_ARTIFACTS:
+                receipt = contract.freeze(dict(document=doc, target=target(), run_id='deprecated', directory=tmp))
+                self.assertEqual(sent, json.loads((Path(receipt['directory']) / 'openapi.json').read_bytes()))
             sent['paths']['/things/{id}']['post']['x-apidog-status'] = before['paths']['/things/{id}']['post']['x-apidog-status']
             del sent['paths']['/things/{id}']['post']['deprecated']
             self.assertEqual(sent, before)
 
+    @POSIX_ARTIFACTS
     def test_local_server_accepts_body_but_loses_response_then_readback_no_resend(self):
         stored = []
         class Handler(BaseHTTPRequestHandler):
@@ -283,6 +298,7 @@ class ApidogValidatedTests(unittest.TestCase):
             self.assertEqual(contract.decision(dict(data, state=state, attempts=1, readback=observed))['status'], 'OBSERVED_MATCH')
             self.assertEqual(len(stored), 1)
 
+    @POSIX_ARTIFACTS
     def test_modified_payload_and_cross_target_credentials_block_before_request(self):
         with tempfile.TemporaryDirectory() as tmp:
             receipt = self.freeze(tmp)
@@ -296,8 +312,15 @@ class ApidogValidatedTests(unittest.TestCase):
                 contract.request_bytes(data)
 
     def test_timeout_requires_matching_fresh_full_readback_and_never_blind_retry(self):
+        def receipt_for(folder, **changes):
+            if contract.PRIVATE_ARTIFACTS:
+                return self.freeze(folder, **changes)
+            dest = target(**changes)
+            body = contract.encoded(contract.make_request(selected(), dest))
+            return dict(run_id='run-101', target=dest, request_sha256=contract.digest(body))
+
         with tempfile.TemporaryDirectory() as tmp:
-            receipt = self.freeze(tmp)
+            receipt = receipt_for(tmp)
             data = dict(receipt=receipt, target=receipt['target'], run_id=receipt['run_id'], state='UNKNOWN', attempts=1)
             self.assertFalse(contract.decision(data)['may_retry'])
             observed = dict(target=receipt['target'], request_sha256=receipt['request_sha256'], fresh=True,
@@ -311,7 +334,7 @@ class ApidogValidatedTests(unittest.TestCase):
                 contract.decision(dict(data, readback=dict(observed, target=target(102))))
             self.assertTrue(contract.decision(dict(data, state='NOT_SENT', no_write_verified=True))['may_retry'])
             self.assertFalse(contract.decision(dict(data, state='NOT_SENT', no_write_verified=True, attempts=2))['may_retry'])
-            new = self.freeze(tmp, mode='CREATE_NEW')
+            new = receipt_for(tmp, mode='CREATE_NEW')
             result = contract.decision(dict(data, receipt=new, target=new['target'], readback=dict(observed, target=new['target'], request_sha256=new['request_sha256'])))
             self.assertEqual(result['status'], 'UNKNOWN:IMPORT')
             observed_new = dict(observed, target=new['target'], request_sha256=new['request_sha256'])

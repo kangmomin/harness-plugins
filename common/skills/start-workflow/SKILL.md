@@ -13,6 +13,8 @@ argument-hint: "[--be|--fe|--fs] <작업 설명> | --analyze [경로] | --verify
 
 # Start Workflow — 단일 진입점
 
+Codex에서 받은 `--resume`은 [실행 경로와 재개](references/run-lifecycle.md)의 `handoff --host claude`를 먼저 실행한다. 반환한 미완료 단계와 실제 설치된 대상 스킬로 이어서 진행한다. 원래 위임 설정 질문과 새 실행 생성을 생략한다.
+
 개발 워크플로우의 **유일한 공용 진입점**이다. 어느 하네스를 쓸지 기억하지 않아도 된다.
 
 - **단일 도메인**(backend / frontend) → 해당 하네스 스킬에 위임한다. **이 문서에 그 절차는 없다.**

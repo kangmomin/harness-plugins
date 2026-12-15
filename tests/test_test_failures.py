@@ -23,6 +23,18 @@ def package_log(package, failed=True, test="TestCreate"):
 
 
 class GoIdentityTests(unittest.TestCase):
+    def test_rerun_needs_exactly_one_pass_and_no_skip(self):
+        for second in ('SKIP', 'PASS'):
+            with self.subTest(second=second):
+                rerun = self.analyze('=== RUN   TestCreate\n--- PASS: TestCreate (0.00s)\n'
+                                     f'=== RUN   TestCreate\n--- {second}: TestCreate (0.00s)\n'
+                                     'PASS\nok  example.test/a 0.001s\n', exit_code=0)
+                self.assertEqual(['pass', second.lower()], rerun['observed']['example.test/a::TestCreate'])
+                original = self.analyze(package_log('example.test/a'))['records']
+                original[0]['cls'] = 'regression'
+                self.assertEqual('regression', parser.apply_rerun(original, rerun)[0]['cls'])
+                self.assertIn('rerun_incomplete', original[0]['note'])
+
     def analyze(self, *logs, exit_code=1):
         return parser.analyze("".join(logs).splitlines(), "go", exit_code)
 
@@ -594,7 +606,7 @@ class MessagelessErrorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             for name in ('messageless-verbose.log', 'messageless.json'):
-                (root / name).write_text((FIXTURES / 'vitest' / name).read_text(encoding='utf-8').replace('/repo', str(root)))
+                (root / name).write_text((FIXTURES / 'vitest' / name).read_text(encoding='utf-8').replace('/repo', root.as_posix()))
             sigs = []
             for name in ('messageless-verbose.log', 'messageless.json'):
                 out = run_cli(root / name, '--runner', 'vitest', '--exit-code', 1, cwd=root).stdout.decode('utf-8')

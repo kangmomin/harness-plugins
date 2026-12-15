@@ -43,3 +43,13 @@ jobs:
         run: python3 .github/scripts/check_new_comments.py --base "$BASE_SHA"
       - name: Verify all required contracts and fixtures
         run: bash scripts/verify.sh
+      - name: Build isolated plugin marketplaces
+        run: python3 -B scripts/build-plugins.py
+      - name: Save verified local install packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: harness-plugins
+          path: |
+            dist/claude.zip
+            dist/codex.zip
+          if-no-files-found: error

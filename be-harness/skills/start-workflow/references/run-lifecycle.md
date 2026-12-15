@@ -29,6 +29,18 @@ JSON 출력의 `CWD`, `RUN_ID`, `RUN_DIR`, `STATE_FILE`, `IMPL_NOTES`, `WORK_REP
 
 ## 명시적 재개
 
+`## Flags`의 `HOST`는 최초 실행 환경이다. Claude Code에서 새로 시작하면 `claude`, Codex에서 시작하면 `codex`를 저장한다. 과거 상태에 이 키가 없으면 `claude`로 본다. 세션을 옮길 때는 이전 쓰기 작업을 먼저 종료하고 같은 작업 트리의 절대 상태 경로를 전달한다. 경로가 같아도 두 호스트에서 동시 실행하지 않는다.
+
+다른 호스트에서 받았거나 최초 HOST가 codex이면 아래 명령을 먼저 사용한다. `{HOST}`는 작업을 받는 `claude` 또는 `codex`다.
+
+```bash
+python3 -I -B "{PLUGIN_ROOT}/skills/start-workflow/assets/workflow_run.py" handoff --host "{HOST}" --cwd "{CWD}" --state "{STATE_FILE}"
+```
+
+이 명령은 resume 검증을 포함한다. 성공하면 `route_input`과 실제 설치 목록으로 진입 검사를 다시 수행한다. 인계가 끝나도 run.json·HOST·START_SHA·전송 상한·이전 검증 기록을 바꾸지 않는다. 원래 호스트의 기본 검토는 현재 호스트가 수행하고, 사용자 지정 외부 검토는 권한과 실제 사용 가능 여부를 확인한다. `CODEX: none`은 Claude의 외부 위임이 꺼졌다는 뜻이다. Codex에서 온 작업은 위임 설정 질문이나 profile 저장을 반복하지 않는다. 승격할 때 최초 티어보다 낮출 수 없으며 `verification.plans`가 있으면 해당 티어와 도메인의 필수 검증을 모두 보존한다.
+
+`writers/<호출ID>.json`에는 `writer-safety.md`의 `receipt`와 호스트 조회로 얻은 `evidence`를 한 객체로 둔다. 종료가 확인되기 전에는 evidence를 만들지 않는다. 차단되면 원래 세션에서 종료·범위·결과를 확인하고 근거를 보완한다. writer 이력 삭제로 우회하지 않는다. 사용자 승인과 미완료 단계, 테스트 계획이 불명확하면 결과를 만들기 전에 원본 근거를 확인한다.
+
 `--resume {STATE_FILE의 절대 경로}` 또는 현재 미완료 실행의 계속 요청에 대해 보관 중인 절대 경로가 있을 때만 재개한다. 새 작업 요청을 재개로 해석하거나 `/tmp`를 스캔해 임의 상태를 고르지 않는다.
 
 ```bash
@@ -69,6 +81,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_run.py" sav
 정본은 helper가 배타 생성한 `{VERIFY_COMMANDS_FILE}={RUN_DIR}/verify-commands.json`이다. 저장 성공 뒤 임시 입력 JSON은 정리한다. 같은 RUN의 명령·출처를 덮어쓰지 않는다. Verify resume은 정본의 버전·RUN_ID·CWD·명령 4종·출처 형식과 중복 키를 검증하고 `VERIFY_COMMANDS` 객체를 반환한다. live profile 해시와 비교하거나 profile 변경으로 명령을 다시 정하지 않는다. 누락·손상·다른 실행의 snapshot은 원래 상태를 보존하고 차단하며 자동 복구하지 않는다. 명령을 바꾸려면 새 실행을 만든다. Build 전체 Profile Snapshot이나 Analyze 명령 스냅샷을 요구하는 계약은 아니다.
 
 ## 마감
+
+인계한 Build에서는 두 호스트 모두 반영 전에 `workflow_run.py gate --host "{HOST}" --cwd "{CWD}" --state "{STATE_FILE}"`를 실행한다. 저장한 각 도메인의 Test Plan과 실제 Git 범위, 최신 결과를 대조한다. 설정 누락, 실행 종료, 불일치, 실패는 exit 2다. 구 버전 계획에 `required`가 없으면 승인한 당시 설정과 티어로 test-plan을 복원한다. 진입 시 가진 전송 상한과 문서화된 추가 검사·사용자 권한도 확인한다.
 
 최종 승인 수정의 검증·commit/push 결과까지 반영한 뒤 상태를 마감하고 아카이브한다. 미해결 BLOCKED/FAIL을 DONE으로 바꾸지 않는다.
 기본은 실행 디렉토리를 보관한다. 정리 요청 시 서버/세션 종료를 확인하고 검증된 이번 `{RUN_DIR}`만 삭제한다. 완료된 실행의 상태는 새 작업에 재사용하지 않는다.

@@ -316,7 +316,9 @@ for iteration in 1..{PLAN_MAX}:
 > ① "상태 파일 템플릿"대로 `{STATE_FILE}`을 생성한다. Spec 전문, 정상 흐름·엣지 케이스 목록, 확정 Plan 전문, 실행 전략, (parallel-slices 시) Slices, **Phase 4.3의 `Plan Verification Log`**, Phase 4.4·4.5의 API 계약 결과(`## API Contract`)를 복사해 넣고, `## Flags`(MODE·HARD_MODE·TDD·REFLECT·TIER·CODEX·CODEX_MODELS·RUN_ID·START_SHA)·`## Verification Tier`·`## Codex Runtime`(`$CODEX_RUNTIME` 값 그대로 — `active`로 초기화하지 않음)을 기록한다 (`CODEX_MODELS` = `$CODEX_MODELS` 확정값 — `tiered`는 Phase 4.1에서 동결한 난이도로 확정).
 > ② "Implementation Notes 라이브 파일 초기화" 템플릿대로 `{IMPL_NOTES}`를 생성한다 (신규 실행만 생성, 재개 시 보존).
 
-**회귀 Baseline 수집 (TDD 활성 시)**:
+`references/review-config.md` §6의 Test Plan을 확정하고 상태 파일에 기록한다. TDD를 생략해도 테스트 계획은 필요하다.
+
+**회귀 Baseline 수집 (TDD 활성 시)**
 
 > Phase 5 진입 시 MUST: 같은 폴더의 `references/tdd.md`를 Read하고 "TDD 적용 판정"과 "Phase 5: 회귀 Baseline 수집" 절차를 따른다.
 
@@ -382,6 +384,8 @@ quick + TDD 활성이면 대신 quick 테스트 동반 모드 블록을 추가�
 
 ### Phase 8: 품질 루프 (최대 {QL_MAX}회)
 
+Phase 8과 승격 때는 `references/review-config.md` §6의 Test Plan을 확인한다. E2E가 필수인 실행은 8.6의 BLOCKED와 미실행도 `BLOCKED:TEST_NOT_GREEN`으로 보존한다. 필수 테스트가 미완료이면 보고는 계속하고 원격 반영은 보류한다.
+
 > Phase 8 진입 시 MUST: 같은 폴더의 `references/quality-loop.md`를 Read하고 각 단계의 프롬프트·실행 상세를 따른다.
 
 ```
@@ -403,8 +407,8 @@ scope 마감은 references/review-evidence.md의 check-scope와 check-current --
 
 | 종료 조건 | 결과 |
 |----------|------|
-| `modified == false` **AND** 테스트 판정 `PASS` AND scope 마감 통과 | 루프 탈출 → Phase 8.8 |
-| `modified == false` AND 합산 테스트 `PASS`/정당한 `SKIPPED` (TDD SKIP 시) AND scope 마감 통과 | 루프 탈출 → Phase 8.8 |
+| `modified == false` **AND** 테스트 판정 `PASS` AND 필수 E2E 통과 AND scope 마감 통과 | 루프 탈출 → Phase 8.8 |
+| `modified == false` AND 합산 테스트 `PASS`/정당한 `SKIPPED` (TDD SKIP 시) AND 필수 E2E 통과 AND scope 마감 통과 | 루프 탈출 → Phase 8.8 |
 | 그 외 | 커밋 후 다음 iteration |
 | `{QL_MAX}`회 도달 & 미PASS | `BLOCKED:TEST_NOT_GREEN` 기록 → 강제 탈출 → Phase 8.8 |
 
@@ -427,7 +431,7 @@ scope 마감은 references/review-evidence.md의 check-scope와 check-current --
 
 ### Phase 10: PR / Push
 
-원격 반영 전에 references/review-evidence.md의 현재 범위 수집 → check-scope → check-current --require scope를 기존 필수 검증과 함께 통과해야 한다. 과거 scope 없는 결과·부모 대체 검토·BLOCKED:REVIEW_SCOPE는 push 근거가 아니다. 필수 kind는 티어별로 정적이다(`references/verification-tier.md` §4.2). 진입 직전 T < standard면 승격 ⑦ 재판정(§5) — 상향 시 Phase 8을 새 티어로 1회 재진입한 뒤 돌아온다.
+원격 반영 전에 references/review-evidence.md의 현재 범위 수집 → check-scope → check-current --gate-tests --require scope를 Test Plan의 required_tests 각각에 --require를 붙이고 기존 필수 검증과 함께 통과해야 한다. 과거 scope 없는 결과·부모 대체 검토·BLOCKED:REVIEW_SCOPE는 push 근거가 아니다. 필수 kind는 티어별로 정적이다(`references/verification-tier.md` §4.2). 진입 직전 T < standard면 승격 ⑦ 재판정(§5) — 상향 시 Phase 8을 새 티어로 1회 재진입한 뒤 돌아온다.
 - `PUBLISH_POLICY=local`: 검증한 소유 변경을 common:commit 절차로 로컬 커밋만 수행한다. 도메인 전환의 local 정책을 hard push로 확대하지 않는다.
 - `PUBLISH_POLICY=pr`: workflow-pr 에이전트의 common:commit-pr 정본 절차를 실행하고 실제 PR URL/HEAD를 확인한다.
 - `PUBLISH_POLICY=push` (BE/FE --hard): **common:commit-hard-push**의 소유 dirty 변경 commit → Git 오류를 구분한 Gate → push 순서를 수행한다. 이미 커밋한 구현과 품질 루프의 미커밋 수정도 포함해 검사한다. common 미설치면 해당 반영 단계는 BLOCKED이며 raw push로 우회하지 않는다.

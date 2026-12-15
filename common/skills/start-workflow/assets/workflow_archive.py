@@ -52,18 +52,23 @@ def open_lock(path):
     nofollow = getattr(os, "O_NOFOLLOW", 0)
     if nofollow:
         return os.open(path, os.O_RDWR | os.O_CREAT | nofollow, 0o600)
+    # Windows can follow a dangling link even with O_CREAT | O_EXCL.
     try:
-        return os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        pass
-    before = os.lstat(path)
+        before = os.lstat(path)
+    except FileNotFoundError:
+        try:
+            return os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            before = os.lstat(path)  # A concurrent writer created the lock first.
     if not stat.S_ISREG(before.st_mode):
         raise OSError("잠금 경로가 정규 파일이 아님(symlink 포함): %s" % path)
     fd = os.open(path, os.O_RDWR)
-    after = os.fstat(fd)
-    if (after.st_dev, after.st_ino) != (before.st_dev, before.st_ino):
+    try:
+        if not os.path.samestat(before, os.fstat(fd)):
+            raise OSError("잠금 파일이 검사 후 바뀜: %s" % path)
+    except OSError:
         os.close(fd)
-        raise OSError("잠금 파일이 검사 후 바뀜: %s" % path)
+        raise
     return fd
 
 

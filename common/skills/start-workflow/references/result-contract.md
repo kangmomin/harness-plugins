@@ -24,22 +24,25 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/start-workflow/assets/workflow_results.py"
 |------|---------|
 | 루트 | `schema_version:1`, `run_id`, `domain:be/fe/fs`, `mode:build/analyze/verify`, `terminal_state`, `tested_tree`, `targets:[]`, `cases:[]`, `events:[]`, `fixes:[]` |
 | tested_tree | `head`, `content_sha256`, `fingerprint_version:2`, `head_sensitive:boolean` — `tree` 출력 그대로. 구 지문은 읽기 호환만 유지 |
-| target | `target_id`, `protocol:HTTP/GRPC/기타`, `operation`, `supported:boolean`; false면 `reason` |
+| target | `target_id`, `protocol:HTTP/GRPC/BROWSER/기타`, `operation`, `supported:boolean`. false면 `reason` |
 | case | `case_id`, `target_id`, `category`, `name` — 실행 중 ID 불변; FS는 BE/FE 접두사로 충돌 방지 |
 | event 공통 | `domain`, `kind`, `phase`, `iteration`(1부터), `verdict`, `terminal_state`, `tested_tree` |
 | event kind | `unit`, `integration`, `e2e`, `readback`, `scope`, `lint`, `typecheck`, `build`, `pr` |
 | event verdict | `PASS`, `WARN`, `FAIL`, `INCONCLUSIVE`, `PARTIAL`, `SKIPPED` |
 | unit/integration event | `regression_count` 필수. `case_id`는 없음/null |
 | e2e event | `case_id`, `protocol`, `request`, `expected`, `actual`, `server_contact:boolean`, `client_error:boolean` |
+| BROWSER event | FE 전용. `runner:playwright/cypress`, `test_id`(파일·프로젝트·전체 테스트명), `outcome:passed/failed/skipped/interrupted/flaky/timedOut` |
 | GRPC event | `streaming:unary/server/client/bidi`, `deadline`, `status_origin:server/client/unknown/none`, 관측 `observed_status`; server 기원 증거가 있을 때만 `server_status`; 그 외 `reason`에 미호출/지원 범위를 기록 |
 | fix | `domain`, `phase`, `iteration`, `case_id`, `cause`, `change`, `attribution`, `rebuild` |
 | e2e 요약 | `e2e:{level:smoke/full,main_flow,unresolved:[],uncovered:[],smoke_omitted:[],stop_reason}` — 세 목록은 문자열 배열 |
 
 HTTP operation은 `GET /healthz`처럼 method+경로다. GRPC operation은 `package.Service/Method`다. 미지원 RPC도 targets/cases에 남기고 supported:false와 사유를 기록한다. 호출하지 않은 대상은 PASS 사례가 없더라도 분모에서 제거하지 않는다.
 
+BROWSER operation은 검증할 화면 동작이다. FE와 풀스택의 `domain:fe` 이벤트에서만 쓴다. `request`는 조작, `expected`는 기대 UI, `actual`은 관측 UI다. 테스트별 러너 출력으로 정확한 ID의 `passed`를 확인하고 `client_error:false`일 때만 PASS다. 모킹이나 화면 내부 동작은 `server_contact:false`로 기록한다. 브라우저 통과로 서버 API 통과를 대신하지 않는다. 결과가 요약뿐이면 PASS를 기록하지 않는다.
+
 이벤트 키는 `(domain, kind, case_id, iteration)`이다. 같은 키의 중복·서로 다른 결과는 거부한다. fix는 해당 phase·iteration·case_id의 **FAIL**에만 연결한다. 모든 케이스를 기록한 뒤 fix를 추가해도 귀속은 같다. 최종 결과는 각 `(domain,kind,case_id)`의 가장 큰 iteration에서 판정·회귀 수를 함께 선택한다. unit과 integration은 phase나 iteration을 바꿔 서로 대신 기록하지 않는다. 두 suite의 최신 판정·회귀 수를 함께 소비하며 Read-back WARN은 테스트 판정을 대체하지 않는다.
 
-PASS는 event terminal_state:DONE과 일치해야 한다. E2E PASS는 지원하는 프로토콜의 실제 서버 호출 증거가 필요하다. `client_error`는 서버 호출 전 요청 구성/파싱 오류를 뜻한다. 호출 후 로컬 deadline은 server_contact:true일 수 있지만 status_origin:client이며 server_status는 null이다. `grpcurl` JSON 파싱 오류는 client_error:true/server_contact:false이며 서버 validation 통과로 바꾸지 않는다. 완료된 실행의 마지막 PASS가 다른 tested_tree를 가리키면 거부한다.
+PASS는 event terminal_state:DONE과 일치해야 한다. HTTP·GRPC의 E2E PASS에는 실제 서버 호출 증거가 필요하다. `client_error`는 서버 호출 전 요청 구성/파싱 오류를 뜻한다. 호출 후 로컬 deadline은 server_contact:true일 수 있지만 status_origin:client이며 server_status는 null이다. `grpcurl` JSON 파싱 오류는 client_error:true/server_contact:false이며 서버 validation 통과로 바꾸지 않는다. 완료된 실행의 마지막 PASS가 다른 tested_tree를 가리키면 거부한다.
 
 ## 소비와 마감
 
@@ -54,6 +57,8 @@ E2E renderer의 입력은 E2E 결과 JSON이며 `--run-id`, `--level`, `--status
 스크립트가 실패하면 기존 원문·JSON의 경로와 실패 이유를 그대로 보고하고 보관한다. 예상 영구 경로로 `cp`, `cat >`, replace 폴백을 수행하지 않는다. 미지원 원자 생성 API에서도 기존 보고서를 덮지 않는다. `.workflow-archive.lock`은 프로세스 종료로 해제되는 협력 잠금 파일이며 삭제해 잠금을 풀지 않는다.
 
 `check-current FILE --run-id ID --cwd DIR [--require KIND …]`는 RUNNING 상태에서도 최신 이벤트와 현재 tested tree의 일치를 검사한다. PR 직전의 freshness gate이며 기존 verdict/필수 케이스 정책을 대체하지 않는다. 코드 수정 후 과거 PASS의 tree만 바꾸지 말고 새 검증 이벤트를 기록한다.
+
+BE·FE Build의 반영 전 검사에는 `--gate-tests`를 추가한다. [테스트 계획](review-config.md)의 `required_tests` 각 항목과 기존 비테스트 필수 종류마다 `--require KIND`를 준다. 필수 suite는 SKIP으로 통과할 수 없다. E2E가 필수면 선언한 target_id·case_id 전부에 실행 근거와 최종 PASS가 있어야 한다. 요약에 미해결·미검증 항목이 남으면 중단한다. BE는 보고서와 동일하게 수정 기록 없는 실패 후 통과와 선행 판정이 불확정인 단순 재시도를 인정하지 않는다. 실패하면 exit 2이며 미완료 검사를 기록하고 push와 PR을 보류한다. 루프 종료 상태, scope와 기존 검증 조건도 따로 확인한다.
 
 ## 내용 지문과 테스트 합산
 

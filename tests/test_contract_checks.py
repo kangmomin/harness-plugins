@@ -27,7 +27,7 @@ class ContractChecksTests(unittest.TestCase):
         path = self.root / relative
         original = path.read_bytes()
         try:
-            path.write_text(transform(original.decode()))
+            path.write_text(transform(path.read_text(encoding='utf-8')), encoding='utf-8')
             return check_contracts.check(self.root)
         finally:
             path.write_bytes(original)
