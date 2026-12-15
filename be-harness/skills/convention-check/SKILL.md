@@ -120,11 +120,15 @@ HARNESS_START_SHA="{START_SHA}" python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/conf
 
 ```bash
 python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/convention-check/assets/convention_facts.py" \
-  --scope "{SCOPE_JSON}" --checks new-dependency,sql-in-literal
+  --scope "{SCOPE_JSON}" --checks new-dependency,sql-in-literal,import-alias,commit-prefix \
+  --commit-prefix "{prefix1}" --commit-prefix "{prefix2}"
 ```
 
 - `{SCOPE_JSON}`은 공통 변경 범위의 scope JSON 파일 경로다. stdout으로만 받았다면 `--scope -`로 stdin에 전달한다. 범위를 다시 계산하지 않는다.
+- `--commit-prefix`는 profile `commitPrefixes`의 원소마다 1번 넘긴다. 없으면 `skipped_checks`에 남는다.
 - exit 0: `findings`를 그대로 보고서에 채택한다 (태그·심각도·`path:line` 유지). `unchecked_manifests`만 아래 LLM 절차로 확인한다.
+  - `[IMPORT_ALIAS]`: 새 외부 import의 alias가 START 시점의 같은 import와 다르다 (기존 이름이 1종류일 때만). Go·JS/TS의 한 줄 import만 본다.
+  - `[COMMIT_PREFIX]`: START..HEAD의 first-parent 커밋 제목이 `{Prefix}: 설명` 형식이 아니다. merge·`Revert "`·`fixup!`·`squash!`는 제외한다.
 - exit 2 (`BLOCKED:CONVENTION_FACTS`): 아래 LLM 절차 전체로 폴백하고, 보고서에 폴백 사유 1줄을 남긴다. 실패를 위반 0건으로 바꾸지 않는다.
 
 주석 스타일도 스크립트가 판정한다. 새로 추가한 줄만 보고 테스트·생성 파일은 제외한다.
@@ -137,6 +141,19 @@ python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/convention-check/assets/check_new_co
 - exit 0·1: `findings`(`[COMMENT_STYLE]` — 연속 3줄 이상인 새 주석 블록, 주석 안의 Spec 추적 ID, `Why:`·`[Assumption]`·`shortcut:`으로 시작하지 않는 새 주석 — 도구 지시문과 Go exported 선언의 `// Name ...` 문서 주석은 예외)를 그대로 채택한다. 블록 상한은 `COMMENT_MAX_BLOCK_LINES`(기본 2)다.
 - exit 2 (`BLOCKED:COMMENT_CHECK`): 같은 세 규칙을 LLM이 새 주석에만 적용하고 폴백 사유 1줄을 남긴다.
 - 주석이 코드를 되풀이하는지는 판정하지 않는다. 접두사가 그 판정을 대신한다.
+
+### Lint 실행
+
+lint와 타입 검사를 실행한다. 각 명령을 별도 Bash 호출로 실행한다 (Bash 도구 timeout 360000ms). `{START_SHA}`는 공통 변경 범위의 `start_sha`다.
+
+```bash
+python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/config/assets/profile.py" run --domain be --cwd "{CWD}" --key lintCommand --timeout 300; echo "lint_exit=$?"
+HARNESS_START_SHA="{START_SHA}" python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/config/assets/profile.py" run --domain be --cwd "{CWD}" --key conventionLintCommand --timeout 300; echo "convention_lint_exit=$?"
+python3 -I -B "${CLAUDE_PLUGIN_ROOT}/skills/config/assets/profile.py" run --domain be --cwd "{CWD}" --key typeCheckCommand --timeout 300; echo "typecheck_exit=$?"
+```
+
+- 판정과 처분은 `--lint-only`의 `profile.py run` 행과 처분 표를 따른다. `lintCommand`·`typeCheckCommand`에도 같은 표를 쓴다.
+- FAIL 로그의 위반은 `[LINT]` 태그로 보고한다 (`파일:라인`은 로그에서 옮긴다). `--fix`를 쓰지 않는다.
 
 ### 컨벤션 검사
 
@@ -174,7 +191,7 @@ Spec(Technical Spec 또는 유저 지시)에 명시되지 않은 동작 변경�
 **프로젝트 최초 도입** 판정은 사전 검사가 한다: `go.mod`·`package.json`에 새로 추가된 직접 의존(또는 indirect → 직접 승격)이 `[NEW_DEPENDENCY]`다 (의도적 도입인지 확인 필요). LLM은 아래만 확인한다:
 
 1. `unchecked_manifests`(스크립트가 파싱하지 않는 매니페스트·파싱 실패)의 새 의존 → `[NEW_DEPENDENCY]`.
-2. 공통 범위의 `patch`·`index_patch`에서 새로 추가된 외부 패키지 import가 기존 import 방식(alias 등)과 일치하는지. 표준 라이브러리와 프로젝트 내부 패키지는 제외한다.
+2. 기존 import 방식(alias 등)과의 일치는 사전 검사(`[IMPORT_ALIAS]`)가 판정한다. LLM은 스크립트가 보지 않는 import만 확인한다: 여러 줄 import, Go·JS/TS 외 언어. 표준 라이브러리와 프로젝트 내부 패키지는 제외한다.
 
 ### 보고 형식
 
@@ -184,7 +201,8 @@ Spec(Technical Spec 또는 유저 지시)에 명시되지 않은 동작 변경�
 | # | 파일:라인 | 위반 규칙 | 태그 | 제안 수정 |
 |---|----------|----------|------|----------|
 
-위반: N건 (태그별: [SQL_PATTERN] a건, [Assumption] b건, [NEW_DEPENDENCY] c건, [COMMENT_STYLE] d건)
+위반: N건 (태그별: [SQL_PATTERN] a건, [Assumption] b건, [NEW_DEPENDENCY] c건, [COMMENT_STYLE] d건, [IMPORT_ALIAS] e건, [COMMIT_PREFIX] f건, [LINT] g건)
+Lint: lintCommand [PASS | FAIL | SKIPPED:PROFILE_EMPTY | 원문] / conventionLintCommand [같은 값] / typeCheckCommand [같은 값] / pre_existing: K건
 ```
 
 - 본 스킬은 **보고만 한다**. 수정은 호출자(start-workflow 통합 수정 단계) 또는 유저 판단에 위임한다.

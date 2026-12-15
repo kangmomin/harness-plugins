@@ -158,6 +158,92 @@ class ConventionFactsTests(unittest.TestCase):
             bad = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), *args], input=stdin, capture_output=True)
             self.assertEqual(2, bad.returncode)
 
+    def rebase_start(self, files):
+        for path, text in files.items():
+            self.write(path, text)
+        self.git('add', '.')
+        self.git('commit', '-m', 'Add: baseline 2')
+        self.start = self.git('rev-parse', 'HEAD').strip()
+
+    def found(self, result):
+        return sorted((f['tag'], f['path'], f['line']) for f in result['findings'])
+
+    def test_import_alias_follows_the_single_existing_name(self):
+        self.rebase_start({
+            'package.json': json.dumps({'dependencies': {'react': '18', 'dayjs': '1', 'zod': '3'}}) + '\n',
+            'src/a.go': 'package app\n\nimport (\n\tdep "github.com/old/dep"\n\t"fmt"\n)\n',
+            'src/b.go': 'package app\n\nimport dep "github.com/old/dep"\n',
+            'src/e.go': 'package app\n\nimport d2 "github.com/was/indirect"\n',
+            'src/f.go': 'package app\n\nimport d3 "github.com/was/indirect"\n',
+            'src/x.ts': "import dayjs from 'dayjs'\nimport { z } from 'zod'\n",
+        })
+        new = {
+            'src/c.go': 'package app\n\nimport (\n\tolddep "github.com/old/dep"\n\tf "fmt"\n'
+                        '\tin "example.com/app/internal"\n\td4 "github.com/was/indirect"\n)\n',
+            'src/d.go': 'package app\n\nimport dep "github.com/old/dep"\n',
+            'src/y.tsx': "import DayJS from 'dayjs'\nimport { z as zz } from 'zod'\nimport R from 'react'\n"
+                         "import type T from 'dayjs'\n",
+            'src/y.test.ts': "import DayJS from 'dayjs'\n",
+        }
+        for path, text in new.items():
+            self.write(path, text)
+        result = self.run_facts(['import-alias'], owned=list(new))
+        self.assertEqual([('IMPORT_ALIAS', 'src/c.go', 4), ('IMPORT_ALIAS', 'src/y.tsx', 1), ('IMPORT_ALIAS', 'src/y.tsx', 2)],
+                         self.found(result))
+        self.assertIn('기존 `dep`', self.tags(result, 'IMPORT_ALIAS')[0]['detail'])
+
+    def test_commit_prefix_checks_first_parent_commits_only(self):
+        self.git('checkout', '-q', '-b', 'side')
+        self.write('side.txt', 'x\n')
+        self.git('add', '.')
+        self.git('commit', '-q', '-m', 'side commit without prefix')
+        self.git('checkout', '-q', 'trunk')
+        for message in ('Add: 기능', 'oops no prefix', 'Revert "Add: 기능"', 'Fix:no space'):
+            self.git('commit', '-q', '--allow-empty', '-m', message)
+        self.git('merge', '-q', '--no-ff', '-m', 'merge side', 'side')
+        result = facts.run(self.collect(), ['commit-prefix'], None, ['Add', 'Fix'])
+        self.assertEqual(['Fix:no space', 'oops no prefix'], sorted(f['detail'].split('`')[1] for f in result['findings']))
+        self.assertEqual('commit-prefix', facts.run(self.collect(), ['commit-prefix'], None)['skipped_checks'][0]['check'])
+        cli = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), '--scope', '-', '--checks', 'commit-prefix',
+                              '--commit-prefix', 'Add', '--commit-prefix', 'Fix'],
+                             input=json.dumps(self.collect()).encode('utf-8'), capture_output=True)
+        self.assertEqual(0, cli.returncode, cli.stderr.decode('utf-8', 'replace'))
+        self.assertEqual(2, len(json.loads(cli.stdout.decode('utf-8'))['findings']))
+
+    def test_hooks_disable_needs_a_reason(self):
+        self.write('src/h.tsx', '// eslint-disable-next-line react-hooks/exhaustive-deps\nuseEffect(() => {}, [])\n'
+                                '// eslint-disable-next-line react-hooks/exhaustive-deps -- mount 때 한 번만\n'
+                                '// Why: mount 때 한 번만 부른다\n// eslint-disable-next-line react-hooks/exhaustive-deps\n')
+        self.assertEqual([('HOOKS_DISABLE', 'src/h.tsx', 1)], self.found(self.run_facts(['hooks-disable'], owned=['src/h.tsx'])))
+
+    def test_fe_rules_flag_syntax_rules_and_skip_other_files(self):
+        self.write('package.json', json.dumps({'dependencies': {'react': '18', 'next': '15'}}) + '\n')
+        files = {
+            'src/components/Bad.tsx': "import _ from 'lodash'\nimport Image from 'next/image'\ntype BadProps = { a: string }\n"
+                                      'export interface CardProps {\n  disabled?: boolean\n  loading: boolean\n'
+                                      '  isOpen?: boolean\n  style: { visible: boolean }\n}\nexport enum Mode { A }\n'
+                                      'export function Bad({ a }: CardProps) { const x: any = 1; return <img src={a} /> }\n'
+                                      'export function Other() { return null }\nconst Arrow = ({ a }: CardProps) => null\n'
+                                      "export default Bad\nconst label = 'type: any'\nimport type { Dict } from 'lodash'\n",
+            'src/components/Typed.tsx': 'const Typed: FC<TypedProps> = (props) => null\n'
+                                        'const Wrapped = memo(() => null)\nexport function Typed2() { return null }\n',
+            'src/widgets/Banner.vue': '<script>\nexport default {}\n</script>\n',
+            'src/app/api/route.ts': 'export function GET() {}\nexport function POST() {}\n',
+            'src/pages/index.tsx': 'export default function Home() { return null }\n',
+            'src/generated/api.ts': 'export enum X { A }\nconst a: any = 1\n',
+            'src/gen.ts': '// Code generated by tool. DO NOT EDIT.\nexport enum Y { A }\n',
+            'src/og/Card.tsx': "import { ImageResponse } from 'next/og'\nexport function Card() { return <img /> }\n",
+        }
+        for path, text in files.items():
+            self.write(path, text)
+        self.git('add', 'src/components/Bad.tsx')
+        bad = 'src/components/Bad.tsx'
+        self.assertEqual(sorted([
+            ('LODASH_IMPORT', bad, 1), ('PROPS_TYPE', bad, 3), ('BOOL_PROP', bad, 6), ('TS_ENUM', bad, 10),
+            ('TS_ANY', bad, 11), ('PROPS_NAME', bad, 11), ('NEXT_IMAGE', bad, 11), ('MULTI_COMPONENT', bad, 11),
+            ('ARROW_COMPONENT', bad, 13), ('DEFAULT_EXPORT', bad, 14), ('ARROW_COMPONENT', 'src/components/Typed.tsx', 1),
+        ]), self.found(self.run_facts(['fe-rules'], owned=[p for p in files if p != bad])))
+
     def test_be_and_fe_copies_are_identical(self):
         fe = ROOT / 'fe-harness/skills/convention-check/assets/convention_facts.py'
         self.assertEqual(SCRIPT.read_bytes(), fe.read_bytes())
