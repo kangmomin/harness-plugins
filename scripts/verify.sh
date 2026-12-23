@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export HARNESS_REQUIRE_OPENAPI=1 HARNESS_REQUIRE_POSTGRES=1 HARNESS_REQUIRE_GO=1 HARNESS_REQUIRE_GRPC=1
 bash scripts/check-plugins.sh
+python3 -B scripts/build-plugins.py --check
 python3 -B -m unittest discover -s tests -p 'test_*.py' -v
 python3 -B -m unittest discover -s work-log/tests -p 'test_*.py' -v
 node --test work-log/tests/*.test.js

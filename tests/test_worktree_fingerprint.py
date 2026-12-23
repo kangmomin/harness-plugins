@@ -57,7 +57,8 @@ class WorktreeFingerprintTests(unittest.TestCase):
         for action in ('add', 'delete', 'directory-to-file', 'file-to-directory', 'empty'):
             with self.subTest(action=action):
                 if action == 'add':
-                    (self.root / '한글\nname.py').write_text('new input\n')
+                    name = '한글 name.py' if os.name == 'nt' else '한글\nname.py'
+                    (self.root / name).write_text('new input\n')
                 elif action == 'delete':
                     (self.root / 'app.py').unlink()
                 elif action == 'directory-to-file':
@@ -96,12 +97,17 @@ class WorktreeFingerprintTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'tested_tree invalid'):
                 results.validate(invalid)
 
-    def test_modes_symlink_targets_and_deletions_change_the_fingerprint(self):
+    @unittest.skipUnless(os.name == 'posix', 'executable bits require POSIX modes')
+    def test_executable_mode_changes_the_fingerprint(self):
         path = self.root / 'app.py'
         previous = results.tested_tree(self.root)
         path.chmod(0o755)
         changed = results.tested_tree(self.root)
         self.assertFalse(results.same_tree(previous, changed))
+
+    def test_symlink_targets_and_deletions_change_the_fingerprint(self):
+        path = self.root / 'app.py'
+        changed = results.tested_tree(self.root)
         path.unlink()
         path.symlink_to('missing-one')
         symlink = results.tested_tree(self.root)
@@ -112,7 +118,7 @@ class WorktreeFingerprintTests(unittest.TestCase):
         path.unlink()
         self.assertFalse(results.same_tree(symlink, results.tested_tree(self.root)))
 
-    def test_parent_symlink_and_special_files_fail_without_reading_them(self):
+    def test_parent_symlink_fails_without_reading_child(self):
         nested = self.root / 'nested'
         nested.mkdir()
         (nested / 'tracked.py').write_text('tracked\n')
@@ -123,6 +129,9 @@ class WorktreeFingerprintTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'symlink parent'):
             results.tested_tree(self.root)
         nested.unlink()
+
+    @unittest.skipUnless(hasattr(os, 'mkfifo'), 'named pipes require mkfifo')
+    def test_special_files_fail_without_reading_them(self):
         (self.root / 'app.py').unlink()
         os.mkfifo(self.root / 'app.py')
         with self.assertRaisesRegex(ValueError, 'unsupported file type'):

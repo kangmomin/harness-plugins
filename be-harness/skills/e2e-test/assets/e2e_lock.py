@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Cross-call E2E leases on overlapping socket resources; flock guards metadata.
+"""Cross-call E2E leases on overlapping sockets with serialized metadata.
 
 Lease heartbeat spans separate tool processes. All participants must use this
 protocol and common lock root. Vault configuration never chooses that root.
 """
 import argparse
-import fcntl
+from contextlib import contextmanager
 import hashlib
 import ipaddress
 import json
@@ -16,6 +16,9 @@ import socket
 import sys
 import time
 from urllib.parse import urlsplit
+
+if os.name != 'nt':
+    import fcntl
 
 
 def resource(raw):
@@ -65,10 +68,41 @@ def read_owner(directory):
 
 
 def lock_root():
-    root = Path(os.environ.get('HARNESS_E2E_LOCK_DIR', '/tmp/harness-e2e-locks'))
+    default = (Path(os.environ.get('LOCALAPPDATA') or Path.home()) / 'harness-e2e-locks'
+               if os.name == 'nt' else Path('/tmp/harness-e2e-locks'))
+    root = Path(os.environ.get('HARNESS_E2E_LOCK_DIR', default))
     if not root.is_absolute():
         raise ValueError('HARNESS_E2E_LOCK_DIR must be absolute and shared by all participants')
     return root
+
+
+@contextmanager
+def metadata_lock(root):
+    path = root / '.metadata.lock'
+    if path.is_symlink():
+        raise ValueError('metadata lock cannot be a symlink')
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            if os.name == 'nt':
+                # Why: exclusive create and delete-on-close releases the Windows guard even after a crash.
+                fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_TEMPORARY, 0o600)
+            else:
+                fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError:
+                    os.close(fd)
+                    raise
+            break
+        except (BlockingIOError, FileExistsError, PermissionError):
+            if time.monotonic() >= deadline:
+                raise ValueError('lock metadata owner is still busy')
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        os.close(fd)
 
 
 def execute(args):
@@ -90,82 +124,69 @@ def execute(args):
     if args.action != 'status' and key is None:
         raise ValueError('key required')
     deadline = time.monotonic() + args.timeout
-    guard_fd = os.open(root / '.metadata.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(guard_fd, 'a+b') as guard:
-        while True:
-            guard_deadline = time.monotonic() + 5
-            while True:
+    while True:
+        with metadata_lock(root):
+            lock = root / (key + '.lock') if key else None
+            if args.action == 'status':
+                print('lock_root=' + str(root))
+                for item in sorted(root.glob('*.lock')):
+                    if item.is_dir() and (key is None or item == lock):
+                        print(json.dumps({'key': 'resource:' + item.stem, **read_owner(item)}, ensure_ascii=False))
+                return 0
+            owner = read_owner(lock) if lock.exists() else None
+            if args.action in ('beat', 'release'):
+                if owner is None:
+                    print('NOT_HELD key=resource:' + key)
+                    return 0 if args.action == 'release' else 1
+                if owner['token'] != args.token:
+                    print('RELEASE_DENIED' if args.action == 'release' else 'BEAT_SKIP')
+                    return 1
+                if args.action == 'beat':
+                    os.utime(lock / 'owner', None)
+                else:
+                    (lock / 'owner').unlink()
+                    lock.rmdir()
+                print(('BEAT' if args.action == 'beat' else 'RELEASED') + ' key=resource:' + key)
+                return 0
+            if requested is None:
+                if owner is None:
+                    raise ValueError('expired resource handle; acquire the verified bind endpoint again')
+                requested = owner['resource']
+            conflicts = []
+            for item in root.glob('*.lock'):
+                if not item.is_dir():
+                    continue
+                other = read_owner(item)
+                if not overlaps(requested, other['resource']):
+                    continue
+                if other['token'] == args.token:
+                    if item == lock:
+                        os.utime(item / 'owner', None)
+                        print('ALREADY_HELD key=resource:' + key + ' lock=' + str(item))
+                        return 0
+                    continue
+                age = time.time() - (item / 'owner').stat().st_mtime
+                if age > args.ttl:
+                    (item / 'owner').unlink()
+                    item.rmdir()
+                else:
+                    conflicts.append(other)
+            if not conflicts:
+                lock.mkdir()
                 try:
-                    fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if time.monotonic() >= guard_deadline:
-                        raise ValueError('lock metadata owner is still busy')
-                    time.sleep(0.05)
-            try:
-                lock = root / (key + '.lock') if key else None
-                if args.action == 'status':
-                    print('lock_root=' + str(root))
-                    for item in sorted(root.glob('*.lock')):
-                        if item.is_dir() and (key is None or item == lock):
-                            print(json.dumps({'key': 'resource:' + item.stem, **read_owner(item)}, ensure_ascii=False))
-                    return 0
-                owner = read_owner(lock) if lock.exists() else None
-                if args.action in ('beat', 'release'):
-                    if owner is None:
-                        print('NOT_HELD key=resource:' + key)
-                        return 0 if args.action == 'release' else 1
-                    if owner['token'] != args.token:
-                        print('RELEASE_DENIED' if args.action == 'release' else 'BEAT_SKIP')
-                        return 1
-                    if args.action == 'beat':
-                        os.utime(lock / 'owner', None)
-                    else:
-                        (lock / 'owner').unlink()
-                        lock.rmdir()
-                    print(('BEAT' if args.action == 'beat' else 'RELEASED') + ' key=resource:' + key)
-                    return 0
-                if requested is None:
-                    if owner is None:
-                        raise ValueError('expired resource handle; acquire the verified bind endpoint again')
-                    requested = owner['resource']
-                conflicts = []
-                for item in root.glob('*.lock'):
-                    if not item.is_dir():
-                        continue
-                    other = read_owner(item)
-                    if not overlaps(requested, other['resource']):
-                        continue
-                    if other['token'] == args.token:
-                        if item == lock:
-                            os.utime(item / 'owner', None)
-                            print('ALREADY_HELD key=resource:' + key + ' lock=' + str(item))
-                            return 0
-                        continue
-                    age = time.time() - (item / 'owner').stat().st_mtime
-                    if age > args.ttl:
-                        (item / 'owner').unlink()
-                        item.rmdir()
-                    else:
-                        conflicts.append(other)
-                if not conflicts:
-                    lock.mkdir()
-                    try:
-                        with (lock / 'owner').open('x', encoding='utf-8') as stream:
-                            json.dump({'token': args.token, 'pid': os.getpid(), 'host': socket.gethostname(),
-                                       'started': time.time(), 'label': args.label, 'resource': requested}, stream)
-                    except Exception:
-                        (lock / 'owner').unlink(missing_ok=True)
-                        lock.rmdir()
-                        raise
-                    print('ACQUIRED key=resource:' + key + ' lock=' + str(lock))
-                    return 0
-                if time.monotonic() >= deadline:
-                    print('TIMEOUT key=resource:' + key + ' holder_label=' + conflicts[0]['label'])
-                    return 2
-            finally:
-                fcntl.flock(guard, fcntl.LOCK_UN)
-            time.sleep(max(0.05, args.poll))
+                    with (lock / 'owner').open('x', encoding='utf-8') as stream:
+                        json.dump({'token': args.token, 'pid': os.getpid(), 'host': socket.gethostname(),
+                                   'started': time.time(), 'label': args.label, 'resource': requested}, stream)
+                except Exception:
+                    (lock / 'owner').unlink(missing_ok=True)
+                    lock.rmdir()
+                    raise
+                print('ACQUIRED key=resource:' + key + ' lock=' + str(lock))
+                return 0
+            if time.monotonic() >= deadline:
+                print('TIMEOUT key=resource:' + key + ' holder_label=' + conflicts[0]['label'])
+                return 2
+        time.sleep(max(0.05, args.poll))
 
 
 def main():

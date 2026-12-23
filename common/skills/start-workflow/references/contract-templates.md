@@ -110,8 +110,10 @@ Write tool로 `{STATE_FILE}`을 작성한다:
 - RUN_DIR: {RUN_DIR}
 
 ## Flags
+- HOST: claude
 - MODE: fs
 - HARD_MODE: {true|false}
+- FS_OVERLAYS: {none|minmos-harness|hyeondongs-harness|minmos-harness,hyeondongs-harness} — 진입 시 선택한 overlay 목록
 - PUBLISH_POLICY: {pr|local} — entry-contract.md의 유효값
 - ROUTE_TARGET: {be|fe|mm|hd|fs} — entry-contract.md의 확정 경로
 - TDD: {true|false}

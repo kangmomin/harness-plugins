@@ -19,6 +19,7 @@ import tempfile
 METHODS = {'get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace'}
 MODES = {'OVERWRITE_EXISTING', 'KEEP_EXISTING', 'AUTO_MERGE', 'CREATE_NEW'}
 NAMED_MAPS = {'headers', 'content', 'responses', 'callbacks', 'links', 'encoding'}
+PRIVATE_ARTIFACTS = os.name == 'posix' and hasattr(os, 'geteuid') and hasattr(os, 'O_NOFOLLOW')
 STATUSES = {'designing', 'pending', 'developing', 'integrating', 'testing', 'tested',
             'released', 'deprecated', 'exception', 'obsolete'}
 
@@ -248,6 +249,7 @@ def validate(doc):
             validator.check_schema(node)
     except Exception as exc:
         raise Blocked('OPENAPI_INVALID: ' + type(exc).__name__) from None
+    return dict(status='VALID', dialect=doc['openapi'])
 
 
 def number(value):
@@ -291,6 +293,8 @@ def make_request(doc, dest):
 
 
 def freeze(data):
+    if not PRIVATE_ARTIFACTS:
+        raise Blocked('POSIX_ARTIFACTS_REQUIRED')
     dest, doc = target(data['target']), data['document']
     if not isinstance(data['run_id'], str) or not data['run_id']:
         raise Blocked('RUN_ID')
@@ -328,6 +332,8 @@ def read_private(path):
 
 
 def request_bytes(data):
+    if not PRIVATE_ARTIFACTS:
+        raise Blocked('POSIX_ARTIFACTS_REQUIRED')
     # Receipt is the original in-memory/orchestrator state receipt, never reloaded from this directory.
     receipt = data['receipt']
     dest = target(data['target'])
@@ -451,12 +457,14 @@ def decision(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['select', 'normalize', 'freeze', 'request', 'tools', 'proto', 'outcome', 'decision'])
+    actions = dict(select=select_endpoint, normalize=normalize, validate=validate, freeze=freeze,
+                   request=request_bytes, tools=discover, proto=proto_helper, outcome=outcome, decision=decision)
+    parser.add_argument('action', choices=actions)
     parser.add_argument('input', help='JSON file or -; no access tokens')
     args = parser.parse_args()
     try:
-        data = json.loads(sys.stdin.read() if args.input == '-' else Path(args.input).read_text())
-        result = {'select': select_endpoint, 'normalize': normalize, 'freeze': freeze, 'request': request_bytes, 'tools': discover, 'proto': proto_helper, 'outcome': outcome, 'decision': decision}[args.action](data)
+        data = json.loads(sys.stdin.read() if args.input == '-' else Path(args.input).read_text(encoding='utf-8-sig'))
+        result = actions[args.action](data)
         print(json.dumps(result, ensure_ascii=True, allow_nan=False))
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
         print('BLOCKED:APIDOG: ' + str(exc), file=sys.stderr)

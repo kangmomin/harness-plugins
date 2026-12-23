@@ -118,7 +118,7 @@ class ScopeTests(unittest.TestCase):
         self.git('commit', '-m', 'implementation')
         (self.root / 'src/staged.py').write_text('staged\n')
         self.git('add', 'src/staged.py')
-        name = 'src/new 한글\nfile.py'
+        name = 'src/new 한글 file.py' if sys.platform == 'win32' else 'src/new 한글\nfile.py'
         (self.root / name).write_text('owned new code\n')
         (self.root / 'src/unowned.md').write_text('user\n')
         result = self.collect([name], self.root / 'src')

@@ -20,7 +20,8 @@ MCP 툴의 전체 이름은 클라이언트마다 다르므로 `wiki_` 로 시�
 
 ## 플레이스홀더
 
-- `{HELPER}` = `<plugin-root>/skills/after-meeting/assets/after_meeting.py` (`<plugin-root>` 는 이 SKILL.md 의 `../..`). 항상 `python3 -I -B {HELPER} apply …` 로 실행한다
+- `{HELPER}` = `<plugin-root>/skills/after-meeting/assets/after_meeting.py` (`<plugin-root>` 는 이 SKILL.md 의 `../..`). POSIX는 `python3 -I -B {HELPER} apply …`, Windows는 `python -X utf8 -I -B {HELPER} apply …`로 실행한다.
+- Windows에서는 원본 읽기와 임시 폴더의 보정 미리보기까지만 지원한다. `unsupported_platform`이면 vault 쓰기를 보류한다. 다른 파일 쓰기 도구로 대신 저장하지 않는다.
 - `{SCRATCH}` = 호스트가 제공하는 세션 scratchpad 디렉터리. 없으면 `mktemp -d`. 규칙·결정 JSON, 중간 본문, 조각 파일, 로그를 둔다. **`Write` 도구는 `{SCRATCH}` 전용**이며 vault에는 쓰지 않는다
 - `{ROOT}` = `wiki_status.root` 의 **canonical 절대경로**(`realpath` 로 확인 — `/work-log:edit` Step 0 의 비교 기준과 같다. 헬퍼는 root 를 다시 해석하지 않고 경로의 모든 구성 요소를 심볼릭 링크를 따라가지 않고 열므로, 링크가 섞인 경로를 넘기면 `outside_root` 로 거부된다) · `{LAYOUT}` = `{ROOT}/projects/` 가 있는 분류형 여부
 - `{SRC}` = 원본 전사의 **`{ROOT}` 상대 경로**(Step 1 에서 절대경로를 확정한 뒤 `{ROOT}/` 를 떼어 만든다. 헬퍼에는 항상 `{ROOT}/{SRC}` 로 넘긴다) · `{SRC_SHA}` = `probe.json.source_sha256` 앞 12자리 · `{SRC_STEM}` = 원본 파일명(확장자 제외)

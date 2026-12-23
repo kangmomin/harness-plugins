@@ -34,7 +34,10 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(receipt['destinations'], applied['paths'])
         self.assertEqual(5, applied['added'])
         self.assertNotIn('/commons/', str(applied))
-        self.assertEqual(0o600, Path(receipt['artifact']).stat().st_mode & 0o777)
+        artifact = Path(receipt['artifact'])
+        self.assertEqual(receipt['sha256'], feedback.digest(artifact.read_bytes()))
+        if os.name == 'posix':
+            self.assertEqual(0o600, artifact.stat().st_mode & 0o777)
         self.assertEqual('NO_CHANGES', feedback.apply(receipt, checkout)['status'])
 
     def test_duplicate_only_real_git_clone_does_not_invoke_empty_commit_push_or_pr(self):

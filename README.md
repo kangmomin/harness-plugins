@@ -1,6 +1,15 @@
 # harness-plugins
 
-개발 워크플로우 자동화를 위한 Claude Code 하네스 모음.
+Claude Code와 Codex에서 사용하는 개발 워크플로우 하네스.
+
+**[양쪽 설치와 실행 방법](docs/dual-host.md)** · [호스트 지원 범위](#호스트-지원-범위) · [작업 기록](work-log/README.md)
+
+| 환경 | 시작 예시 |
+|---|---|
+| Claude Code | `/common:start-workflow --be 주문 조회 API를 개선해줘` |
+| Codex | `$harness:start-workflow --be 주문 조회 API를 개선해줘` |
+
+Codex는 Claude Code 없이 실행할 수 있다. 기존 Claude 플러그인 설치 방식과 `--codex` 위임 옵션도 유지한다.
 
 Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루프, 커밋/PR까지 반복되는 개발 절차를 플러그인과 스킬로 묶어 제공한다.
 
@@ -8,9 +17,9 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
-## 2026-12-08 하네스 줄이기: 삭제, 검사 완화, Plan 리뷰 1회, md 축소
+## 2026-12-23 하네스 줄이기: 삭제, 검사 완화, Plan 리뷰 1회, md 축소
 
-BE 2.0.0, FE 2.0.0, common 0.31.0, minmos 3.0.0, hyeondongs 3.1.2, harness-settings 0.3.0. be·fe·common·minmos 를 같이 올린다. 섞어 쓰면 `--fs` 가 `BLOCKED:OVERLAY_SOURCE` 로 막히거나, `--hard` 가 없는 스킬을 부르거나, Plan 리뷰가 옛 절차로 돈다.
+BE 2.0.0, FE 2.0.0, common 0.32.0, minmos 3.0.0, hyeondongs 3.1.2, harness-settings 0.3.0. be·fe·common·minmos 를 같이 올린다. 섞어 쓰면 `--fs` 가 `BLOCKED:OVERLAY_SOURCE` 로 막히거나, `--hard` 가 없는 스킬을 부르거나, Plan 리뷰가 옛 절차로 돈다.
 
 근거: 이 PC 의 실제 작업 세션 5주 기록 (2026-11-02 ~ 12-08). 사용자 결정 (2026-12-08): 하네스를 빡빡하게 가져가면 역효과다.
 
@@ -69,6 +78,29 @@ BE 2.0.0, FE 2.0.0, common 0.31.0, minmos 3.0.0, hyeondongs 3.1.2, harness-setti
 - 변경 전에 시작한 run 을 재개하면 상태 파일에 성찰 Phase 행과 `REFLECT` 가 남아 있다. 그 행은 건너뛴다.
 - 프로젝트에 복사한 옛 minmos 오버레이는 다시 init 하기 전까지 옛 문구를 쓴다.
 - 조사에서 찾은 문서 사이의 모순 6개는 고치지 않았다 (어느 쪽이 맞는지 정해야 한다).
+
+## 2026-12-15 단독 convention-check 가 lint 를 실행하고, LLM 검사를 스크립트로 옮긴다
+
+BE 1.22.0, FE 1.21.0.
+
+- `/convention-check` 기본 실행(인자 없음)이 `lintCommand`·`conventionLintCommand`·`typeCheckCommand` 를 `profile.py run` 으로 실행한다. 판정·처분은 `--lint-only` 의 표를 따른다. 보고만 하고 `--fix` 는 쓰지 않는다.
+- LLM 이 판정하던 검사 중 문법으로 정해지는 것을 `convention_facts.py` 의 새 check 로 옮겼다. 새 줄만 보고, 테스트·stories·생성 파일은 제외한다. 모두 보고만 한다.
+  - BE·FE: `import-alias` (`[IMPORT_ALIAS]` — START 시점의 같은 import 와 다른 alias, Go·JS/TS 한 줄 import), `commit-prefix` (`[COMMIT_PREFIX]` — first-parent 커밋 제목, profile `commitPrefixes`).
+  - FE: `hooks-disable` (`[HOOKS_DISABLE]`), `fe-rules` (default-conventions 1.1·1.2·1.3·5.1·5.3·6.2·6.3 — `any`·`enum`·Props `type`·Props 이름·boolean Prop 접두사·`export default`·화살표 컴포넌트·파일당 컴포넌트 1개·`lodash` 전체 import·Next.js `<img>`). `fe-rules` 는 `default-conventions` 를 적용할 때만 넘긴다.
+- LLM 에 남는 것: `[Assumption]` 누락, SQL 의미 판정, 여러 줄 선언·import, 래퍼 컴포넌트, `[PREV_SESSION]`, atomic 분류, 판단이 필요한 산문 규칙, `unchecked_manifests`.
+- `--lint-only` 와 품질 루프의 convention 단계는 바뀌지 않는다. 새 태그는 보고만이라 루프에서 고칠 것이 없다 (2026-12-02 에 워크플로우에서 뺀 검사다).
+- minmos 는 오버레이로 같은 절차를 따른다.
+- 남은 한계: `lintCommand`·`typeCheckCommand` 는 변경 범위가 아니라 프로젝트 전체를 검사할 수 있다. 로그에 변경 범위 파일이 없는 FAIL 은 `pre_existing` 이다. 새 규칙은 정규식이라 여러 줄 선언을 놓치고, 드물게 오탐한다 (예: JSX 글 안의 `: any`).
+
+## 2026-12-12 Codex 단독 실행과 호스트 간 인계
+
+common 0.31.0, BE 1.21.0, FE 1.20.0, minmos 2.10.1, Codex harness 1.0.0, work-log 0.7.2.
+
+- `python scripts/build-plugins.py`로 두 설치본을 만든다. Codex는 BE, FE, 풀스택과 두 오버레이를 한 플러그인에 담았다. `work-log`는 독립 플러그인이다.
+- `--resume`으로 같은 작업 트리에서 미완료 작업을 이어받는다. 두 호스트가 동일한 실행 경로와 검증 결과를 사용한다.
+- [푸시 훅](common/README.md)은 Claude의 Bash·PowerShell과 Codex의 셸 호출에서 각 전송 ref와 메시지 범위를 다시 검사한다. 기존 SHA 한 줄짜리 PASS 기록은 재사용하지 않는다.
+- 단일 도메인의 [테스트 계획](common/skills/start-workflow/references/review-config.md)은 설정·티어·프로필로 필수 검사를 정한다. `e2e=off`이면 FE baseline·중간 실행·리셋·최종 E2E를 생략한다. `check-current --gate-tests`는 필수 테스트의 누락과 미통과를 차단한다.
+- E2E JSON은 target_id와 case_id로 누락을 확인한다. 반복 통과는 CLEAN PASS로 집계한다. FE는 Playwright·Cypress의 테스트별 결과를 기록한다. Go 재실행은 같은 ID의 중복 및 SKIP 혼재를 구분한다.
 
 ## 2026-12-07 push 전 Assumption Gate 를 hook 으로 강제
 
@@ -495,6 +527,7 @@ BE 1.5.7 / common 0.14.5 / FE 공통 자산 1.4.6 / minmos 2.5.3. 읽기 전용 
 | 실행 환경 | 이 저장소에서 제공하는 경계 | 실행 전 확인 |
 |---|---|---|
 | Claude Code plugin | common/BE/FE/overlay 스킬과 `agents/`, work-log MCP | `.claude-plugin` 설치, 실제 scoped agent/skill 이름과 도구 목록 |
+| Codex native harness | `harness@harness-plugins`의 `$harness:start-workflow`, 도메인 스킬, 푸시 훅 | `dist/codex`에서 설치 후 새 세션에서 스킬·훅 신뢰 상태 확인. 역할 TOML은 프로젝트별 선택 설치 |
 | Codex native work-log | `work-log/.codex-plugin/plugin.json`, skills와 stdio MCP | 세션의 work-log 스킬·MCP 도구 발견, Node/Python과 vault 설정 |
 | Codex에 별도 설치한 harness skills | 이 저장소의 Claude agent frontmatter가 Codex 권한을 설정하지는 않음 | 세션에 제공된 실제 스킬명·도구·host adapter를 확인. 없는 실행 기능은 BLOCKED |
 | Claude workflow에서 Codex CLI 위임 | `codexMode` 및 슬롯 설정을 따른 별도 프로세스 | 활성 모드에서만 CLI/provider/model 확인, writer 격리·종료 확인 계약 적용 |

@@ -21,7 +21,20 @@ spec.loader.exec_module(hook)
 sys.path.pop(0)
 
 
-class WorktreeInstallTests(unittest.TestCase):
+SUPPORTED = sys.platform in ('linux', 'darwin')
+
+
+class WorktreePlatformTests(unittest.TestCase):
+    def test_unsupported_host_refuses_all_commands_before_opening_settings(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sys, 'platform', 'win32'):
+            settings = Path(tmp) / '.claude/settings.json'
+            for args in (['install', '--settings', str(settings)], ['inspect', '--settings', str(settings)], ['hook']):
+                with self.subTest(args=args), patch.object(sys, 'argv', ['worktree_init.py', *args]), \
+                        patch.object(sys, 'stderr') as log:
+                    self.assertEqual(1, hook.main())
+                    self.assertIn('POSIX_HOST_REQUIRED', log.write.call_args_list[0].args[0])
+                    self.assertFalse(settings.parent.exists())
+
     def test_metadata_class_keeps_tested_linux_darwin_boundary_parity(self):
         def klass(path):
             source = path.read_text()
@@ -29,6 +42,9 @@ class WorktreeInstallTests(unittest.TestCase):
             return ast.get_source_segment(source, node)
         self.assertEqual(klass(ASSETS / 'hook_metadata.py'), klass(ROOT / 'work-log/mcp/lib/io_worker.py'))
 
+
+@unittest.skipUnless(SUPPORTED, 'SessionStart installer supports Linux/macOS only')
+class WorktreeInstallTests(unittest.TestCase):
     def test_missing_settings_first_install_and_repeat_keep_exact_bytes(self):
         with tempfile.TemporaryDirectory(prefix='hook 설정 ') as tmp:
             settings = Path(tmp) / '.claude/settings.json'
@@ -189,6 +205,7 @@ class WorktreeInstallTests(unittest.TestCase):
             self.assertEqual(list((Path(tmp) / 'hooks').glob('minmos-worktree-init-*')), [])
 
 
+@unittest.skipUnless(SUPPORTED, 'SessionStart copy supports Linux/macOS only')
 class WorktreeCopyTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='worktree 한글 ')

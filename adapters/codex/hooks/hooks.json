@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 -I -B \"${PLUGIN_ROOT}/modules/common/hooks/push_gate.py\"",
+            "commandWindows": "python -X utf8 -I -B \"${PLUGIN_ROOT}/modules/common/hooks/push_gate.py\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

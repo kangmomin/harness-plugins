@@ -52,6 +52,8 @@ class PushGateTests(unittest.TestCase):
         self.assertIsNone(self.run_hook('git push -u origin feat/x'))
         self.tag()
         self.assertIsNone(self.run_hook('git status'))
+        self.assertIsNone(self.run_hook('git commit -m "document git push examples"'))
+        self.assertEqual('deny', self.run_hook('git status && git push')['permissionDecision'])
 
     def test_code_and_message_tags_deny_push(self):
         self.tag()
@@ -61,6 +63,67 @@ class PushGateTests(unittest.TestCase):
         self.git('reset', '-q', '--hard', 'HEAD~1')
         self.git('commit', '-q', '--allow-empty', '-m', 'subject', '-m', '[Assumption] body')
         self.assertIn('subject', self.run_hook('git push')['permissionDecisionReason'])
+
+    def test_scan_each_pushed_source_instead_of_checked_out_branch(self):
+        self.tag()
+        self.git('branch', 'trunk#42')
+        self.git('checkout', '-q', 'trunk')
+        for args in ('origin feat/x', 'origin trunk#42', '-u origin +feat/x:refs/heads/review',
+                     'origin trunk refs/heads/feat/x', '--push-option ci.skip origin feat/x',
+                     'origin --all', 'origin "feat/*:feat/*"'):
+            with self.subTest(args=args):
+                self.assertEqual('deny', self.run_hook('git push ' + args)['permissionDecision'])
+        self.git('checkout', '-q', 'feat/x')
+        self.assertIsNone(self.run_hook('git push origin trunk'))
+        self.assertIsNone(self.run_hook('git push origin --delete feat/x'))
+
+    def test_marker_cannot_hide_a_different_base_or_message_range(self):
+        self.tag()
+        self.git('branch', 'release')
+        self.git('commit', '-q', '--allow-empty', '-m', 'followup')
+        def review(base, message_base):
+            subprocess.check_call([sys.executable, '-I', '-B', str(CHECKS), 'assumptions', '--cwd', str(self.root),
+                                   '--base-ref', base, '--message-base', message_base], stdout=subprocess.DEVNULL)
+        review('release', 'origin/trunk')
+        self.assertEqual('deny', self.run_hook('git push origin feat/x')['permissionDecision'])
+        self.git('rm', '-q', 'a.txt')
+        self.git('commit', '-q', '-m', 'remove file', '-m', '[Assumption] pending')
+        review('origin/trunk', 'HEAD')
+        self.assertEqual('deny', self.run_hook('git push origin feat/x')['permissionDecision'])
+
+    def test_old_or_malformed_marker_never_grants_permission(self):
+        self.tag()
+        marker = self.root / '.git/harness-assumption-pass'
+        for content in (self.git('rev-parse', 'HEAD'), '{', '[]'):
+            marker.write_text(content)
+            self.assertEqual('deny', self.run_hook('git push')['permissionDecision'])
+
+    def test_explicit_destination_drives_message_range(self):
+        self.git('commit', '-q', '--allow-empty', '-m', '[Assumption] already published')
+        self.git('update-ref', 'refs/remotes/origin/feat/x', 'HEAD')
+        self.git('branch', '--set-upstream-to=origin/feat/x')
+        self.assertIsNone(self.run_hook('git push origin HEAD:feat/x'))
+        self.assertEqual('deny', self.run_hook('git push origin HEAD:new')['permissionDecision'])
+
+    def test_implicit_push_cannot_assume_head_for_bulk_config(self):
+        self.git('config', 'push.default', 'matching')
+        self.assertEqual('deny', self.run_hook('git push')['permissionDecision'])
+        self.git('config', 'push.default', 'simple')
+        self.git('config', 'remote.origin.push', 'refs/heads/feat/x:refs/heads/new')
+        self.assertEqual('deny', self.run_hook('git push origin')['permissionDecision'])
+        self.assertIsNone(self.run_hook('git push origin feat/x'))
+
+    def test_git_c_uses_the_specified_checkout(self):
+        self.tag()
+        command = f'git -C "{self.root.as_posix()}" push -u origin feat/x'
+        self.assertIn('a.txt:1', gate.decide(command, self.root.parent))
+        self.assertIn('a.txt:1', gate.decide(f'Git.exe -C "{self.root}" push origin feat/x', self.root.parent))
+        self.assertIn('git -C', gate.decide('git -C nonexistent push', self.root))
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows drive syntax')
+    def test_windows_git_c_preserves_unquoted_backslashes(self):
+        parsed = gate.push_args(r'git.exe -C C:\work\repo push origin HEAD', self.root)
+        self.assertEqual(Path(r'C:\work\repo'), parsed[0])
 
     def test_skill_pass_for_same_head_lets_push_go(self):
         self.tag()

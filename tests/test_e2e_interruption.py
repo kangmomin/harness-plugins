@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -43,7 +44,7 @@ class E2EInterruptionTests(unittest.TestCase):
                     raw = root / 'raw.md'
                     raw.write_text(RAW if count else '# E2E 테스트 실행 리포트 — empty\n')
                     env = {**os.environ, 'EXECUTED_ITERATIONS': str(count), 'RUN_REPORT': str(raw), 'STOP_REASON': reason}
-                    result = subprocess.run(['bash', '-c', gate + '\nprintf "%s\\n%s\\n" "$LOOP_STATUS" "$RENDER_REPORT"'],
+                    result = subprocess.run([shutil.which('bash') or 'bash', '-c', gate + '\nprintf "%s\\n%s\\n" "$LOOP_STATUS" "$RENDER_REPORT"'],
                                             env=env, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     if count == 0:

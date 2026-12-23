@@ -11,6 +11,8 @@ user-invocable: true
 
 실행 전에 [작업 계약과 실행 원칙](../start-workflow/references/execution-policy.md)을 읽는다.
 
+Windows에서 락을 다룰 때는 아래 `bash ".../e2e-lock.sh"`를 같은 폴더의 `python -X utf8 -I -B ".../e2e_lock.py"`로 바꾼다. 기본 락 경로는 `%LOCALAPPDATA%/harness-e2e-locks`다. 같은 서버를 쓰는 참여자들은 같은 OS와 락 경로를 사용한다.
+
 
 # E2E API 테스트
 

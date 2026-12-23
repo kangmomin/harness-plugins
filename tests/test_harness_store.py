@@ -2,7 +2,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -59,8 +58,9 @@ def inside(child, parent):
 
 class StoreCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix='harness-store-test-')).resolve()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        temp = tempfile.TemporaryDirectory(prefix='harness-store-test-')
+        self.addCleanup(temp.cleanup)
+        self.tmp = Path(temp.name).resolve()
         self.env = isolated_env(self.tmp)
         self.base = self.tmp / 'base'
         self.home = self.tmp / 'home'

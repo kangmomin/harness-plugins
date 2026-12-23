@@ -168,4 +168,4 @@ Phase 12: 최종 보고 (quick 이연 문서 동기화 결정 ← 오버레이 �
 | `overlay/request.md` | 삭제 — start-workflow Phase 1 이 Spec 을 직접 정리한다 |
 | `start-workflow --analyze` · `--verify` · `--reflect` | 삭제 |
 
-**해야 할 일**: be-harness 2.0.0, common 0.31.0 과 같이 올린다. `/minmos-harness:init` 을 다시 실행해 프로젝트에 복사한 오버레이를 갱신한다. 근거와 전체 목록은 [루트 README](../README.md) 의 2026-12-08 변경 이력에 있다.
+**해야 할 일**: be-harness 2.0.0, common 0.32.0 과 같이 올린다. `/minmos-harness:init` 을 다시 실행해 프로젝트에 복사한 오버레이를 갱신한다. 근거와 전체 목록은 [루트 README](../README.md) 의 2026-12-08 변경 이력에 있다.

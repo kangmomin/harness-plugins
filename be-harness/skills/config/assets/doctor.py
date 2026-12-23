@@ -75,8 +75,9 @@ def diagnose(cwd, domain, host, tools=None):
         if re.search(r"[|&;<>`$()\n]", text) or not tokens or "=" in tokens[0]:
             row(key, "UNVERIFIED", "custom shell command; syntax/execution needs the requested validation step", True)
             continue
-        executable = root / tokens[0] if "/" in tokens[0] else shutil.which(tokens[0])
-        exists = executable is not None and os.access(executable, os.X_OK)
+        command_path = Path(tokens[0])
+        executable = root / command_path if command_path.is_absolute() or "/" in tokens[0] or os.sep in tokens[0] else shutil.which(tokens[0])
+        exists = executable is not None and Path(executable).is_file() and os.access(executable, os.X_OK)
         row(key, "AVAILABLE" if exists else "MISSING", command["source"] + "; executable presence only, not a successful validation", True)
 
     if domain == "fe":
@@ -115,10 +116,10 @@ def diagnose(cwd, domain, host, tools=None):
         else:
             row("storybook", "SKIP", "not selected")
 
-    if values.get("codexMode") == "none":
-        row("codex", "SKIP", "codexMode:none; no provider or delegation checks")
-    elif host == "codex":
+    if host == "codex":
         row("codex", "NATIVE", "current host; delegation MCP is not required for native collaboration")
+    elif values.get("codexMode") == "none":
+        row("codex", "SKIP", "codexMode:none; no provider or delegation checks")
     elif host == "claude":
         # The orchestrator supplies names from current session tool metadata, never a cached suffix.
         available = [t for t in tools or [] if isinstance(t, dict) and t.get("capability") == "codex-delegation" and isinstance(t.get("name"), str) and t["name"]]
@@ -128,7 +129,8 @@ def diagnose(cwd, domain, host, tools=None):
 
     # 공통 설정(.claude/harness.config.json): 없으면 기존 동작이라 SKIP. 무효 키는 실행을 막지 않으므로 WARN.
     shared = _harness_config.resolve(root, values.get("codexMode", "mix"), "profile",
-                                     values.get("e2eEnabled") if domain == "be" else None)
+                                     values.get("e2eEnabled") if domain == "be" else None,
+                                     host='codex' if host == 'codex' else 'claude')
     if shared["config_path"] is None:
         row("harness-config", "SKIP", "no .claude/harness.config.json; defaults apply")
     else:
