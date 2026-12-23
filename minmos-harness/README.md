@@ -72,6 +72,21 @@ Post-Math 특화 규칙은 `overlay/` 에 있고, 두 경로로 적용된다 (�
 | **e2e-apidog-schema-gen** | `/minmos-harness:e2e-apidog-schema-gen` | E2E 실측 결과 기반 Apidog 응답 케이스 추가 + 스키마 보정. 전 케이스 통과 시 status `tested`, 실패 시 `testing` 으로 push (릴리즈·지원중단 엔드포인트는 다운그레이드하지 않음) |
 | **pagenation** | `/minmos-harness:pagenation` | 커서 기반 페이지네이션 구현 컨벤션 |
 
+### 글쓰기
+
+초안만 출력한다. 전송하거나 게시하지 않는다.
+
+| 스킬 | 호출 | 설명 |
+|------|------|------|
+| **write-momin-slack** | `/minmos-harness:write-momin-slack` | 업무 공유, 스레드 답변, DM, 블로그 공유 문구 |
+| **write-momin-blog** | `/minmos-harness:write-momin-blog` | Velog 기술 설명, 의견, 개발 공부 조언 |
+
+```
+/minmos-harness:write-momin-slack dev에만 적용, 오늘 4시 전 재확인 요청
+/minmos-harness:write-momin-blog 이 초안 자연스럽게 다듬어줘: ...
+이 Slack 메모로 블로그 글 쓰고 팀에 공유할 문구도 줘      # 본문과 메시지를 따로 쓴다
+```
+
 ### 에이전트
 
 | 에이전트 | 설명 |

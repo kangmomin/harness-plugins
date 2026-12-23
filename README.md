@@ -17,6 +17,14 @@ Technical Spec 작성, Plan 리뷰, 테스트 선작성(TDD), 구현, 품질 루
 
 Spec에는 대상·기준 문서·완료 조건·승인 범위를 짧은 작업 계약으로 남긴다. 같은 승인과 결정을 인계하고, 필수 검증 이후 추가 리뷰는 새 근거가 있을 때 수행한다. 테스트 기대값과 역할별 권한 조건은 현재 요구에서 정한다. 공통 기준은 [작업 계약과 실행 원칙](be-harness/skills/start-workflow/references/execution-policy.md)에 있으며 BE/FE/common 패키지에 동일하게 포함된다.
 
+## 2026-12-23 Slack·Velog 글쓰기 스킬 추가
+
+minmos 3.1.0 (이슈 #66).
+
+- `/minmos-harness:write-momin-slack`: 업무 공유, 스레드 답변, DM, 블로그 공유 문구를 쓴다.
+- `/minmos-harness:write-momin-blog`: Velog 기술 설명, 의견, 개발 공부 조언을 쓴다.
+- 둘 다 초안만 출력한다. 전송하거나 게시하지 않는다.
+
 ## 2026-12-23 하네스 줄이기: 삭제, 검사 완화, Plan 리뷰 1회, md 축소
 
 BE 2.0.0, FE 2.0.0, common 0.32.0, minmos 3.0.0, hyeondongs 3.1.2, harness-settings 0.3.0. be·fe·common·minmos 를 같이 올린다. 섞어 쓰면 `--fs` 가 `BLOCKED:OVERLAY_SOURCE` 로 막히거나, `--hard` 가 없는 스킬을 부르거나, Plan 리뷰가 옛 절차로 돈다.
