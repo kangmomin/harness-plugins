@@ -204,7 +204,7 @@ mkdir -p .claude/be-harness/skills .claude/be-harness/agents
 - `skills/{skill-name}.md` — 특정 스킬 전용
 - `agents/{agent-name}.md` — 특정 에이전트 전용
 
-파일은 전부 선택. start-workflow Phase 12 의 보완점이 자동으로 이곳에 append 된다.
+파일은 전부 선택.
 ```
 
 ## Step 9: 최종 결과

@@ -14,7 +14,7 @@ harness 공통 설정 파일 `.claude/harness.config.json` 을 편집하는 Clau
 | Plan 리뷰 / 품질 리뷰 | `review.points.plan` / `review.points.quality` | on |
 | 리뷰 엔진 | `review.engine` (`auto` = 키 삭제 → `codexMode` 따름) | auto |
 | Gemini 모델 | `review.gemini.model` (빈 값 = CLI 기본) | 빈 값 |
-| OCR / E2E / simplify-loop / 성찰 | `steps.ocr` / `steps.e2e` / `steps.simplifyLoop` / `steps.reflect` | on / on / on / off |
+| OCR / E2E / simplify-loop | `steps.ocr` / `steps.e2e` / `steps.simplifyLoop` | on / on / on |
 
 - pane 하단 "프로필" 행: 설치된 하네스의 profile 편집 pane 을 연다 (`/be-harness-profile`, `/fe-harness-profile`). 편집은 각 하네스의 mod 가 맡는다.
 - 리뷰 off = 건너뛰지 않음. Claude 패널이 리뷰한다.

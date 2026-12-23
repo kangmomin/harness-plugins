@@ -14,20 +14,6 @@
       "valid_for": "run"
     },
     {
-      "id": "mm.request",
-      "order": 10,
-      "point": "phase1.request",
-      "files": [
-        "overlay/request.md"
-      ],
-      "when": [
-        "request_needed"
-      ],
-      "requires": [],
-      "owner": "orchestrator",
-      "valid_for": "spec"
-    },
-    {
       "id": "mm.e2e-flow",
       "order": 11,
       "point": "phase1.after-spec",

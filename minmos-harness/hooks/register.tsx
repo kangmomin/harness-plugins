@@ -10,7 +10,6 @@ const checks = atom({ plugin: 'minmos-harness', key: 'checks' } as const, null)
 const FILES: ReadonlyArray<readonly [string, string, string]> = [
   ['secret/.env', 'secret/.env', 'e2e-test 에 필요'],
   ['.conventions.json', '.conventions.json', 'convention-check 에 필요'],
-  ['migrations', 'infra/flyway/migrations', 'db-gen-committed 에 필요'],
 ]
 const MCP: ReadonlyArray<readonly [string, RegExp, string]> = [
   ['Apidog MCP', /^mcp__.*apidog.*__/i, 'apidog-schema-gen·e2e-test 에 필요'],

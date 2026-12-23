@@ -11,7 +11,7 @@
     "defaultPrompt": [
       "$harness:start-workflow --be 변경 계획을 세워줘",
       "$harness:start-workflow --fe 화면 접근성을 개선해줘",
-      "$harness:start-workflow --analyze 이 저장소의 구조를 분석해줘"
+      "$harness:start-workflow --fs 주문 필터를 추가해줘"
     ]
   }
 }

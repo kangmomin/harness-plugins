@@ -36,7 +36,7 @@
     },
     {
       "name": "harness-settings",
-      "description": "harness 공통 설정(.claude/harness.config.json) 편집 mod. /harness-settings pane 에서 타 모델 리뷰 on/off·리뷰 지점·엔진(codex/gemini/claude)·Gemini 모델·단계(OCR·E2E·simplify·reflect)를 켜고 끈다. status line 에 현재 값을 표시한다. 설치된 하네스의 프로필 편집 pane 으로 가는 버튼.",
+      "description": "harness 공통 설정(.claude/harness.config.json) 편집 mod. /harness-settings pane 에서 타 모델 리뷰 on/off·리뷰 지점·엔진(codex/gemini/claude)·Gemini 모델·단계(OCR·E2E·simplify)를 켜고 끈다. status line 에 현재 값을 표시한다. 설치된 하네스의 프로필 편집 pane 으로 가는 버튼.",
       "source": "./harness-settings"
     }
   ]

@@ -180,6 +180,16 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual('', result.stdout)
         self.assertIn('BLOCKED:REVIEW_SCOPE', result.stderr)
 
+    def test_cli_reads_an_inline_json_array_and_blocks_a_broken_one(self):
+        (self.root / 'src/committed.py').write_text('after\n')
+        base = [sys.executable, '-B', str(SCRIPT), '--cwd', str(self.root), '--start-sha', self.start, '--owned-files']
+        inline = subprocess.run(base + [' []'], capture_output=True, text=True)
+        self.assertEqual(0, inline.returncode, inline.stderr)
+        self.assertEqual(['src/committed.py'], json.loads(inline.stdout)['paths'])
+        broken = subprocess.run(base + ['[oops'], capture_output=True, text=True)
+        self.assertEqual((2, ''), (broken.returncode, broken.stdout))
+        self.assertIn('BLOCKED:REVIEW_SCOPE', broken.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

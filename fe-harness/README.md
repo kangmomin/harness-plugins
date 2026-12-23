@@ -38,16 +38,11 @@ commit/push/PR 워크플로우가 common 스킬에 위임되므로 `common`을 �
 
 | 스킬 | 호출 | 설명 |
 |------|------|------|
-| **start-workflow** | `/fe-harness:start-workflow` | 전체 프론트 워크플로우 자동화 — 요청→Plan 초안→난이도·검증 티어(quick/light/standard) 판정→Plan 리뷰→구현→품질 루프→PR. 위험이 낮을수록 리뷰 레이어·루프 상한·E2E 범위를 줄이고, quick은 Plan 리뷰·별도 Red·E2E·lint·컴포넌트 리뷰를 생략하되 빌드·타입·단위 테스트 회귀 대조·scope 1회·PR은 유지한다. `--tier quick|light|standard` 또는 `작업 난이도: 하|중|상`으로 선언 가능(없으면 자동 판정, 금지 조건과 충돌하면 승인 전 선택, 승인 후에는 증거 기반 자동 승격만). Plan 리뷰 깊이는 설계 요인만으로 따로 판정하고 선언을 상한으로 둔다, 성찰은 `--reflect` 시에만, 종료 시 md Workflow Report 아카이브. `--codex none|mix|max`로 Codex 사용 모드 지정(profile `codexMode` 저장, 기본 mix — max는 서브에이전트까지 Codex 슬롯 모델 위임). `--codex-models {슬롯}={provider}/{model}[@{effort}]`로 슬롯별 위임 모델 지정(profile `codexModels` — GLM·Kimi 등 Codex provider) |
+| **start-workflow** | `/fe-harness:start-workflow` | 전체 프론트 워크플로우 자동화 — 요청→Plan 초안→난이도·검증 티어(quick/light/standard) 판정→Plan 리뷰→구현→품질 루프→PR. 위험이 낮을수록 리뷰 레이어·루프 상한·E2E 범위를 줄이고, quick은 Plan 리뷰·별도 Red·E2E·lint·컴포넌트 리뷰를 생략하되 빌드·타입·단위 테스트 회귀 대조·scope 1회·PR은 유지한다. `--tier quick|light|standard` 또는 `작업 난이도: 하|중|상`으로 선언 가능(없으면 자동 판정, 금지 조건과 충돌하면 승인 전 선택, 승인 후에는 증거 기반 자동 승격만). Plan 리뷰 깊이는 설계 요인만으로 따로 판정하고 선언을 상한으로 둔다, 종료 시 md Workflow Report 아카이브. `--codex none|mix|max`로 Codex 사용 모드 지정(profile `codexMode` 저장, 기본 mix — max는 서브에이전트까지 Codex 슬롯 모델 위임). `--codex-models {슬롯}={provider}/{model}[@{effort}]`로 슬롯별 위임 모델 지정(profile `codexModels` — GLM·Kimi 등 Codex provider) |
 
 ### 워크플로우
 
-| 스킬 | 호출 | 설명 |
-|------|------|------|
-| **request** | `/fe-harness:request` | 화면/컴포넌트/API 연동 유형별 Technical Spec 생성 |
-| **component** | `/fe-harness:component` | 컴포넌트 보일러플레이트 자동 생성 |
-
-> 커밋/Push/PR 워크플로우(`commit`, `commit-push`, `commit-pr`, `commit-hard-push`)는 [`common` 플러그인](../common/README.md)으로 이전되었습니다. `/common:commit`, `/common:commit-push`, `/common:commit-pr`, `/common:commit-hard-push` 로 호출합니다.
+> 커밋/Push/PR 워크플로우(`commit`, `commit-push`, `commit-pr`)는 [`common` 플러그인](../common/README.md)으로 이전되었습니다. `/common:commit`, `/common:commit-push`, `/common:commit-pr` 로 호출합니다.
 
 ### 품질 관리
 
@@ -72,7 +67,6 @@ commit/push/PR 워크플로우가 common 스킬에 위임되므로 `common`을 �
 |---------|------|
 | **workflow-implementer** | Plan 기반 FE 구현 |
 | **workflow-pr** | PR 생성 |
-| **workflow-reflection** | 워크플로우 성찰 |
 | **scope-reviewer** | Spec 기반 구현 검증 |
 | **component-reviewer** | 컴포넌트 구조/재사용성 리뷰 |
 | **a11y-reviewer** | 접근성 리뷰 |
@@ -109,16 +103,14 @@ commit/push/PR 워크플로우가 common 스킬에 위임되므로 `common`을 �
 ```
 
 - 각 파일은 선택. 존재하면 플러그인 기본 동작에 **추가 규칙/예외/변경점** 으로 흡수됨.
-- `start-workflow` Phase 11 의 보완점이 자동으로 이곳에 append 된다.
 - 상세 규약: `OVERRIDES.md`.
 
 ## Community Feedback (플러그인 레포 PR)
 
-범용성 있는 보완점은 플러그인 레포에 PR로 제출해 다른 사용자와 공유할 수 있다:
+범용성 있는 제안은 플러그인 레포에 PR로 제출해 다른 사용자와 공유할 수 있다:
 
 - 제출 스킬: `/common:submit-feedback`
 - 대상: `kangmomin/harness-plugins` 의 `fe-harness/community-feedback/{skills,agents,common}/...`
-- `start-workflow` Phase 11 에서 "로컬 저장 + PR" 옵션을 선택하면 자동 호출됨
 - 플러그인 원본 SKILL.md 는 PR 로도 변경되지 않음 (수집 레이어)
 - 전제: `gh` CLI 설치 및 인증. 실패 시 로컬 저장으로 fallback
 

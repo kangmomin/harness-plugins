@@ -150,14 +150,14 @@ def probe(directory, host, build):
             if item == 'harness' + suffix:
                 harness = path
                 script = harness / 'tools/workflow.py'
-                for flag in ('--be', '--fe', '--mm', '--hd', '--fs', '--analyze', '--verify'):
+                for flag in ('--be', '--fe', '--mm', '--hd', '--fs'):
                     data = json.loads(run(sys.executable, '-X', 'utf8', '-I', '-B', script, 'plan', '--cwd',
                                           directory, '--', flag))
                     check(data['host'] == 'codex' and data['route']['status'] == 'READY', flag)
         listed = json.loads(plugin('list', '--marketplace', 'harness-plugins'))['installed']
         enabled = {item['pluginId'] for item in listed if item['enabled']}
         check(expected <= enabled, 'not enabled: ' + repr(expected - enabled))
-        print('Codex enabled:', ', '.join(sorted(expected)), '(7 routes)')
+        print('Codex enabled:', ', '.join(sorted(expected)), '(5 routes)')
         codex_discovery(executable, directory, env, harness)
         codex_roles(run, executable, directory, config, harness)
 

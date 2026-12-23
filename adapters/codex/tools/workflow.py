@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Native workflow adapter. Runs local policy helpers only, never a model or project command."""
 import argparse
-import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -48,7 +47,7 @@ def route(args, saved=None):
         raise ValueError('Claude delegation flags are not native host options')
     if '--resume' in flags:
         raise ValueError('use resume --state with the absolute workflow-state.md path')
-    if any(flag in flags for flag in ('--no-tdd', '--reflect', '--tier', '--hard', '-h')) and saved:
+    if any(flag in flags for flag in ('--no-tdd', '--tier', '--hard', '-h')) and saved:
         raise ValueError('resume must use the saved flags')
     overlays = set(marked_overlays(args.cwd)) if not saved else set()
     overlays.update(role for role in ('mm', 'hd') if '--' + role in flags)
@@ -61,10 +60,7 @@ def route(args, saved=None):
         item = ROOT / CATALOG['skills'][role + ':start-workflow']['procedure']
         if item.is_file():
             available[role] = str(item)
-    domain = args.domain
-    if not domain and not saved and any(flag in ('--verify', '-v', '--analyze', '-a') for flag in flags):
-        domain = 'be'
-    decision = policy.route(dict(saved or {}, arguments=args.request, installed=available, detected_domain=domain))
+    decision = policy.route(dict(saved or {}, arguments=args.request, installed=available, detected_domain=args.domain))
     if decision['status'] != 'READY':
         raise ValueError(decision['status'])
     decision['guide'] = str(MODULES[decision['domain'] if decision['domain'] != 'fs' else 'common']
@@ -94,23 +90,18 @@ def prepare(args):
     domains = ('be', 'fe') if domain == 'fs' else (domain,)
     profiles = {key: profile.resolve(args.cwd, key) for key in domains}
     enabled = profiles.get('be', {}).get('values', {}).get('e2eEnabled')
-    resolved = config.resolve(args.cwd, 'none', 'default', enabled, '--reflect' in flags, host='codex')
+    resolved = config.resolve(args.cwd, 'none', 'default', enabled, host='codex')
     tier = 'standard' if domain == 'fs' else args.effective_tier
     plan = {'route': decision, 'host': 'codex', 'tier': tier, 'tdd': '--no-tdd' not in flags,
             'flags': resolved['flags'], 'diagnostics': resolved['diagnostics'],
             'external_review': {k: v for k, v in resolved['reviewers'].items() if v != 'codex'},
             'profiles': {key: {k: p[k] for k in ('profile_source', 'profile_path', 'diagnostics')}
                          for key, p in profiles.items()}}
-    if decision['mode'] == 'build':
-        plan['tests'] = test_plans(profiles, plan['flags']['STEPS'], tier)
+    plan['tests'] = test_plans(profiles, plan['flags']['STEPS'], tier)
     return plan, profiles
 
 
-def remaining(mode, reflect, tdd):
-    if mode == 'analyze':
-        return '- Phase A3: 코드 분석\n- Phase A4: 보고'
-    if mode == 'verify':
-        return '- Phase V2: 정적 분석\n- Phase V3: 코드 검증\n- Phase V4: 컨벤션 검사\n- Phase V5: 보고'
+def remaining(mode, tdd):
     module = MODULES['common' if mode == 'fs' else mode]
     template = 'contract-templates.md' if mode == 'fs' else 'templates.md'
     text = (module / 'skills/start-workflow/references' / template).read_text(encoding='utf-8')
@@ -118,8 +109,7 @@ def remaining(mode, reflect, tdd):
     lines = [line for line in block.splitlines() if line.startswith('- Phase ')]
     if not lines:
         raise ValueError('no phases in template')
-    return '\n'.join(line.split(' (`--reflect`', 1)[0] for line in lines
-                     if (reflect or not re.search(r'성찰|회고', line)) and (tdd or '(Red)' not in line))
+    return '\n'.join(line for line in lines if tdd or '(Red)' not in line)
 
 
 def build_progress(mode, plan, phases, context):
@@ -150,68 +140,46 @@ def build_progress(mode, plan, phases, context):
     return output
 
 
-def read_context(path, build):
+def read_context(path):
     text = path.read_text(encoding='utf-8-sig').strip()
     if re.search(r'^## (Run|Flags|Remaining Phases|Test Plan|Codex Runtime)\s*$', text, re.M):
         raise ValueError('context contains a reserved state section')
-    for name in (('Spec', 'Plan') if build else ('Scope',)):
+    for name in ('Spec', 'Plan'):
         sections = re.findall(r'^## ' + name + r'[ \t]*\n(.*?)(?=^## |\Z)', text, re.M | re.S)
         if len(sections) != 1 or not sections[0].strip():
             raise ValueError('nonempty approved context section required: ' + name)
     return text
 
 
-def verify_source(cwd, resolved):
-    path = Path(resolved['profile_path'])
-    if not path.is_file():
-        path = cwd / ('go.mod' if resolved['values'].get('preset') == 'go' else 'package.json')
-    if not path.is_file():
-        raise ValueError('BLOCKED:VERIFY_COMMANDS: no profile or detected command source')
-    return dict(profile_path=str(path), profile_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
-                commands={key: resolved['commands'].get(key, {}).get('value', '') for key in sorted(runs.VERIFY_COMMAND_KEYS)})
-
-
 def start(args, plan, profiles):
     decision, shared = plan['route'], plan['flags']
-    build = decision['mode'] == 'build'
-    mode = decision['domain'] if build else decision['mode']
-    context = read_context(args.context, build)
-    snapshot = verify_source(args.cwd, profiles['be']) if mode == 'verify' else None
-    reflect = shared['STEPS'].endswith('reflect=on')
-    phases = remaining(mode, reflect, plan['tdd'])
-    progress = build_progress(mode, plan, phases, context) if build else ''
+    mode = decision['domain']
+    context = read_context(args.context)
+    phases = remaining(mode, plan['tdd'])
+    progress = build_progress(mode, plan, phases, context)
     head = scope.commit(scope.root_dir(args.cwd), 'HEAD')
     entry = dict(host='codex', resume_mode=mode, resume_hard=decision['hard'],
                  resume_publish_policy=decision['publish_policy'], resume_route_target=decision['route_target'])
     if mode == 'fs':
         entry['resume_overlays'] = decision['fullstack_overlays']
-    frozen = None
-    if build:
-        frozen = dict(initial_tier=plan['tier'], steps=shared['STEPS'], start_sha=head,
-                      plans={tier: test_plans(profiles, shared['STEPS'], tier)
-                             for tier in TIERS[TIERS.index(plan['tier']):]})
+    frozen = dict(initial_tier=plan['tier'], steps=shared['STEPS'], start_sha=head,
+                  plans={tier: test_plans(profiles, shared['STEPS'], tier)
+                         for tier in TIERS[TIERS.index(plan['tier']):]})
     paths = runs.create(args.cwd, mode, runs.profile_value(args.cwd, mode), entry=entry, verification=frozen)
     run_id = paths['RUN_ID']
     results.initialize(paths['RESULTS_FILE'], run_id, decision['domain'], decision['mode'], args.cwd)
-    if snapshot:
-        payload = dict(snapshot, schema_version=1, run_id=run_id, cwd=str(args.cwd))
-        runs.verify_commands(payload, dict(cwd=str(args.cwd), run_id=run_id))
-        with open(paths['VERIFY_COMMANDS_FILE'], 'x', encoding='utf-8') as stream:
-            json.dump(payload, stream, ensure_ascii=False, indent=2)
     flags = dict(HOST='codex', MODE=mode, RUN_ID=run_id, HARD_MODE=str(decision['hard']).lower(),
                  PUBLISH_POLICY=decision['publish_policy'], ROUTE_TARGET=decision['route_target'],
-                 CODEX='none', CODEX_MODELS='N/A', START_SHA=head, **shared)
-    if build:
-        flags.update(TIER=plan['tier'], TDD=str(plan['tdd']).lower(), REFLECT=str(reflect).lower())
+                 CODEX='none', CODEX_MODELS='N/A', START_SHA=head, **shared,
+                 TIER=plan['tier'], TDD=str(plan['tdd']).lower())
     if mode == 'fs':
         flags['FS_OVERLAYS'] = ','.join(decision['fullstack_overlays']) or 'none'
     state = '# Workflow State\n\n## Run\n'
     state += ''.join(f'- {k}: {paths[k]}\n' for k in ('CWD', 'MODE', 'RUN_ID', 'RUN_DIR'))
     state += '\n## Flags\n' + ''.join(f'- {k}: {v}\n' for k, v in flags.items())
     state += '\n## Codex Runtime\n- 상태: N/A\n\n' + context + '\n'
-    if build:
-        state += progress
-        state += '\n## Test Plan\n```json\n' + json.dumps(plan['tests'], indent=2) + '\n```\n'
+    state += progress
+    state += '\n## Test Plan\n```json\n' + json.dumps(plan['tests'], indent=2) + '\n```\n'
     state += '\n## Remaining Phases\n' + phases + '\n'
     with open(paths['STATE_FILE'], 'x', encoding='utf-8') as stream:
         stream.write(state)

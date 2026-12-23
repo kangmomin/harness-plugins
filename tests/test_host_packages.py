@@ -172,7 +172,7 @@ class HostPackageTests(unittest.TestCase):
             with self.subTest(arguments=arguments):
                 self.workflow('start', '--context', self.context, '--', *arguments, code=2)
         self.assertEqual('be', self.workflow('plan', '--domain', 'be')['route']['route_target'])
-        self.assertEqual('none', self.workflow('plan', '--', '-a')['route']['publish_policy'])
+        self.assertIn('UNSUPPORTED_MODE', self.workflow('plan', '--', '-a', code=2))
         self.assertEqual('local', self.workflow('plan', '--', '--fs', '--hard')['route']['publish_policy'])
         self.assertEqual(before, set(self.root.rglob('*')))
         self.context.write_text('## Flags\n- PUBLISH_POLICY: pr\n')
@@ -203,7 +203,7 @@ class HostPackageTests(unittest.TestCase):
         self.assertIn('run entry differs', self.workflow('resume', '--state', state, code=2))
 
     def test_all_modes_handoff_from_native_to_claude_and_back(self):
-        for arg in ('--be', '--fe', '--mm', '--hd', '--fs', '--analyze', '--verify'):
+        for arg in ('--be', '--fe', '--mm', '--hd', '--fs'):
             with self.subTest(arg=arg):
                 plan = self.start(arg)
                 paths = plan['run']
@@ -218,10 +218,6 @@ class HostPackageTests(unittest.TestCase):
                 self.assertEqual(paths['RUN_ID'], resumed['run']['RUN_ID'])
                 self.assertEqual(plan['remaining'], resumed['remaining'])
                 self.assertEqual(before, state.read_bytes())
-                if arg == '--verify':
-                    self.assertEqual('npm test', resumed['run']['VERIFY_COMMANDS']['commands']['testCommand'])
-                if arg in ('--analyze', '--verify'):
-                    self.assertIn('cannot publish', self.workflow('gate', '--state', state, code=2))
 
     def test_claude_origin_hard_handoff_keeps_local_ceiling_and_test_plan(self):
         paths = self.command(self.assets / 'workflow_run.py', 'create', '--cwd', self.cwd, '--mode', 'be')
@@ -245,7 +241,7 @@ class HostPackageTests(unittest.TestCase):
             stream.write('\n## Verification Tier\n승인된 위험 분석\n')
         for domain, phase in (('be', '6'), ('fe', '5'), ('fs', '6')):
             with self.subTest(domain=domain):
-                plan = self.start('--' + domain, '--no-tdd', '--reflect')
+                plan = self.start('--' + domain, '--no-tdd')
                 path = Path(plan['run']['STATE_FILE'])
                 state = path.read_text(encoding='utf-8')
                 for name in ('Current Phase', 'Phase Assignments', 'Phase Results', 'Verification Tier'):
@@ -256,10 +252,9 @@ class HostPackageTests(unittest.TestCase):
                                        '--cwd', self.cwd, '--state', path)
                 self.assertTrue(resumed['remaining'].startswith('- Phase ' + phase + '.2:'))
                 self.assertNotIn('(Red)', resumed['remaining'])
-                self.assertRegex(resumed['remaining'], '회고|성찰')
                 self.assertIn('unit', resumed['tests']['fe' if domain == 'fs' else domain]['required'])
 
-    def test_run_rejects_changed_policy_or_identity_and_does_not_reread_verify_commands(self):
+    def test_run_rejects_changed_policy_or_identity(self):
         build = self.start('--fs', '--hard', tier='quick')
         self.assertEqual('standard', build['tier'])
         run = build['run']
@@ -272,10 +267,7 @@ class HostPackageTests(unittest.TestCase):
                 state.write_text(before.replace(old, new), encoding='utf-8')
                 self.workflow('resume', '--state', state, code=2)
         state.write_text(before, encoding='utf-8')
-        other = self.start('--verify')['run']
-        (self.cwd / 'package.json').write_text('{"scripts":{"test":"wrong command"}}')
-        snapshot = self.workflow('resume', '--state', other['STATE_FILE'])['run']['VERIFY_COMMANDS']
-        self.assertEqual('npm test', snapshot['commands']['testCommand'])
+        other = self.start('--be')['run']
         Path(run['RESULTS_FILE']).write_bytes(Path(other['RESULTS_FILE']).read_bytes())
         self.assertIn('run_id mismatch', self.workflow('resume', '--state', state, code=2))
 

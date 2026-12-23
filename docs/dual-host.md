@@ -46,8 +46,6 @@ claude plugin install fe-harness@harness-plugins
 | BE | `/common:start-workflow --be 주문 조회 개선` | `$harness:start-workflow --be 주문 조회 개선` |
 | FE | `/common:start-workflow --fe 검색 폼 개선` | `$harness:start-workflow --fe 검색 폼 개선` |
 | 풀스택 | `/common:start-workflow --fs 주문 필터 추가` | `$harness:start-workflow --fs 주문 필터 추가` |
-| BE 분석 | `/common:start-workflow --analyze src` | `$harness:start-workflow --analyze src` |
-| BE 검증 | `/common:start-workflow --verify src` | `$harness:start-workflow --verify src` |
 
 - `--mm`과 `--hd`는 각각 백엔드와 프론트엔드의 특화 규칙을 추가한다. Codex는 양쪽 규칙을 모두 동봉하므로 사용자가 명시했거나 프로젝트에 해당 overlay-source 마커가 있을 때만 선택한다. `--be`와 `--fe`는 base를 직접 선택한다. 프로젝트 override는 유지한다.
 - `--hard`는 단일 도메인에서 현재 브랜치 push까지, 풀스택에서는 로컬 커밋까지 허용하는 기존 정책이다. 분석·검증은 원격 반영이 없다. 전송 상한과 사용자 승인, 검증 성공은 별도로 확인한다.
@@ -59,7 +57,7 @@ claude plugin install fe-harness@harness-plugins
 2. 받는 세션에서 원래 Git 작업 트리를 연다. Claude에서는 `/common:start-workflow --resume "절대경로"`, Codex에서는 `$harness:start-workflow --resume "절대경로"`로 시작한다.
 3. 저장소와 실행 ID, 미완료 단계, 검증 결과, 전송 상한을 확인한다. 작업 중인 두 세션이 동시에 같은 실행을 수정하지 않는다. 명시적 종료 근거가 없는 writer는 원래 환경에서 확인한다.
 
-공유 파일은 `run.json`, `workflow-state.md`, `verification-results.json`, `owned-files.json`과 실행별 검토 자료다. Verify의 명령은 `verify-commands.json`에 고정한다. 완료된 실행, 다른 작업 트리, 손상된 상태, 다른 실행의 결과는 재사용할 수 없다. 구버전 실행에는 승인 당시 테스트 계획과 근거를 복원해야 할 수 있다. 상세 조건은 [실행 경로와 재개](../common/skills/start-workflow/references/run-lifecycle.md)에 있다.
+공유 파일은 `run.json`, `workflow-state.md`, `verification-results.json`, `owned-files.json`과 실행별 검토 자료다. 완료된 실행, 다른 작업 트리, 손상된 상태, 다른 실행의 결과는 재사용할 수 없다. 구버전 실행에는 승인 당시 테스트 계획과 근거를 복원해야 할 수 있다. 상세 조건은 [실행 경로와 재개](../common/skills/start-workflow/references/run-lifecycle.md)에 있다.
 
 ## 4. 역할과 권한
 

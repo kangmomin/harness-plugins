@@ -50,9 +50,9 @@ Spec·Plan 대비 구현 누락 / 비즈니스 로직 결함 / 레이어 구조 
 
 `SKIPPED:CODEX_*`는 "Codex 호출" 항목에 대한 기록이며, 리뷰 자체는 아래 Claude 패널로 계속 실행된다 (Phase SKIP이 아니다). `review` 슬롯에 적용되는 대표 사유(베이스 §7)별 코드: `quota_exhausted` → `SKIPPED:CODEX_QUOTA_BLOCKED`, 그 외(`mcp_missing`·`auth_failed`·`model_unavailable(…)`) → `SKIPPED:CODEX_UNAVAILABLE`.
 
-**고지 문구** (패널 대체 시): "Codex quota 차단 감지 — Claude 다관점 패널로 대체해 계속 진행합니다 (`SKIPPED:CODEX_QUOTA_BLOCKED` 기록)."
+**고지 문구** (패널 대체 시): "Codex quota 차단 감지 — Claude 패널로 대체해 계속 진행합니다 (`SKIPPED:CODEX_QUOTA_BLOCKED` 기록)."
 
-**대체 패널 구성**: Plan 검증 루프의 3관점 패널이 아니라 위 "리뷰 관점"을 그대로 사용하는 `general-purpose` 에이전트 **1개**로 대체한다. 상한·선택지는 아래 Phase 8+ 고유값(티어별 `{REVIEW_MAX}` · `BLOCKED:CODEX_REVIEW`)을 그대로 유지한다. 유효 verdict 1개 = 최종값이며, 사망·무효 verdict는 사망 규약 → `degraded_fallback`(베이스 `codexMode` 계약 §6).
+**대체 패널 구성**: 위 "리뷰 관점"을 그대로 사용하는 `general-purpose` 에이전트 **1개**로 대체한다. 상한·선택지는 아래 Phase 8+ 고유값(티어별 `{REVIEW_MAX}` · `BLOCKED:CODEX_REVIEW`)을 그대로 유지한다. 유효 verdict 1개 = 최종값이며, 사망·무효 verdict는 사망 규약 → `degraded_fallback`(베이스 `codexMode` 계약 §6).
 
 ## 결과 처리 (REJECT 재리뷰는 티어별 상한까지 — standard 2회 / light 1회)
 

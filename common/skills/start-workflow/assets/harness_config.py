@@ -3,7 +3,7 @@
 
 be/fe/common start-workflow 가 Pre-flight 에서 1회 실행한다. 읽기 전용이며 파일을 쓰지 않는다.
   python3 harness_config.py resolve --cwd DIR --codex-mode MODE --codex-source SOURCE \
-      [--e2e-enabled true|false] [--reflect]
+      [--e2e-enabled true|false]
 우선순위: CLI 플래그 > harness.config.json > profile > 기본값.
 """
 import argparse
@@ -26,7 +26,7 @@ SCHEMA = {
         'points': {'plan': 'bool', 'quality': 'bool'},
         'gemini': {'model': 'model'},
     },
-    'steps': {'ocr': 'bool', 'e2e': 'bool', 'simplifyLoop': 'bool', 'reflect': 'bool'},
+    'steps': {'ocr': 'bool', 'e2e': 'bool', 'simplifyLoop': 'bool'},
 }
 
 
@@ -77,7 +77,7 @@ def load(cwd):
     return flat, diagnostics, str(path)
 
 
-def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False, *, host='claude'):
+def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, *, host='claude'):
     if host not in ('claude', 'codex'):
         raise ValueError('unsupported host')
     flat, diagnostics, path = load(cwd)
@@ -118,9 +118,6 @@ def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False,
     pick('steps.e2e', 'steps.e2e', True if e2e_enabled is None else e2e_enabled,
          'default' if e2e_enabled is None else 'profile')
     pick('steps.simplifyLoop', 'steps.simplifyLoop', True, 'default')
-    pick('steps.reflect', 'steps.reflect', False, 'default')
-    if reflect_flag:
-        values['steps.reflect'], sources['steps.reflect'] = True, 'flag'
 
     # Why: disabling a second engine keeps the host's own review in place.
     reviewers = {}
@@ -131,9 +128,8 @@ def resolve(cwd, codex_mode, codex_source, e2e_enabled=None, reflect_flag=False,
     on_off = lambda flag: 'on' if flag else 'off'
     flags = {
         'REVIEW': 'plan={plan},quality={quality}'.format(**reviewers),
-        'STEPS': 'ocr={},e2e={},simplify={},reflect={}'.format(
-            on_off(values['steps.ocr']), on_off(values['steps.e2e']),
-            on_off(values['steps.simplifyLoop']), on_off(values['steps.reflect'])),
+        'STEPS': 'ocr={},e2e={},simplify={}'.format(
+            on_off(values['steps.ocr']), on_off(values['steps.e2e']), on_off(values['steps.simplifyLoop'])),
     }
     if 'gemini' in reviewers.values():
         flags['GEMINI_MODEL'] = values['review.gemini.model'] or '-'
@@ -151,7 +147,7 @@ def test_plan(domain, tier, steps, profile):
     """Resolve active suites from the saved STEPS and the profile.py resolve output."""
     if domain not in ('be', 'fe') or tier not in ('quick', 'light', 'standard'):
         raise ValueError('invalid domain or tier')
-    if not re.fullmatch(r'ocr=(on|off),e2e=(on|off),simplify=(on|off),reflect=(on|off)', steps):
+    if not re.fullmatch(r'ocr=(on|off),e2e=(on|off),simplify=(on|off)(,reflect=(on|off))?', steps):
         raise ValueError('invalid STEPS')
     if not isinstance(profile, dict) or not all(isinstance(profile.get(k), dict) for k in ('values', 'commands')):
         raise ValueError('profile.py resolve JSON required')
@@ -210,7 +206,6 @@ def main(argv=None):
     r.add_argument('--host', choices=('claude', 'codex'), default='claude')
     r.add_argument('--codex-source', default='default', choices=('flag', 'profile', 'default'))
     r.add_argument('--e2e-enabled', type=parse_bool)
-    r.add_argument('--reflect', action='store_true')
     plan = sub.add_parser('test-plan', help='Read profile.py resolve JSON from stdin')
     plan.add_argument('--domain', choices=('be', 'fe'), required=True)
     plan.add_argument('--tier', choices=('quick', 'light', 'standard'), required=True)
@@ -224,7 +219,7 @@ def main(argv=None):
     else:
         if args.host == 'claude' and args.codex_mode is None:
             parser.error('--codex-mode is required on the Claude host')
-        result = resolve(args.cwd, args.codex_mode or 'none', args.codex_source, args.e2e_enabled, args.reflect, host=args.host)
+        result = resolve(args.cwd, args.codex_mode or 'none', args.codex_source, args.e2e_enabled, host=args.host)
     json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write('\n')
     return 0

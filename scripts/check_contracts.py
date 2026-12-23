@@ -17,7 +17,6 @@ DESCRIPTION_LIMIT = 120
 EXCLUDED_DIRS = {'node_modules', '__pycache__', 'community-feedback', '.git'}
 EXAMPLE_LINKS = {
     'common/skills/start-workflow/references/contract-templates.md': {'범위 밖'},
-    'minmos-harness/skills/api-share-note/SKILL.md': {'링크'},
 }
 MIGRATION_TABLES = {'minmos-harness/README.md', 'hyeondongs-harness/README.md'}
 HISTORICAL_DOCS = ('doc-gen-', 'harness-audit-', 'harness-remediation-')
@@ -169,7 +168,9 @@ def check(root):
         base = root / product / 'skills/start-workflow'
         text = (base / basefile).read_text()
         canonical = re.findall(r'^#{2,4} Phase (\d+):', text, re.M)
-        require(canonical == [str(i) for i in range(1, len(canonical) + 1)], product + ': main phases are not contiguous and unique')
+        # Why: a removed phase leaves a gap. Project overrides and overlay anchors name phases by number.
+        numbers = [int(value) for value in canonical]
+        require(numbers == sorted(set(numbers)), product + ': main phases are not increasing and unique')
         template_text = (base / 'references' / template).read_text()
         assignments = re.findall(r'^\| (\d+(?:\.\d+)?) \|', section(template_text, 'Phase Assignments'), re.M)
         require(len(assignments) == len(set(assignments)), product + ': duplicate phase assignment')

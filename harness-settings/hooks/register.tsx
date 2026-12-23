@@ -20,7 +20,6 @@ const TOGGLES: ReadonlyArray<readonly [string, string, boolean]> = [
   ['steps.ocr', 'OCR 보조 입력', true],
   ['steps.e2e', 'E2E', true],
   ['steps.simplifyLoop', 'simplify-loop', true],
-  ['steps.reflect', '성찰 (reflect)', false],
 ]
 const ENGINES = ['auto', 'codex', 'gemini', 'claude'] as const
 // 프로필 편집은 profile.py 를 가진 be/fe-harness mod 가 맡는다. 여기서는 설치된 쪽의 pane 만 연다.

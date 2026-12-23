@@ -18,9 +18,9 @@ BE Phase 8.4는 be-harness `review-evidence.md` 계약을 따른다. 추가 품�
 | 앵커 | 위치 | 삽입 단계 | 절차 |
 |------|------|----------|------|
 | `Phase 1 (작업 범위 수집)` | 직후 | **E2E 메인 플로우 수집** | 아래 §E2E 메인 플로우 수집 |
-| `Phase 4 (Plan 작성 + 리뷰)` | 내부: Plan Verification Loop | **Codex 실패 폴백 기록** | 아래 §Plan 검증 루프 보강 |
+| `Phase 4 (Plan 작성 + 리뷰)` | 내부: 4.2 Plan 리뷰 | **Codex 실패 폴백 기록** | 아래 §Plan 리뷰 보강 |
 | `Phase 8 (품질 루프)` | 직후 | **Codex 품질 리뷰** (검증 티어 light면 총 2회 상한, quick이면 SKIP — §검증 티어 연동. 리뷰어는 베이스 공통 설정 `REVIEW`의 `quality`를 따른다 — `claude`면 Claude 패널 1개가 정규 리뷰어) | `references/codex-review.md` |
-| `Phase 12 (최종 보고)` | 내부: Read-back 결정 후, 보완점 분기 전 (`--reflect` 여부와 무관) | **이연 문서 동기화 결정** (Phase 9가 `SKIPPED:DOC_SYNC_DEFERRED`일 때만) | 아래 §quick 문서 동기화 이연 |
+| `Phase 12 (최종 보고)` | 내부: Read-back 결정 후 | **이연 문서 동기화 결정** (Phase 9가 `SKIPPED:DOC_SYNC_DEFERRED`일 때만) | 아래 §quick 문서 동기화 이연 |
 
 ## Phase 치환
 
@@ -34,10 +34,9 @@ BE Phase 8.4는 be-harness `review-evidence.md` 계약을 따른다. 추가 품�
 
 | 베이스가 호출하는 것 | 적용할 오버레이 |
 |---------------------|----------------|
-| `/be-harness:request` (Phase 1) | `overlay/request.md` |
 | `/be-harness:e2e-test` (Phase 8 내부) | `overlay/e2e-test.md` |
 | `/be-harness:e2e-test-loop` (Phase 8.6) | `overlay/e2e-test-loop.md` |
-| `/be-harness:convention-check` (단독 실행 · Verify V4) | `overlay/convention-check.md` — 베이스 Phase 8.3은 스크립트 lint만 실행한다 (`--lint-only` 절차, 오버레이 없음). 워크플로우 안에서 Post-Math 산문 컨벤션은 구현 단계와 Phase 8+ 품질 리뷰가 본다 |
+| `/be-harness:convention-check` (단독 실행) | `overlay/convention-check.md` — 베이스 Phase 8.3은 스크립트 lint만 실행한다 (`--lint-only` 절차, 오버레이 없음). 워크플로우 안에서 Post-Math 산문 컨벤션은 구현 단계와 Phase 8+ 품질 리뷰가 본다 |
 | `/be-harness:default-conventions` | `overlay/default-conventions.md` |
 
 `/be-harness:simplify-loop`, `/be-harness:unit-test` 는 오버레이 없이 베이스 그대로 사용한다.
@@ -48,7 +47,7 @@ BE Phase 8.4는 be-harness `review-evidence.md` 계약을 따른다. 추가 품�
 
 E2E 테스트가 **검증해야 할 핵심 시나리오**를 사용자에게 직접 묻는다. git diff 기반 자동 도출만으로는 의도한 주 사용 흐름이 누락될 수 있다.
 
-**모든 Build 모드 작업에서 메인 플로우를 확보한다** (작업 유형과 무관). 단, 공통 설정 `STEPS` `e2e=off`면 묻지 않고 `SKIPPED:CONFIG`를 보관한다. 요청·대화에 이미 있으면 재질문하지 않고 그 원문을 보관한다. `$TIER_DECLARED = quick`이면 질문하지 않고 `자동 도출 (git diff 기반)`을 보관한다 — 승인 전에 유효 티어 T가 quick보다 높아지면(4.1 §3 상향·선언 변경·4.4 재판정) 4.4 승인 대화에서 1회 묻고, 승인 후 승격이면 자동 도출을 쓴다. Plan 깊이 P만 바뀌면 묻지 않는다. 그 외에 없으면 아직 Plan 모드 대화 중이므로 평문으로 묻는다:
+**모든 작업에서 메인 플로우를 확보한다** (작업 유형과 무관). 단, 공통 설정 `STEPS` `e2e=off`면 묻지 않고 `SKIPPED:CONFIG`를 보관한다. 요청·대화에 이미 있으면 재질문하지 않고 그 원문을 보관한다. `$TIER_DECLARED = quick`이면 질문하지 않고 `자동 도출 (git diff 기반)`을 보관한다 — 승인 전에 유효 티어 T가 quick보다 높아지면(4.1 §3 상향·선언 변경·4.4 재판정) 4.4 승인 대화에서 1회 묻고, 승인 후 승격이면 자동 도출을 쓴다. 그 외에 없으면 아직 Plan 모드 대화 중이므로 평문으로 묻는다:
 
 > "E2E 테스트 메인 플로우를 알려주세요. 이 작업의 핵심 사용자 시나리오 또는 주요 API 호출 순서를 서술해주세요.
 > 예: `진단지 생성 → 목록 조회 → 단건 수정 → 삭제`
@@ -59,28 +58,11 @@ E2E 테스트가 **검증해야 할 핵심 시나리오**를 사용자에게 직
 - 보관 값은 베이스의 상태 파일 생성 Phase에서 `## E2E 메인 플로우` 섹션에 **한 번만** 저장한다 (단일 출처). 이후 E2E 단계는 상태 파일에서 읽는다.
 - 상태 파일 `Phase Assignments` 표에는 `1+` 행으로 기록한다.
 
-## Plan 검증 루프 보강
+## Plan 리뷰 보강
 
-베이스의 Codex 실패 정책(`codexMode` 계약 §7 — 범위별(전역·provider·슬롯) latch·대표 사유·Claude 패널 폴백·`## Codex Runtime` 기록)을 그대로 따르되, minmos 고유 상태 코드(`SKIPPED:CODEX_*`)를 함께 기록한다. `codexMode: none`이거나 해당 지점 `REVIEW`가 `codex`가 아니면 이 절은 적용하지 않는다 (`claude` = 패널이 정규 경로·기록 없음, `gemini` = 베이스 `review-config.md` §4).
+베이스 4.2의 Codex 호출이 실패하면 베이스 `codexMode` 계약 §6·§7대로 `Plan` 에이전트가 대신하고, §7의 매핑대로 minmos 상태 코드(`SKIPPED:CODEX_QUOTA_BLOCKED` · `SKIPPED:CODEX_UNAVAILABLE`)를 Codex 호출 항목에 함께 기록한다 (리뷰는 계속 실행된다). `codexMode: none`이거나 `REVIEW`의 `plan`이 `codex`가 아니면 적용하지 않는다.
 
-| 감지 패턴 | 분류 | 행동 |
-|----------|------|------|
-| MCP 부재 (`mcp_missing` — 베이스 runtime latch) | 환경 부재 | Claude 다관점 패널로 리뷰어 대체 + `SKIPPED:CODEX_UNAVAILABLE` 기록 (검증 루프는 계속 실행된다) |
-| 인증 오류 / 모델·effort 미지원 (`auth_failed` / `model_unavailable(…)` — `review` 슬롯에 적용되는 provider·슬롯 범위 latch) | 환경 부재 | 위와 동일 (패널 + `SKIPPED:CODEX_UNAVAILABLE`) |
-| quota/rate-limit (`quota_exhausted` — 베이스 §7 판정 순서 ③) | quota 차단 | **Claude 다관점 패널로 리뷰어 대체** + 상태 파일에 `SKIPPED:CODEX_QUOTA_BLOCKED` 기록 (Phase가 아닌 Codex 호출 항목에 대한 기록 — 검증 루프 자체는 계속 실행된다) |
-| 기타 일시 오류 (타임아웃, 5xx) | `tool_error` | 1회 재시도 → 재실패 시 **이 호출만** 패널로 대체 (latch 없음, 진단 `codex_fallback(plan_review:tool_error)`) |
-
-**Claude 다관점 패널 (대체 리뷰어)**: Logic / Architecture / Edge Cases 3관점 에이전트 병렬 실행 (타입은 베이스 `codexMode` 계약 §6).
-
-| 패널 판정 | 처리 |
-|----------|------|
-| 3인 전원 APPROVE | Codex APPROVE와 동일 — 수렴 |
-| REJECT 1개 이상 | 지적 반영 후 다음 iteration |
-| CONCERN | 베이스의 CONCERN 처리 규칙 준용 |
-
-패널 대체 시에도 **루프 카운터는 승계**한다 (리셋 없음, 최대 반복 상한 동일). 슬롯 사망·무효 verdict·정족수(유효 verdict 3개, 미달 시 `CODEX-UNAVAILABLE`) 처리는 베이스 `codexMode` 계약 §6을 따른다.
-
-**고지 문구**: "Codex quota 차단 감지 — Claude 다관점 패널로 대체해 계속 진행합니다 (`SKIPPED:CODEX_QUOTA_BLOCKED` 기록)."
+**고지 문구** (quota 차단 시): "Codex quota 차단 감지 — Claude 에이전트로 대체해 계속 진행합니다 (`SKIPPED:CODEX_QUOTA_BLOCKED` 기록)."
 
 ## 검증 티어 연동
 
@@ -89,7 +71,7 @@ E2E 테스트가 **검증해야 할 핵심 시나리오**를 사용자에게 직
 | 단계 | quick | light | standard |
 |------|-------|-------|----------|
 | Phase 1+ E2E 메인 플로우 수집 | 선언 quick: 질문 없이 `자동 도출` 보관 | 동일 (항상 확보, 재질문 없음) | 동일 |
-| Phase 4 Plan 검증 루프 보강 — **Plan 깊이 P 기준** (베이스 §2.1) | 해당 없음 (4.3 `SKIPPED:PLAN_QUICK`) | quota 폴백 패널 그대로 — 패널 대체는 리뷰 수행으로 간주(베이스 승격 ⑤ 아님) | 동일 |
+| Phase 4 Plan 리뷰 보강 | 해당 없음 (4.2 `SKIPPED:TIER_QUICK`) | 적용 | 동일 |
 | Phase 8 내부 e2e-test / e2e-test-loop | 미호출 (8.6 `SKIPPED:TIER_QUICK`) | `--smoke` 실효 수준에 따라 `overlay/e2e-test.md` §smoke 분기 | 동일 (삽입 전부) |
 | Phase 8+ Codex 품질 리뷰 | **SKIP** (`SKIPPED:TIER_QUICK`, 사용 0회) | **총 2회** (초회 + 재리뷰 1회), quota 폴백 패널 1 에이전트 | 총 3회 (초회 + 재리뷰 2회) |
 | Phase 9 Apidog 동기화 | E2E 결과 없으면 `SKIPPED:DOC_SYNC_DEFERRED` → Phase 12 결정 | 기존 | 기존 |
@@ -100,7 +82,7 @@ E2E 테스트가 **검증해야 할 핵심 시나리오**를 사용자에게 직
 
 ## quick 문서 동기화 이연 (Phase 12)
 
-Phase 9가 `SKIPPED:DOC_SYNC_DEFERRED`로 기록된 경우에만 베이스 Phase 12 절차의 Read-back 결정 뒤, 보완점 분기 전에 실행한다.
+Phase 9가 `SKIPPED:DOC_SYNC_DEFERRED`로 기록된 경우에만 베이스 Phase 12 절차의 Read-back 결정 뒤에 실행한다.
 
 - Spec의 API 변경 대상 `{METHOD PATH}`마다 "`/minmos-harness:apidog-schema-gen {METHOD PATH}`를 지금 대화형으로 실행할까요?"를 묻는다. 확인·push는 스킬 절차를 그대로 재사용한다.
 - 결정은 대상과 함께 `## Final Decisions`에 기록하고, 재개 시 재사용해 다시 묻지 않는다. 거절은 `SKIPPED:USER_OPT_OUT`으로 종결하고, 미응답·진행 중은 미완료로 보존한다.
@@ -113,8 +95,8 @@ Phase 9가 `SKIPPED:DOC_SYNC_DEFERRED`로 기록된 경우에만 베이스 Phase
 | `SKIPPED:ENV_MISSING` | `secret/.env` 부재 |
 | `SKIPPED:APIDOG_MCP_UNAVAILABLE` | Apidog MCP 미연결 — 문서 동기화 불가 |
 | `SKIPPED:POSTGRES_MCP_UNAVAILABLE` | PostgreSQL MCP 미연결 |
-| `SKIPPED:CODEX_QUOTA_BLOCKED` | Codex quota 차단 — Claude 패널로 대체 실행됨 |
-| `SKIPPED:CODEX_UNAVAILABLE` | Codex MCP 부재·인증 오류·모델 미지원 — Claude 패널로 대체 실행됨 |
+| `SKIPPED:CODEX_QUOTA_BLOCKED` | Codex quota 차단 — Claude 리뷰어로 대체 실행됨 |
+| `SKIPPED:CODEX_UNAVAILABLE` | Codex MCP 부재·인증 오류·모델 미지원 — Claude 리뷰어로 대체 실행됨 |
 | `SKIPPED:DOC_SYNC_DEFERRED` | quick — E2E 결과 없이 Apidog 동기화를 Phase 12 대화형 결정으로 이연 |
 | `BLOCKED:CODEX_REVIEW` | Codex 품질 리뷰 REJECT 상한 도달 |
 

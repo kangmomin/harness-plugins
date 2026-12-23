@@ -8,9 +8,8 @@ import sys
 
 TARGETS = {'--be': 'be', '--fe': 'fe', '--fs': 'fs', '--mm': 'mm', '--hd': 'hd'}
 DOMAINS = {'be': 'be', 'fe': 'fe', 'fs': 'fs', 'mm': 'be', 'hd': 'fe'}
-MODES = {'be': ('be', 'build'), 'fe': ('fe', 'build'), 'fs': ('fs', 'build'),
-         'analyze': ('be', 'analyze'), 'verify': ('be', 'verify')}
-SUPPORT = {'be': ['build', 'analyze', 'verify'], 'fe': ['build'], 'fs': ['build']}
+RUN_DOMAINS = ('be', 'fe', 'fs')
+REMOVED_MODE_FLAGS = ('--analyze', '--verify', '-a', '-v')
 
 
 def blocked(reason):
@@ -52,14 +51,14 @@ def route(data):
     targets = [x for x in flags if x in TARGETS]
     if len(targets) > 1:
         return blocked('TARGET_CONFLICT')
-    modes = {m for m, names in [('analyze', ('--analyze', '-a')), ('verify', ('--verify', '-v'))] if any(x in flags for x in names)}
-    if len(modes) > 1:
-        return blocked('MODE_CONFLICT')
-    mode = next(iter(modes), data.get('inherited_mode', 'build'))
-    if mode not in ('build', 'analyze', 'verify'):
+    # Analyze/Verify were removed: reject the old flags instead of running Build silently.
+    inherited_mode = data.get('inherited_mode', 'build')
+    removed = next((x for x in flags if x.split('=', 1)[0] in REMOVED_MODE_FLAGS),
+                   inherited_mode if inherited_mode in ('analyze', 'verify') else None)
+    if removed is not None:
+        return blocked('UNSUPPORTED_MODE:' + removed)
+    if inherited_mode != 'build':
         raise ValueError('invalid inherited mode')
-    if modes and data.get('inherited_mode', mode) != mode:
-        return blocked('MODE_CONFLICT')
     target = TARGETS[targets[0]] if targets else (entry if entry != 'common' else None)
     if not targets and 'inherited_route_target' in data:
         target = data['inherited_route_target']
@@ -70,30 +69,25 @@ def route(data):
     if '--resume' in flags and resume is None:
         return blocked('RUN_MISMATCH')
     if resume is not None:
-        if resume not in MODES:
+        if resume not in RUN_DOMAINS or domain not in (None, resume):
             return blocked('RUN_MISMATCH')
-        saved_domain, saved_mode = MODES[resume]
-        if (domain is not None and domain != saved_domain) or ((modes or 'inherited_mode' in data) and mode != saved_mode):
-            return blocked('RUN_MISMATCH')
-        domain, mode = saved_domain, saved_mode
-        saved_target = data.get('resume_route_target', saved_domain)
-        if saved_target not in DOMAINS or DOMAINS[saved_target] != saved_domain or (targets and target != saved_target):
+        domain = resume
+        saved_target = data.get('resume_route_target', domain)
+        if saved_target not in DOMAINS or DOMAINS[saved_target] != domain or (targets and target != saved_target):
             return blocked('RUN_MISMATCH')
         target = saved_target
-    if domain not in SUPPORT:
+    if domain not in RUN_DOMAINS:
         return blocked('DOMAIN_REQUIRED')
-    if mode not in SUPPORT[domain]:
-        return blocked('UNSUPPORTED_MODE:' + domain + ':' + mode)
     hard = '--hard' in flags or '-h' in flags
     if resume is not None:
         if type(data.get('resume_hard')) is not bool:
             return blocked('RUN_MISMATCH')
         hard = data['resume_hard']
-    publish = 'none' if mode != 'build' else ('local' if domain == 'fs' else 'push') if hard else 'pr'
+    publish = ('local' if domain == 'fs' else 'push') if hard else 'pr'
     inherited = data.get('inherited_publish_policy')
     if resume is not None and 'resume_publish_policy' in data:
         saved_policy = data['resume_publish_policy']
-        expected = ('none',) if mode != 'build' else ('local',) if domain == 'fs' and hard else ('push', 'local') if hard else ('pr',)
+        expected = ('local',) if domain == 'fs' and hard else ('push', 'local') if hard else ('pr',)
         if saved_policy not in expected:
             return blocked('RUN_MISMATCH')
         publish = saved_policy
@@ -101,11 +95,11 @@ def route(data):
         if inherited not in ('none', 'local', 'push', 'pr'):
             raise ValueError('invalid inherited publish policy')
         # Domain transitions must never increase an established local-only scope.
-        if inherited == 'local' and mode == 'build':
+        if inherited == 'local':
             publish, hard = 'local', True
-        elif inherited == 'push' and mode == 'build':
+        elif inherited == 'push':
             publish, hard = ('local' if domain == 'fs' else 'push'), True
-        elif inherited == 'none' and mode == 'build':
+        elif inherited == 'none':
             return blocked('PUBLISH_POLICY_MISMATCH')
     if resume is not None and data.get('resume_publish_policy', publish) != publish:
         return blocked('RUN_MISMATCH')
@@ -135,13 +129,11 @@ def route(data):
     forwarded = list(args)
     if targets:
         forwarded.remove(targets[0])
-    if mode != 'build' and not modes:
-        forwarded.insert(0, '--' + mode)
-    return {'status': 'READY', 'domain': domain, 'mode': mode, 'hard': hard,
+    return {'status': 'READY', 'domain': domain, 'mode': 'build', 'hard': hard,
             'publish_policy': publish, 'dispatch': dispatch, 'overlay': overlay,
             'route_target': 'fs' if domain == 'fs' else selected,
             'arguments': forwarded, 'resume_validation_required': resume is not None,
-            'actions': ['delegate' if dispatch else 'enter:' + domain + ':' + mode]}
+            'actions': ['delegate' if dispatch else 'enter:' + domain + ':build']}
 
 
 def fullstack(data):
@@ -157,10 +149,10 @@ def fullstack(data):
         actions += ['commit']
         if publish == 'pr':
             actions += ['assumption_gate', 'push', 'pr']
-    actions += ['reflect' if data.get('reflect') is True else 'skip_reflect', 'final_decision', 'report']
+    actions += ['final_decision', 'report']
     return {'status': 'BLOCKED:PREREQUISITES' if reasons else 'READY', 'reasons': reasons,
             'phase9': 'BLOCKED:PREREQUISITES' if reasons else 'READY',
-            'next_phases': [9, 10, 11], 'actions': actions, 'prerequisites_met': not reasons}
+            'next_phases': [9, 11], 'actions': actions, 'prerequisites_met': not reasons}
 
 
 def compare(data):

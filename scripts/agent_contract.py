@@ -7,8 +7,7 @@ import sys
 
 import yaml
 
-READERS = {'code-analyzer', 'code-verifier', 'edge-case-analyzer',
-           'scope-reviewer', 'workflow-reflection', 'a11y-reviewer', 'component-reviewer'}
+READERS = {'code-verifier', 'scope-reviewer', 'a11y-reviewer', 'component-reviewer'}
 FIELDS = {'name', 'description', 'tools', 'disallowedTools', 'model', 'skills',
           'maxTurns', 'effort', 'background', 'isolation', 'memory', 'initialPrompt'}
 

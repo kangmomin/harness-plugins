@@ -36,7 +36,7 @@ user-invocable: true
 
 ### 필요 환경
 - **테스트 러너**: Vitest 또는 Jest (`.claude/fe-harness.local.md`의 `testRunner` 참조)
-- **Testing Library**: React는 `@testing-library/react`, Vue는 `@testing-library/vue`. matcher 확장은 실제 테스트가 쓸 때만 필요하다. framework/언어/runner 지원 표는 component SKILL.md Step 1을 따른다.
+- **Testing Library**: React는 `@testing-library/react`, Vue는 `@testing-library/vue`. matcher 확장은 실제 테스트가 쓸 때만 필요하다.
 
 ### `--init` (초기 세팅)
 

@@ -4,9 +4,9 @@
 
 ## Claude agent loader
 
-[실측 metadata](../tests/fixtures/host-contract/observed.json)는 실제 plugin의 14개 agent를 로드하고 Agent 도구로 위임한 하위 요청에서 도구 이름을 수집한 결과다. 모델 응답은 loopback HTTP mock이 반환했다. 외부 모델·계정·MCP·파일 도구 호출은 없다. 로컬 CLI가 출력한 비용 추정치는 실제 과금 기록이 아니다.
+[실측 metadata](../tests/fixtures/host-contract/observed.json)는 실제 plugin의 10개 agent를 로드하고 Agent 도구로 위임한 하위 요청에서 도구 이름을 수집한 결과다. 모델 응답은 loopback HTTP mock이 반환했다. 외부 모델·계정·MCP·파일 도구 호출은 없다. 로컬 CLI가 출력한 비용 추정치는 실제 과금 기록이 아니다.
 
-- 읽기 전용 9개: Read/Glob/Grep만 실제 요청에 포함.
+- 읽기 전용 5개: Read/Glob/Grep만 실제 요청에 포함.
 - 구현·PR·문서 동기화 5개: Bash와 파일 쓰기 권한 보유. PR과 문서 동기화는 Skill 사용 가능.
 - 구 `allowed-tools`만 쓴 음성 대조군은 Bash/Write/Edit를 상속. 정적 YAML 검사만 통과시킨 결과와 구분한다.
 - 기본 tool pool은 일부 역할에서 Glob/Grep을 노출하지 않을 수 있다. writer는 Bash로 조회할 수 있으나 읽기 전용 reviewer는 Bash를 허용하지 않는다.

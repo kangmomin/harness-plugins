@@ -19,7 +19,7 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 
 | 표 | 내용 | 볼 때 |
 |---|---|---|
-| 표 1 에이전트 | 에이전트마다 1행: dispatch 시점의 main 칸, `agentType`, `description`, Phase 표시, 배정·실행 model/effort, 요청 수, 토큰 | 4.2·4.3·8.8 처럼 에이전트로 도는 단계의 비용 |
+| 표 1 에이전트 | 에이전트마다 1행: dispatch 시점의 main 칸, `agentType`, `description`, Phase 표시, 배정·실행 model/effort, 요청 수, 토큰 | 4.2·8.8 처럼 에이전트로 도는 단계의 비용 |
 | 표 2 main 칸 | main 요청을 `{mode}:{phase}` 칸으로 나눈 값 | 오케스트레이터가 단계마다 쓰는 비용 (근사값) |
 | 표 3 도구 사용 | 종류별 호출 수와 결과 크기. `skills/` 문서는 문서별·방법별(`read`, `bash`, `body`) | reference 를 읽는 비용, 상태 파일·결과 기록 비용 |
 
@@ -53,8 +53,7 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 
 | 후보 (BE) | 끄는 방법 | 비용을 보는 곳 |
 |---|---|---|
-| Phase 4.2 다관점 Plan 보강 | `.claude/be-harness/skills/start-workflow.md` 의 `## Skip 지시`. 리뷰어가 Claude 패널(`REVIEW` 의 `plan` 이 `claude`)이고 Plan 깊이가 standard 또는 light 이면 기본값이 생략(`SKIPPED:PLAN_PANEL`)이다. 이때 켜려면 같은 파일에 4.2 리뷰 규칙을 1줄 적는다 | 표 1 — `{mode}:pre` 칸의 보강 에이전트 행 |
-| Phase 4.3 Plan Verification Loop | 같은 파일의 `## Skip 지시` | 표 1 — `{mode}:pre` 칸의 리뷰 에이전트 행 |
+| Phase 4.2 Plan 리뷰 (1회) | `.claude/be-harness/skills/start-workflow.md` 의 `## Skip 지시` | 표 1 — `{mode}:pre` 칸의 리뷰 에이전트 행 |
 | Phase 8.2 Simplify 스캔 (루프 뒤 1회, 보고만) | `.claude/harness.config.json` 의 `steps.simplifyLoop: false` | 표 1 — simplify 스캐너 에이전트 행 |
 | Phase 8.8 Spec 정합 Read-back | 같은 파일의 `## Skip 지시` | 표 1 — Read-back 에이전트 행 |
 
@@ -62,7 +61,7 @@ python3 -I -B scripts/phase_cost.py ~/.claude/projects/<project>/<session-id>.js
 
 ```markdown
 ## Skip 지시
-- Phase 4.2 (다관점 Plan 보강)를 건너뛴다. 이유: Phase 비용·가치 측정.
+- Phase 4.2 (Plan 리뷰)를 건너뛴다. 이유: Phase 비용·가치 측정.
 ```
 
 예전 동작으로 되돌려서 비교하는 방법 (2026-12-02 변경의 on/off). 같은 오버라이드 파일에 규칙을 1줄 적는다:

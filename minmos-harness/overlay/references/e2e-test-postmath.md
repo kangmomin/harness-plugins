@@ -167,7 +167,7 @@
 코드베이스와 Apidog 스펙을 기반으로 엣지 케이스를 **독립적으로 도출**하고, 여기에 Spec이 명시한 케이스를 합집합으로 더한다.
 
 **Spec 엣지 케이스 승계 (Spec에 `EC-*` ID가 있을 때):**
-- `/be-harness:request` Phase 4가 만든 엣지 케이스 표(start-workflow에서 호출된 경우 상태 파일의 `## Edge Cases`)의 **각 행을 빠짐없이** 테스트 케이스로 포함한다.
+- Spec의 엣지 케이스 표(start-workflow에서 호출된 경우 상태 파일의 `## Edge Cases`)의 **각 행을 빠짐없이** 테스트 케이스로 포함한다.
 - **ID는 Spec의 `EC-nn`을 그대로 승계한다** — 새 번호를 붙이거나 순서를 바꾸지 않는다. 아래 자체 도출 케이스는 `SELF-nn`으로 구분한다.
 - 아래의 코드/Apidog 기반 자체 도출은 **그대로 유지한다.** Spec이 놓친 케이스를 잡는 독립 검증 축이므로, Spec 승계로 대체하지 않는다.
 - 물리적으로 실측 불가능한 케이스(외부 서비스 장애 유발, 동시성 재현 불가, 시간 경과 필요 등)만 예외로 두고 `UNCOVERED:{사유}`로 리포트에 남긴다. **"검증이 번거롭다"는 예외 사유가 아니다.**
@@ -212,43 +212,6 @@
 
 - REST: 에러 원인(클라이언트/서버)과 HTTP status 일치 검증. 불일치는 `[STATUS_MISMATCH]`.
 - gRPC: gRPC status code 일치 검증. 불일치는 `[GRPC_STATUS_MISMATCH]`.
-
-## Step 6: Edge Case Analyzer 에이전트 호출
-
-Step 4~5에서 도출한 엣지 케이스를 비즈니스 로직 관점에서 보완하기 위해, `edge-case-analyzer` 에이전트를 **엔드포인트별로 1회씩** 호출한다 (엔드포인트가 여러 개이면 병렬 호출).
-
-```
-Agent tool:
-  subagent_type: be-harness:edge-case-analyzer
-  prompt: |
-    아래 API 엔드포인트의 엣지 케이스를 분석해줘.
-
-    ## 대상 API
-    {METHOD} {PATH}
-    (gRPC인 경우: {service}.v1.{ServiceName}/{MethodName})
-
-    ## 프로토콜
-    {$PROTOCOL} (REST / GRPC / MIXED)
-
-    ## 프로젝트 루트
-    {현재 작업 디렉토리 또는 worktree 경로}
-
-    ## 모드
-    incremental
-
-    ## 이미 도출된 엣지 케이스
-    {Step 4~5에서 해당 엔드포인트에 대해 이미 도출한 엣지 케이스 요약}
-```
-
-> be-harness 미설치 감지 시(available agent types에 부재 또는 unknown agent type 즉시 실패): `general-purpose` + 동일 프롬프트로 대체하고 "be-harness 미설치 — 동일 프롬프트의 general-purpose 폴백으로 진행합니다 (권장: be-harness 설치)"를 고지한다.
-
-**질문 처리**: 에이전트는 `incremental` 모드에서 직접 질문하지 않고 `질문 및 확인 사항` 섹션에 기록만 반환한다. 질문이 있으면 본 스킬이 사용자에게 대신 질문하고, 답변을 반영한다. 답변이 없으면 `[답변 필요]` 태그 케이스는 보고서에 조건부로 기록한다.
-
-**결과 병합**:
-- 에이전트가 중복 필터링(endpoint + trigger condition + expected status + affected entity)을 거쳐 반환하므로 증분 케이스는 그대로 채택한다.
-- `E2E 실행 가능 = Yes`인 **Critical/High** → 반드시 포함. **Medium** → 가능하면 포함.
-- `E2E 실행 가능 = No`(동시성, 외부 연동 실패 등) / **Low** → 보고서에만 기록, 실행 생략.
-- 에이전트 추가 케이스는 보고서 Edge Cases 테이블에 `[EA]` 태그로 구분한다.
 
 ## Step 7: 테스트 환경 준비
 

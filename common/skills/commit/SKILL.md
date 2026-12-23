@@ -10,7 +10,7 @@ user-invocable: true
 # Commit — 논리 단위 커밋
 
 현재 변경사항을 논리적 작업 단위로 분류해 단위별로 순차 커밋한다.
-**커밋 메시지 컨벤션의 canonical은 본 스킬이다** (commit-push, commit-pr, commit-hard-push가 이 절차를 위임받는다).
+**커밋 메시지 컨벤션의 canonical은 본 스킬이다** (commit-push, commit-pr이 이 절차를 위임받는다).
 
 ## Step 1: 변경사항 파악
 

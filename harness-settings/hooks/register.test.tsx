@@ -64,8 +64,8 @@ test('missing file is created on the first change, with harness defaults', async
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
 
   expect((await ui.find({ type: 'Text', text: /없음/ }))?.text).toContain(PATH)
-  await ui.press({ key: 'steps.reflect' })
-  expect(JSON.parse(files.get(PATH) ?? '{}')).toEqual({ version: 1, steps: { reflect: true } })
+  await ui.press({ key: 'steps.ocr' })
+  expect(JSON.parse(files.get(PATH) ?? '{}')).toEqual({ version: 1, steps: { ocr: false } })
   await ui.unmount()
 })
 

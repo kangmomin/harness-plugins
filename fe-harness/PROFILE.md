@@ -5,7 +5,7 @@
 
 > profile 은 **값(settings)** 을 담는다. 스킬/에이전트 **동작**을 프로젝트별로 조정하려면 별도의 **Project Overrides** 레이어를 쓴다 → `OVERRIDES.md` 참조.
 
-> **공통 설정 파일** `.claude/harness.config.json` (be/fe/common 공용): 타 모델 리뷰 on/off·리뷰 지점·리뷰 엔진(`codex`·`gemini`·`claude`)·단계 토글(OCR·E2E·simplify·reflect)을 담는다. 우선순위 = CLI 플래그 > 공통 설정 > 이 profile > 기본값. 편집은 `harness-settings` mod의 `/harness-settings` 또는 직접 수정. 계약: `skills/start-workflow/references/review-config.md`.
+> **공통 설정 파일** `.claude/harness.config.json` (be/fe/common 공용): 타 모델 리뷰 on/off·리뷰 지점·리뷰 엔진(`codex`·`gemini`·`claude`)·단계 토글(OCR·E2E·simplify)을 담는다. 우선순위 = CLI 플래그 > 공통 설정 > 이 profile > 기본값. 편집은 `harness-settings` mod의 `/harness-settings` 또는 직접 수정. 계약: `skills/start-workflow/references/review-config.md`.
 
 ## 파일 위치
 
@@ -21,7 +21,7 @@ YAML frontmatter + 선택적 마크다운 본문.
 ---
 preset: node
 language: ko          # ko | en
-codexMode: mix        # none | mix | max — start-workflow의 Codex 사용 모드 (none: Codex 미사용·Claude 패널 리뷰 / mix: Plan 리뷰만 Codex / max: 탐색·판정·구현 서브에이전트까지 Codex 위임). `--codex` 또는 첫 실행 질문으로 저장
+codexMode: mix        # none | mix | max — start-workflow의 Codex 사용 모드 (none: Codex 미사용·Claude 리뷰 / mix: Plan 리뷰만 Codex / max: 탐색·판정·구현 서브에이전트까지 Codex 위임). `--codex` 또는 첫 실행 질문으로 저장
 # codexModels:         # 선택 — Codex 위임 모델 슬롯(review | explore | judge | write). 생략 슬롯 = OpenAI 기본값(codex-mode.md 기본값 표). `--codex-models` 또는 init으로 저장
 #   review: { provider: zai, model: glm-5.3, effort: high }     # provider = openai | ~/.codex/config.toml [model_providers.<id>]의 id — 아래 "Codex provider 설정"
 #   write:  { provider: openrouter, model: moonshotai/kimi-k2.7 }
@@ -132,7 +132,7 @@ conventionLintCommand: "eslint --config ~/.config/team/eslint.config.js ."
 
 ## Codex provider 설정 (`codexModels` 슬롯이 `openai` 외 provider를 쓸 때)
 
-슬롯 = `review`(Plan 검증 리뷰) · `explore`(탐색·요약) · `judge`(읽기 전용 판정) · `write`(구현·수정). 레코드 = `{provider, model, effort?}` — 문법·기본값·병합·검증은 `skills/start-workflow/references/codex-mode.md` §1·§2.1.
+슬롯 = `review`(Plan 리뷰) · `explore`(탐색·요약) · `judge`(읽기 전용 판정) · `write`(구현·수정). 레코드 = `{provider, model, effort?}` — 문법·기본값·병합·검증은 `skills/start-workflow/references/codex-mode.md` §1·§2.1.
 provider 정의(URL·키)는 **이 profile이 아니라** Codex `~/.codex/config.toml`(`$CODEX_HOME` 우선)에 둔다. 키·URL·헤더를 profile에 적지 않는다.
 
 ```toml

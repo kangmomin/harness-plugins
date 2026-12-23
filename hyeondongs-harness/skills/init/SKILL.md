@@ -9,7 +9,7 @@ user-invocable: true
 
 플러그인에서 사용하는 모든 환경 설정을 한 번에 세팅한다.
 
-> **관련 스킬은 `fe-harness` 에 있다.** 아래 표의 스킬 이름(`component`, `unit-test` 등)은 `/fe-harness:{이름}` 을 가리킨다.
+> **관련 스킬은 `fe-harness` 에 있다.** 아래 표의 스킬 이름(`unit-test`, `e2e-test` 등)은 `/fe-harness:{이름}` 을 가리킨다.
 > 이 스킬이 만드는 `.hyeondong-config.json` 은 fe-harness 스킬이 **2순위 profile**로 읽는다 (필드 매핑: fe-harness 루트 `PROFILE.md`).
 > 새 프로젝트는 `/fe-harness:init` 으로 `.claude/fe-harness.local.md` 를 만드는 쪽이 기능이 더 완전하다 (빌드/검증 명령, Git·커밋 컨벤션 포함).
 
@@ -21,8 +21,8 @@ user-invocable: true
 
 | # | 항목 | 관련 스킬 |
 |---|------|----------|
-| 1 | 프레임워크 선택 | component, request, start-workflow |
-| 2 | UI 라이브러리 선택 | component, default-conventions |
+| 1 | 프레임워크 선택 | start-workflow |
+| 2 | UI 라이브러리 선택 | default-conventions |
 | 3 | 상태관리 라이브러리 선택 | default-conventions |
 | 4 | 테스트 러너 선택 | unit-test, test-loop |
 | 5 | E2E 러너 선택 | e2e-test, test-loop |
@@ -30,7 +30,7 @@ user-invocable: true
 | 7 | TypeScript 설정 확인 | lint-check, convention-check |
 | 8 | ESLint/Prettier 확인 | lint-check |
 | 9 | 컨벤션 선택 | convention-check |
-| 10 | Storybook 사용 여부 | component |
+| 10 | Storybook 사용 여부 | doctor |
 
 ---
 
@@ -132,7 +132,7 @@ user-invocable: true
 #### 3.7 Storybook
 
 > "Storybook을 사용하나요?"
-> 1. `true` — 사용 (컴포넌트 생성 시 .stories.tsx 자동 생성)
+> 1. `true` — 사용
 > 2. `false` — 사용 안 함 (기본값)
 
 #### 3.8 컨벤션 선택
